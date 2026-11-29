@@ -30,7 +30,7 @@ Money is stored as integer centavos in PHP; dates in Asia/Manila. Named plans wi
 Name: "Bad(yet)", a pun on budget. Copy voice is playful and personal: it should feel like the owner's own notebook, not a bank. Three earlier mockups (docs/mockups/a-passbook, b-signal, c-quiet-ledger) were rejected; keep them as anti-references, not starting points.
 
 ## Evidence on Hand
-Real data in the Google Sheet id 1r7JQq-LOFu5FrZryqhgwsuEHoGKVbpPLxeCD1vPkrG4 (14 tabs; sample totals net 25,008.38 and 24,356.50). The sheet holds personal financial data and family names: never put real values or names in committed mockups. No logo, no testimonials, no brand assets exist.
+Real data in the private Google Sheet (its ID is kept out of this repo) (14 tabs; sample totals net 25,008.38 and 24,356.50). The sheet holds personal financial data and family names: never put real values or names in committed mockups. No logo, no testimonials, no brand assets exist.
 
 ## Product Principles
 - The next action (what to transfer, to which wallet) is always visible before any detail.

@@ -1,4 +1,5 @@
 import { decide } from '@/lib/capture/decide';
+import { senderAddress } from '@/lib/capture/sender';
 import { canParseEmail, gmailQuery, parseEmail, readEmail, sourceForEmail, type GmailMessage } from '@/lib/capture/email';
 import { isRepeat, remember, type Recent } from '@/lib/capture/recent';
 import { dedupeKey } from '@/lib/capture/row';
@@ -25,7 +26,8 @@ export interface GmailDeps {
 
 export type GmailResult =
   | { status: 'not-connected' | 'no-sources' | 'no-settings' }
-  | { status: 'ok'; checked: number; found: number; ignored: number; skipped: number };
+  /** `unverified` = emails from your senders that Gmail could not verify, which are never read for money. */
+  | { status: 'ok'; checked: number; found: number; ignored: number; skipped: number; unverified?: number };
 
 const DAYS = 3;
 const MAX_PER_RUN = 30;
@@ -53,13 +55,15 @@ export async function runGmail(d: GmailDeps): Promise<GmailResult> {
   const out = { checked: ids.length, found: 0, ignored: 0, skipped: 0 };
   const senders: Record<string, number> = {};
 
+  let unverified = 0;
+
   for (const id of ids) {
     const email = readEmail(await d.get(token, id));
-    if (email) {
-      const address = (/<([^>]+)>/.exec(email.from)?.[1] ?? email.from).trim().toLowerCase();
-      if (address) senders[address] = (senders[address] ?? 0) + 1;
-    }
-    const source = email ? sourceForEmail(email.from, ctx.configs, ctx.rules) : null;
+    // Anyone can send an email that looks like your bank's, so one Gmail did not verify counts for nothing.
+    const address = email?.authentic ? senderAddress(email.from) : null;
+    if (email && !email.authentic && sourceForEmail(email.from, ctx.configs, ctx.rules)) unverified += 1;
+    if (address) senders[address] = (senders[address] ?? 0) + 1;
+    const source = email && address ? sourceForEmail(email.from, ctx.configs, ctx.rules) : null;
     const cfg = source ? ctx.configs.find((c) => c.source === source) : undefined;
     if (!email || !source || !cfg || !canParseEmail(source, ctx.patterns)) {
       out.ignored += 1;
@@ -72,7 +76,7 @@ export async function runGmail(d: GmailDeps): Promise<GmailResult> {
       seen.add(id);
       continue;
     }
-    const decision = decide({ source, amount: parsed.amount, direction: parsed.direction, text: `${email.subject} ${email.text}`, channel: 'email', from: (/<([^>]+)>/.exec(email.from)?.[1] ?? email.from).trim() }, cfg, ctx.rules);
+    const decision = decide({ source, amount: parsed.amount, direction: parsed.direction, text: `${email.subject} ${email.text}`, channel: 'email', from: address! }, cfg, ctx.rules);
     if (!decision.keep) {
       out.skipped += 1;
       seen.add(id);
@@ -103,5 +107,5 @@ export async function runGmail(d: GmailDeps): Promise<GmailResult> {
   } catch {
     // The sender list is a convenience; it never fails a run.
   }
-  return { status: 'ok', ...out };
+  return { status: 'ok', ...out, ...(unverified > 0 ? { unverified } : {}) };
 }

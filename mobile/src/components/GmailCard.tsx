@@ -44,7 +44,7 @@ export function GmailCard() {
   }
 
   let last = '';
-  if (gmail?.status === 'ok') last = `Checked ${new Date(gmail.at).toLocaleTimeString()}: ${gmail.found} new, ${gmail.ignored} not money, ${gmail.skipped} skipped.`;
+  if (gmail?.status === 'ok') last = `Checked ${new Date(gmail.at).toLocaleTimeString()}: ${gmail.found} new, ${gmail.ignored} not money, ${gmail.unverified ? `${gmail.unverified} ignored because Gmail could not verify the sender, ` : ''}${gmail.skipped} skipped.`;
   else if (gmail?.status === 'error') last = gmail.message;
   else if (gmail?.status === 'not-connected') last = 'Not connected, or the sign-in expired. Connect again.';
   else if (gmail?.status === 'no-sources') last = 'Turn on a source that sends email (BPI, Grab or foodpanda) in Capture rules.';

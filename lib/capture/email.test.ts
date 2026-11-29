@@ -17,21 +17,21 @@ const msg = (from: string, subject: string, html: string, internalDate = '179523
 // Layouts follow the real emails in docs/expo-samples.md (names redacted).
 const BPI_OUT = `<html><body><p>Dear USER,</p><p>You have successfully submitted your InstaPay Funds Transfer request with the following details.</p>
 <table><tr><td colspan="2">Interbank Funds Transfer Transaction Details</td></tr>${rows([
-  ['Confirmation Number', 'R1632511469324'], ['Transaction Date and Time', 'Saturday, Nov 21 2026; 11:52:34 AM (GMT +8)'],
-  ['Transfer From', 'XXXX-XXXX-167 (Payroll Chevron)'], ['Transfer To', '01XXXXXX00654'], ['Bank Name', 'GoTyme'],
-  ['Transfer Amount', 'PHP 1.00'], ['Service Fee', 'PHP 0.00'], ['Total Amount', 'PHP 1.00'], ['Transfer Service', 'INSTAPAY'], ['Transaction Ref No.', '454137'], ['Notes', ''],
+  ['Confirmation Number', 'R1000000000001'], ['Transaction Date and Time', 'Saturday, Nov 21 2026; 11:52:34 AM (GMT +8)'],
+  ['Transfer From', 'XXXX-XXXX-222 (Payroll Sample)'], ['Transfer To', '01XXXXXX00999'], ['Bank Name', 'GoTyme'],
+  ['Transfer Amount', 'PHP 1.00'], ['Service Fee', 'PHP 0.00'], ['Total Amount', 'PHP 1.00'], ['Transfer Service', 'INSTAPAY'], ['Transaction Ref No.', '100001'], ['Notes', ''],
 ])}</table></body></html>`;
 const BPI_IN = `<html><body><p>Dear USER,</p><p>You have an incoming interbank funds transfer sent via Instapay with the following details.</p>
 <table><tr><td colspan="2">Interbank Funds Transfer Transaction Details</td></tr>${rows([
-  ['Reference Number', '20261121PAPHPHM1XXXB000000428155439'], ['Transaction Date and Time', 'Saturday, Nov 21 2026; 11:55:16 AM(GMT + 8)'],
-  ['Transfer From', 'XXXXXXXX0325'], ['Transfer To', 'XXXXXXXXXX8167'], ['Bank Name', 'Maya Philippines, Inc.'], ['Transfer Amount', 'PHP 50.00'], ['Transfer Service', 'INSTAPAY'],
+  ['Reference Number', '20260105SAMPLE00000000000000000001'], ['Transaction Date and Time', 'Saturday, Nov 21 2026; 11:55:16 AM(GMT + 8)'],
+  ['Transfer From', 'XXXXXXXX0111'], ['Transfer To', 'XXXXXXXXXX2222'], ['Bank Name', 'Maya Philippines, Inc.'], ['Transfer Amount', 'PHP 50.00'], ['Transfer Service', 'INSTAPAY'],
 ])}</table></body></html>`;
 const GRAB = `<html><body><h2>Hope you enjoyed your food!</h2><table><tr><td>TOTAL</td><td>DATE | TIME</td></tr><tr><td>₱ 260.00</td><td>Pick-up time: 5 Jan 26 12:00 +0800</td></tr></table>
 <table>${rows([['Booking code', 'A-SAMPLE000000000'], ['Pick up location', "Sam's Sample Eatery - Sample City"], ['Drop off location', 'Home'], ['Payment Method:', 'Visa 1234']])}</table>
 <table><tr><td>Subtotal</td><td>₱ 255.00</td></tr><tr><td>TOTAL (INCL. TAX)</td><td>₱ 260.00</td></tr></table></body></html>`;
-const PANDA = `<html><body><p>Nice choice!</p><p>Your order from KFC - Pasig Caruncho has been placed.</p><table>${rows([
-  ['Order number', 't9hb-2647-8vwh'], ['Order time', '2026-11-20 22:00:01'], ['Store', 'KFC - Pasig Caruncho'],
-])}</table><table><tr><td>Subtotal</td><td>₱752.00</td></tr><tr><td>Platform fee</td><td>₱4.50</td></tr><tr><td>Order Total</td><td>₱756.50</td></tr></table></body></html>`;
+const PANDA = `<html><body><p>Nice choice!</p><p>Your order from Sample Chicken - Sample City has been placed.</p><table>${rows([
+  ['Order number', 'abcd-0000-efgh'], ['Order time', '2026-11-20 22:00:01'], ['Store', 'Sample Chicken - Sample City'],
+])}</table><table><tr><td>Subtotal</td><td>₱302.00</td></tr><tr><td>Platform fee</td><td>₱4.50</td></tr><tr><td>Order Total</td><td>₱306.50</td></tr></table></body></html>`;
 
 describe('decodeBase64Url', () => {
   it('decodes UTF-8 including the peso sign and emoji', () => {
@@ -90,13 +90,13 @@ describe('BPI emails', () => {
   it('outgoing: amount with fee, your account digits and nickname, the bank it went to, the confirmation number', () => {
     const e = readEmail(msg('onlinebanking@bpi.com.ph', 'Interbank Funds Transfer Confirmation', BPI_OUT))!;
     expect(parseEmail('bpi', e)).toEqual({
-      source: 'bpi', direction: 'out', amount: 100, counterparty: 'GoTyme', counterpartyLast4: '0654', accountHint: '167', accountName: 'Payroll Chevron', ref: 'R1632511469324',
+      source: 'bpi', direction: 'out', amount: 100, counterparty: 'GoTyme', counterpartyLast4: '0999', accountHint: '222', accountName: 'Payroll Sample', ref: 'R1000000000001',
     });
   });
   it('incoming: your account digits, the sending bank and the reference number', () => {
     const e = readEmail(msg('bpiinstapay@bpi.com.ph', 'Incoming Interbank Funds Transfer Confirmation', BPI_IN))!;
     expect(parseEmail('bpi', e)).toEqual({
-      source: 'bpi', direction: 'in', amount: 5_000, counterparty: 'Maya Philippines, Inc.', counterpartyLast4: '0325', accountHint: '8167', accountName: null, ref: '20261121PAPHPHM1XXXB000000428155439',
+      source: 'bpi', direction: 'in', amount: 5_000, counterparty: 'Maya Philippines, Inc.', counterpartyLast4: '0111', accountHint: '2222', accountName: null, ref: '20260105SAMPLE00000000000000000001',
     });
   });
   it('a statement or promo is not a money movement', () => {
@@ -115,7 +115,7 @@ describe('Grab and foodpanda emails', () => {
   });
   it('foodpanda: the order total, the store and the order number', () => {
     const e = readEmail(msg('orders@foodpanda.ph', 'Your order has been placed', PANDA))!;
-    expect(parseEmail('foodpanda', e)).toMatchObject({ source: 'foodpanda', direction: 'out', amount: 75_650, counterparty: 'KFC - Pasig Caruncho', accountHint: null, ref: 't9hb-2647-8vwh' });
+    expect(parseEmail('foodpanda', e)).toMatchObject({ source: 'foodpanda', direction: 'out', amount: 30_650, counterparty: 'Sample Chicken - Sample City', accountHint: null, ref: 'abcd-0000-efgh' });
   });
   it('sources without an email parser return null', () => {
     expect(parseEmail('gcash', { subject: 's', text: 'Total Amount PHP 1.00' })).toBeNull();

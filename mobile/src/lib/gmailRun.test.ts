@@ -11,10 +11,11 @@ const rows = (pairs: [string, string][]) => pairs.map(([k, v]) => `<tr><td>${k}<
 const mail = (id: string, from: string, subject: string, html: string): GmailMessage => ({
   id,
   internalDate: '1795233316000',
-  payload: { mimeType: 'text/html', headers: [{ name: 'From', value: from }, { name: 'Subject', value: subject }], body: { data: b64url(html) } },
+  // Gmail's own verdict on the sender, as it adds it to every message.
+  payload: { mimeType: 'text/html', headers: [{ name: 'Authentication-Results', value: `mx.google.com; dmarc=pass header.from=${from.replace(/^.*@|>.*$/g, '')}` }, { name: 'From', value: from }, { name: 'Subject', value: subject }], body: { data: b64url(html) } },
 });
 
-const BPI_IN = `<table>${rows([['Reference Number', 'REF-1'], ['Transfer To', 'XXXXXXXXXX8167'], ['Bank Name', 'Maya Philippines, Inc.'], ['Transfer Amount', 'PHP 50.00']])}</table>`;
+const BPI_IN = `<table>${rows([['Reference Number', 'REF-1'], ['Transfer To', 'XXXXXXXXXX2222'], ['Bank Name', 'Maya Philippines, Inc.'], ['Transfer Amount', 'PHP 50.00']])}</table>`;
 const incoming = (id = 'm1') => mail(id, 'bpiinstapay@bpi.com.ph', 'Incoming Interbank Funds Transfer Confirmation', BPI_IN);
 
 function setup(over: { messages?: GmailMessage[]; token?: string | null; ctx?: Partial<RunContext> | null; seen?: string[]; held?: Held[]; recent?: Recent[]; listError?: Error } = {}) {
@@ -62,7 +63,7 @@ describe('runGmail', () => {
     const t = setup();
     expect(await runGmail(t.deps)).toEqual({ status: 'ok', checked: 1, found: 1, ignored: 0, skipped: 0 });
     expect(t.held()).toHaveLength(1);
-    expect(t.held()[0]).toMatchObject({ origin: 'import', hash: 'h(bpi|ref|REF-1)', postTime: 1795233316000, parsed: { source: 'bpi', direction: 'in', amount: 5_000, accountHint: '8167' } });
+    expect(t.held()[0]).toMatchObject({ origin: 'import', hash: 'h(bpi|ref|REF-1)', postTime: 1795233316000, parsed: { source: 'bpi', direction: 'in', amount: 5_000, accountHint: '2222' } });
     expect(JSON.stringify(t.held())).not.toContain('Transfer Amount'); // no email text kept
     expect(t.seen()).toEqual(['m1']);
   });

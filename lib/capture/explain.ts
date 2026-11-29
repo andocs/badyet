@@ -61,8 +61,8 @@ export const BUILTIN_FORMATS: Partial<Record<SourceKey, Partial<Record<Channel, 
       { label: 'Money out', wording: 'Your account {last4} has been debited {amount}', reads: 'Amount and your account’s last digits', example: 'Your account XXXXXXX123 has been debited PHP 100.00' },
     ],
     email: [
-      { label: 'Transfer out', wording: 'Lines: Transfer From, Transfer To, Bank Name, Total Amount, Confirmation Number', reads: 'Amount, your account, the receiving bank and its digits', example: email(['Interbank Funds Transfer Confirmation', 'Confirmation Number: R100000000', 'Transfer From: XXXX-XXXX-123 (Sample Savings)', 'Transfer To: 01XXXXXX00654', 'Bank Name: Sample Bank', 'Total Amount: PHP 100.00']) },
-      { label: 'Transfer in', wording: 'Lines: Reference Number, Transfer From, Transfer To, Bank Name, Transfer Amount', reads: 'Amount, your account, the sending bank and its digits', example: email(['Incoming Interbank Funds Transfer Confirmation', 'Reference Number: 20261126SAMPLE', 'Transfer From: XXXXXXXX0325', 'Transfer To: XXXXXXXXXX8167', 'Bank Name: Sample Bank', 'Transfer Amount: PHP 100.00']) },
+      { label: 'Transfer out', wording: 'Lines: Transfer From, Transfer To, Bank Name, Total Amount, Confirmation Number', reads: 'Amount, your account, the receiving bank and its digits', example: email(['Interbank Funds Transfer Confirmation', 'Confirmation Number: R100000000', 'Transfer From: XXXX-XXXX-123 (Sample Savings)', 'Transfer To: 01XXXXXX00999', 'Bank Name: Sample Bank', 'Total Amount: PHP 100.00']) },
+      { label: 'Transfer in', wording: 'Lines: Reference Number, Transfer From, Transfer To, Bank Name, Transfer Amount', reads: 'Amount, your account, the sending bank and its digits', example: email(['Incoming Interbank Funds Transfer Confirmation', 'Reference Number: 20261126SAMPLE', 'Transfer From: XXXXXXXX0111', 'Transfer To: XXXXXXXXXX2222', 'Bank Name: Sample Bank', 'Transfer Amount: PHP 100.00']) },
     ],
   },
   grab: {

@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.docoats.badyet",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#0a1320",
         "foregroundImage": "./assets/android-icon-foreground.png",
