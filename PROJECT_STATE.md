@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-64 security fixes
-- **Gate:** waiting
-- **Next action:** Approve: push, merge, publish OTA, then build the new APK
-- **User to-do now:** After the merge: install the new APK; turn off Email sign-in in Supabase; turn on two-step sign-in
+- **Active slice / milestone:** rev-64 security fixes (done)
+- **Gate:** none
+- **Next action:** Check Gmail on the phone: real bank emails must still be read; build a new APK later to turn Android backup off
+- **User to-do now:** Force-close and reopen the phone app twice; Check Gmail now; turn off Email sign-in in Supabase; turn on two-step sign-in; APK later
 
 ## 3. Execution log
 
@@ -52,6 +52,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-29 10:15 | rev-63 | Refunds (web+phone), hold+reversal cancels, auto-file clear match, rule accounts + Refund kind, Grab receipt test data replaced. Checks PASS web 663, phone 185, build, bundle | cb1d317
 - 2026-11-29 10:25 | rev-63 | Approved; migration applied (user); merged to main; OTA published 80f4a4fb | 72cac57
 - 2026-11-29 10:39 | rev-64 | Security fixes built locally. Checks PASS (web 685, phone 189, build, bundle). Dependabot alerts on; main protected against force push and deletion. | -
+- 2026-11-29 10:42 | rev-64 | Approved (no APK yet); merged; OTA published d6b5e163; Dependabot: 10 fixed, 1 moderate open (Expo build tool) | eb6ff64
 
 ## 4. Open questions
 
