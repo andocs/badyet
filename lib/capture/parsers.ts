@@ -60,7 +60,7 @@ type Parser = (title: string, body: string) => Parsed | null;
 const make = (p: Omit<Parsed, 'counterpartyLast4' | 'accountHint' | 'ref' | 'accountName'> & Partial<Parsed>): Parsed => ({ counterpartyLast4: null, accountHint: null, ref: null, accountName: null, ...p });
 
 /**
- * GCash. Money in: "You have received 900.00 of GCash from BPI / VYBE by BPI with account ending in 8167."
+ * GCash. Money in: "You have received 900.00 of GCash from BPI / VYBE by BPI with account ending in 2222."
  * Money out: "You have paid P112.00 of GCash to purchase X with a convenience fee of P3.00 ..." and "You have sent PHP 500.00 to NAME ..."
  * The convenience fee is part of what left the wallet, so it is added to a payment.
  */
@@ -112,7 +112,7 @@ const maya: Parser = (_title, body) => {
   return null;
 };
 
-/** GoTyme. "You received ₱1.00 from K. A. T. DOCOT." and "You sent P1.00 to NAME Bank Of The Philippine Islands (BPI) ••••••8167." */
+/** GoTyme. "You received ₱1.00 from J. D. CRUZ." and "You sent P1.00 to NAME Bank Of The Philippine Islands (BPI) ••••••2222." */
 const gotyme: Parser = (_title, body) => {
   const rcv = new RegExp(String.raw`received\s+${CUR}${AMT}\s+from\s+(.+?)\.?$`, 'i').exec(body);
   if (rcv) {
@@ -127,7 +127,7 @@ const gotyme: Parser = (_title, body) => {
   return null;
 };
 
-/** MariBank. "You've received PHP 34,990.00 from GrabPay with account ending 4615." and "An InstaPay transfer of PHP 1.00 to NAME on 21 Nov 2026 12:11 was completed." */
+/** MariBank. "You've received PHP 34,990.00 from GrabPay with account ending 4444." and "An InstaPay transfer of PHP 1.00 to NAME on 21 Nov 2026 12:11 was completed." */
 const maribank: Parser = (_title, body) => {
   const rcv = new RegExp(String.raw`received\s+${CUR}${AMT}\s+from\s+(.+?)(?:\s+with account ending\s+(\d{2,4}))?\.?$`, 'i').exec(body);
   if (rcv) {
@@ -142,7 +142,7 @@ const maribank: Parser = (_title, body) => {
   return null;
 };
 
-/** BPI push (its alerts may not fire on every phone; the BPI emails in E7 are the main route). "Your account XXXXXXX644 has been credited PHP 100.00 through a deposit via BPI partner store." */
+/** BPI push (its alerts may not fire on every phone; the BPI emails in E7 are the main route). "Your account XXXXXXX333 has been credited PHP 100.00 through a deposit via BPI partner store." */
 const bpi: Parser = (_title, body) => {
   const cr = new RegExp(String.raw`account\s+[Xx*]*(\d{2,4})\s+has been credited\s+${CUR}${AMT}`, 'i').exec(body);
   if (cr) {

@@ -2,6 +2,7 @@ import 'expo-sqlite/localStorage/install';
 import { createClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 import { fetchWithTimeout } from './http';
+import { sessionStorageFor, type SecureBackend } from './sessionStore';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -9,11 +10,24 @@ if (!url || !anonKey) {
   throw new Error('Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY (see .env.example).');
 }
 
+/** The encrypted store, loaded when first needed: an app build without it keeps working on plain storage instead of crashing. */
+let vault: SecureBackend | null | undefined;
+function secureStore(): SecureBackend | null {
+  if (vault !== undefined) return vault;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    vault = require('expo-secure-store') as SecureBackend;
+  } catch {
+    vault = null;
+  }
+  return vault;
+}
+
 // The anon key is public by design; row-level security protects the data. Never ship the service role key.
 export const supabase = createClient(url, anonKey, {
   global: { fetch: fetchWithTimeout },
   auth: {
-    storage: localStorage,
+    storage: sessionStorageFor(secureStore, () => localStorage),
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

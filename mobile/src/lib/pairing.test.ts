@@ -5,7 +5,7 @@ import { pairRecent } from './pairing';
 const NOW = Date.parse('2026-11-21T04:00:00Z');
 const accounts = [
   { id: 'maya', name: 'Maya', institution: null, last4: null },
-  { id: 'bpi', name: 'BPI Payroll', institution: 'BPI', last4: '8167' },
+  { id: 'bpi', name: 'BPI Payroll', institution: 'BPI', last4: '2222' },
 ];
 
 type Answer = { data?: unknown; error?: unknown };

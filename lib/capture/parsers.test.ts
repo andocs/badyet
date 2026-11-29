@@ -11,26 +11,26 @@ describe('GCash', () => {
     });
   });
   it('money in with the full text: sender, their account digits and the reference', () => {
-    const body = 'You have received 900.00 of GCash from BPI / VYBE by BPI with account ending in 8167. Your new balance is 1032.41 11-10-26 07:19 AM. Ref. No. 20261110BOPIPHMMXXXB000071916652428. Use now to buy load.';
+    const body = 'You have received 900.00 of GCash from BPI / VYBE by BPI with account ending in 2222. Your new balance is 1000.00 11-10-26 07:19 AM. Ref. No. 20260105SAMPLE00000000000000000002. Use now to buy load.';
     expect(parseNotification('gcash', n('GCash Funds Received', body))).toEqual({
-      source: 'gcash', direction: 'in', amount: 90_000, counterparty: 'BPI / VYBE by BPI', counterpartyLast4: '8167', accountHint: null, ref: '20261110BOPIPHMMXXXB000071916652428', accountName: null,
+      source: 'gcash', direction: 'in', amount: 90_000, counterparty: 'BPI / VYBE by BPI', counterpartyLast4: '2222', accountHint: null, ref: '20260105SAMPLE00000000000000000002', accountName: null,
     });
   });
   it('a payment includes the convenience fee, since that left the wallet too', () => {
-    const body = 'You have paid P112.00 of GCash to purchase NEW POWER ALL FB + BINGE 109 with a convenience fee of P3.00 for 09694559502 on 09-23-26 08:55 AM. Your GCash balance is P22.41. Ref. No. 111913449.';
+    const body = 'You have paid P112.00 of GCash to purchase SAMPLE STORE LOAD 99 with a convenience fee of P3.00 for 09000000000 on 09-23-26 08:55 AM. Your GCash balance is P20.00. Ref. No. 100000001.';
     expect(parseNotification('gcash', n('Your Buy Load Transaction Update', body))).toMatchObject({
-      direction: 'out', amount: 11_500, counterparty: 'NEW POWER ALL FB + BINGE 109', ref: '111913449',
+      direction: 'out', amount: 11_500, counterparty: 'SAMPLE STORE LOAD 99', ref: '100000001',
     });
   });
   it('Express Send: keeps the masked name and drops the phone number', () => {
-    const body = 'You have sent PHP 500.00 to LU*******A D. +639328497018 on 10-23-2026 09:29 AM with MSG: . Your new balance is PHP 423.41. Ref. No. 1046430918200.';
+    const body = 'You have sent PHP 500.00 to JU*******N C. +639000000001 on 10-23-2026 09:29 AM with MSG: . Your new balance is PHP 500.00. Ref. No. 1000000000001.';
     const p = parseNotification('gcash', n('Express Send Notification', body))!;
-    expect(p).toMatchObject({ direction: 'out', amount: 50_000, counterparty: 'LU*******A D.', ref: '1046430918200' });
-    expect(JSON.stringify(p)).not.toContain('639328497018');
+    expect(p).toMatchObject({ direction: 'out', amount: 50_000, counterparty: 'JU*******N C.', ref: '1000000000001' });
+    expect(JSON.stringify(p)).not.toContain('639000000001');
   });
   it('prefers the expanded text when it is longer', () => {
-    const p = parseNotification('gcash', n('t', 'You have received 900.00 of GCash from BPI / VYBE by BPI with ac..', 'You have received 900.00 of GCash from BPI / VYBE by BPI with account ending in 8167. Ref. No. 77.'));
-    expect(p).toMatchObject({ counterpartyLast4: '8167', ref: '77' });
+    const p = parseNotification('gcash', n('t', 'You have received 900.00 of GCash from BPI / VYBE by BPI with ac..', 'You have received 900.00 of GCash from BPI / VYBE by BPI with account ending in 2222. Ref. No. 77.'));
+    expect(p).toMatchObject({ counterpartyLast4: '2222', ref: '77' });
   });
 });
 
@@ -50,31 +50,31 @@ describe('Maya', () => {
 
 describe('GoTyme', () => {
   it('money in keeps initials in the name', () => {
-    expect(parseNotification('gotyme', n('Transfer received', 'You received ₱1.00 from K. A. T. DOCOT.'))).toMatchObject({ direction: 'in', amount: 100, counterparty: 'K. A. T. DOCOT' });
+    expect(parseNotification('gotyme', n('Transfer received', 'You received ₱1.00 from J. D. CRUZ.'))).toMatchObject({ direction: 'in', amount: 100, counterparty: 'J. D. CRUZ' });
   });
   it('money out reads the other account digits', () => {
-    expect(parseNotification('gotyme', n('Transfer successful', 'You sent P1.00 to Kenneth Docot Bank Of The Philippine Islands (BPI) ••••••8167.'))).toMatchObject({
-      direction: 'out', amount: 100, counterparty: 'Kenneth Docot Bank Of The Philippine Islands (BPI)', counterpartyLast4: '8167',
+    expect(parseNotification('gotyme', n('Transfer successful', 'You sent P1.00 to Juan Dela Cruz Bank Of The Philippine Islands (BPI) ••••••2222.'))).toMatchObject({
+      direction: 'out', amount: 100, counterparty: 'Juan Dela Cruz Bank Of The Philippine Islands (BPI)', counterpartyLast4: '2222',
     });
   });
 });
 
 describe('MariBank', () => {
   it('money in with the other side digits', () => {
-    expect(parseNotification('maribank', n('Successful Incoming Transfer', "You've received PHP 34,990.00 from GrabPay with account ending 4615."))).toMatchObject({
-      direction: 'in', amount: 3_499_000, counterparty: 'GrabPay', counterpartyLast4: '4615',
+    expect(parseNotification('maribank', n('Successful Incoming Transfer', "You've received PHP 34,990.00 from GrabPay with account ending 4444."))).toMatchObject({
+      direction: 'in', amount: 3_499_000, counterparty: 'GrabPay', counterpartyLast4: '4444',
     });
   });
   it('InstaPay out', () => {
-    const body = 'An InstaPay transfer of PHP 1.00 to BPI Kenneth Angelo Docot on 21 Nov 2026 12:11 was completed. If unauthorized, please chat with us live on the MariBank app.';
-    expect(parseNotification('maribank', n('Successful InstaPay Transfer', body))).toMatchObject({ direction: 'out', amount: 100, counterparty: 'BPI Kenneth Angelo Docot' });
+    const body = 'An InstaPay transfer of PHP 1.00 to BPI Juan Santos Dela Cruz on 21 Nov 2026 12:11 was completed. If unauthorized, please chat with us live on the MariBank app.';
+    expect(parseNotification('maribank', n('Successful InstaPay Transfer', body))).toMatchObject({ direction: 'out', amount: 100, counterparty: 'BPI Juan Santos Dela Cruz' });
   });
 });
 
 describe('BPI push', () => {
   it('a credit shows the last digits of your own account', () => {
-    expect(parseNotification('bpi', n('BPI', 'Your account XXXXXXX644 has been credited PHP 100.00 through a deposit via BPI partner store.'))).toMatchObject({
-      direction: 'in', amount: 10_000, accountHint: '644', counterparty: 'deposit via BPI partner store',
+    expect(parseNotification('bpi', n('BPI', 'Your account XXXXXXX333 has been credited PHP 100.00 through a deposit via BPI partner store.'))).toMatchObject({
+      direction: 'in', amount: 10_000, accountHint: '333', counterparty: 'deposit via BPI partner store',
     });
   });
 });

@@ -13,7 +13,7 @@ describe('your own patterns', () => {
     expect(parseNotification('custom', note('Salary of PHP 25,000.00 from ACME Corp credited'), p)).toMatchObject({ source: 'custom', direction: 'in', amount: 2_500_000, counterparty: 'ACME Corp' });
   });
   it('win over the built-in reader for the same source', () => {
-    const text = 'You have received 900.00 of GCash from BPI / VYBE by BPI with account ending in 8167.';
+    const text = 'You have received 900.00 of GCash from BPI / VYBE by BPI with account ending in 2222.';
     const p = [mine('gcash', 'got {amount}', 'out')];
     expect(parseNotification('gcash', note(text), [])).toMatchObject({ direction: 'in', amount: 90_000 });
     expect(parseNotification('gcash', note('got 5.00 today'), p)).toMatchObject({ direction: 'out', amount: 500 });
@@ -21,7 +21,7 @@ describe('your own patterns', () => {
   });
   it('take the digits and reference you asked for', () => {
     const p = [mine('custom', 'acct {last4} debited {amount} ref {ref}', 'out')];
-    expect(parseNotification('custom', note('Acct XX8167 debited 12.50 Ref Z9'), p)).toMatchObject({ accountHint: '8167', ref: 'Z9', amount: 1_250 });
+    expect(parseNotification('custom', note('Acct XX2222 debited 12.50 Ref Z9'), p)).toMatchObject({ accountHint: '2222', ref: 'Z9', amount: 1_250 });
   });
   it('ignore other sources and messages that do not fit', () => {
     const p = [mine('maya', 'got {amount}')];

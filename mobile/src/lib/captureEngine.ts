@@ -295,7 +295,8 @@ export async function requestCapture(opts: { forceGmail: boolean; source: RunSou
         write(GMAIL_LAST_KEY, Date.now());
         const gAt = Date.now();
         await withLimit(checkGmail(), 45_000, 'gmail');
-        diag('gmail-done', { ms: Date.now() - gAt });
+        const g = status.gmail;
+        diag('gmail-done', { ms: Date.now() - gAt, unverified: g?.status === 'ok' ? (g.unverified ?? 0) : 0 });
       }
       const s = (await withLimit(runCapture(captureDeps), 60_000, 'run-capture')) ?? { added: 0, held: read<Held[]>(HELD_KEY, []).length, skipped: 0, ignored: 0 };
       // The web shows held captures too, so keep the table and this list in line (answered on the web leaves here; new ones go up).

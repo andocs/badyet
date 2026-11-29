@@ -4,15 +4,15 @@
 
 ## 1. What we're building
 
-Project badyet-web: hosted personal budgeting web app converted from Google Sheet "Bad(yet) Sheet" (id 1r7JQq-LOFu5FrZryqhgwsuEHoGKVbpPLxeCD1vPkrG4). Single user, hosted with login. Not a git repo yet. FORM CONTROL STANDARD (every revision and mockup): use the app's Pick, DatePicker, MonthPicker (phone: chips, DateInput, MonthInput), never browser dropdowns or date fields. Full table under "Decisions & architecture"; enforced by lib/ui-standard.test.ts.
+Project badyet-web: hosted personal budgeting web app converted from a private Google Sheet (its ID is kept out of this repo). Single user, hosted with login. The repo is PUBLIC: use only made-up names, numbers and amounts in committed files. FORM CONTROL STANDARD (every revision and mockup): use the app's Pick, DatePicker, MonthPicker (phone: chips, DateInput, MonthInput), never browser dropdowns or date fields. Full table under "Decisions & architecture"; enforced by lib/ui-standard.test.ts.
 
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-63 refunds and duplicate check (done)
-- **Gate:** none
-- **Next action:** Try a real card hold and reversal; optionally replace the other real-looking test samples
-- **User to-do now:** Force-close and reopen the phone app twice to get the rev-63 update, then watch one Grab hold and reversal
+- **Active slice / milestone:** rev-64 security fixes
+- **Gate:** waiting
+- **Next action:** Approve: push, merge, publish OTA, then build the new APK
+- **User to-do now:** After the merge: install the new APK; turn off Email sign-in in Supabase; turn on two-step sign-in
 
 ## 3. Execution log
 
@@ -51,6 +51,7 @@ Project badyet-web: hosted personal budgeting web app converted from Google Shee
 - 2026-11-29 10:03 | rev-63 | Refund and rule-account mockups (web 4 screens, phone 4 frames), design check clean | febad60
 - 2026-11-29 10:15 | rev-63 | Refunds (web+phone), hold+reversal cancels, auto-file clear match, rule accounts + Refund kind, Grab receipt test data replaced. Checks PASS web 663, phone 185, build, bundle | cb1d317
 - 2026-11-29 10:25 | rev-63 | Approved; migration applied (user); merged to main; OTA published 80f4a4fb | 72cac57
+- 2026-11-29 10:39 | rev-64 | Security fixes built locally. Checks PASS (web 685, phone 189, build, bundle). Dependabot alerts on; main protected against force push and deletion. | -
 
 ## 4. Open questions
 
@@ -92,7 +93,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,404,352 | 26,084,468 | 951,845 | 12,645,320 | 1,134,930,019 | 4,444,706 |  |
+| **Cumulative** | 6,404,352 | 26,084,468 | 951,845 | 12,766,417 | 1,158,521,861 | 4,496,909 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -165,6 +166,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 62 | 0 | 0 | 0 | 39,497 | 3,953,706 | 27,764 |  |
 | Rev 63 fixes and mockups | 0 | 0 | 0 | 54,542 | 6,757,070 | 27,850 |  |
 | Rev 63 build | 0 | 0 | 0 | 74,951 | 9,575,720 | 49,971 |  |
+| Rev 64 security | 0 | 0 | 0 | 60,548 | 13,130,900 | 24,684 |  |
 
 <!-- END SUMMARY -->
 

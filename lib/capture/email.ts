@@ -2,6 +2,7 @@ import { centavos, parseWithPatterns, type Parsed } from './parsers';
 import { transactionTime } from './email-time';
 import type { CapturePattern } from './patterns';
 import { ruleSource, SOURCE_INFO, SOURCES, type CaptureRule, type SourceConfig, type SourceKey } from './sources';
+import { authenticSender, senderAddress } from './sender';
 
 // ---- Reading a Gmail API message -------------------------------------------------------------------------------
 
@@ -20,6 +21,8 @@ export interface GmailMessage {
 
 /** What the rest of the code needs from an email. `text` is only read, never stored. */
 export interface Email {
+  /** Gmail verified that it comes from the domain in `from` (see sender.ts). */
+  authentic: boolean;
   id: string;
   from: string;
   subject: string;
@@ -100,12 +103,10 @@ export function readEmail(m: GmailMessage): Email | null {
   const plain = findBody(m.payload, 'text/plain');
   const text = html ? htmlToLines(html) : plain ? plain.replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean).join('\n') : '';
   if (!text) return null;
-  return { id: m.id, from: header(m.payload, 'from'), subject: header(m.payload, 'subject'), postTime: Number(m.internalDate) || 0, text };
+  return { id: m.id, from: header(m.payload, 'from'), subject: header(m.payload, 'subject'), postTime: Number(m.internalDate) || 0, text, authentic: authenticSender(m.payload.headers) };
 }
 
 // ---- Which source sent it --------------------------------------------------------------------------------------
-
-const address = (from: string): string => (/<([^>]+)>/.exec(from)?.[1] ?? from).trim().toLowerCase();
 
 /** A sender entry matches an exact address, or a whole domain when written "@bank.com". */
 const sends = (entry: string, addr: string): boolean => {
@@ -115,7 +116,8 @@ const sends = (entry: string, addr: string): boolean => {
 
 /** Which source reads an email: an enabled source by sender or its bank's domain, else a rule that names the sender. */
 export function sourceForEmail(from: string, configs: readonly SourceConfig[], rules: readonly CaptureRule[] = []): SourceKey | null {
-  const addr = address(from);
+  const addr = senderAddress(from);
+  if (addr === null) return null;
   const enabled = configs.filter((c) => c.enabled);
   const exact = enabled.find((c) => c.senders.some((s) => sends(s, addr)));
   if (exact) return exact.source;
@@ -154,8 +156,8 @@ const make = (p: Pick<Parsed, 'source' | 'direction' | 'amount'> & Partial<Parse
 const trim80 = (t: string | null) => (t ? t.replace(/\s+/g, ' ').trim().slice(0, 80) || null : null);
 
 /**
- * BPI online banking. Outgoing: "Interbank Funds Transfer Confirmation" (Confirmation Number, Transfer From "XXXX-XXXX-167 (nickname)", Bank Name, Total Amount).
- * Incoming: "Incoming Interbank Funds Transfer Confirmation" (Reference Number, Transfer To "XXXXXXXXXX8167", Bank Name, Transfer Amount).
+ * BPI online banking. Outgoing: "Interbank Funds Transfer Confirmation" (Confirmation Number, Transfer From "XXXX-XXXX-222 (nickname)", Bank Name, Total Amount).
+ * Incoming: "Incoming Interbank Funds Transfer Confirmation" (Reference Number, Transfer To "XXXXXXXXXX2222", Bank Name, Transfer Amount).
  */
 function bpi(subject: string, text: string): Parsed | null {
   const incoming = /incoming/i.test(subject) || /incoming interbank/i.test(text);

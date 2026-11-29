@@ -20,7 +20,7 @@ describe('compileTemplate', () => {
     expect(run('you  received {amount}', 'YOU RECEIVED PHP 100.00 today')).toEqual({ amount: '100.00' });
   });
   it('reads digits and a reference in the middle of the text', () => {
-    expect(run('account {last4} has been debited {amount}. Ref {ref}', 'Your account XXXX8167 has been debited PHP 50.00. Ref AB12CD')).toEqual({ amount: '50.00', last4: '8167', ref: 'AB12CD' });
+    expect(run('account {last4} has been debited {amount}. Ref {ref}', 'Your account XXXX2222 has been debited PHP 50.00. Ref AB12CD')).toEqual({ amount: '50.00', last4: '2222', ref: 'AB12CD' });
   });
   it('skips what you do not care about with {any}', () => {
     expect(run('paid {amount} of {any} to {name}', 'You paid P112.00 of GCash credits to Jollibee.')).toEqual({ amount: '112.00', name: 'Jollibee' });

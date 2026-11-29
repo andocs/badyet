@@ -4,7 +4,7 @@ import type { AccountLite } from './row';
 
 const accounts: AccountLite[] = [
   { id: 'maya', name: 'Maya', institution: null, last4: null },
-  { id: 'bpi', name: 'BPI Payroll', institution: 'BPI', last4: '8167' },
+  { id: 'bpi', name: 'BPI Payroll', institution: 'BPI', last4: '2222' },
   { id: 'gcash', name: 'GCash', institution: null, last4: null },
   { id: 'gotyme', name: 'GoTyme', institution: null, last4: null },
 ];
@@ -20,11 +20,11 @@ describe('findTransferPairs', () => {
   });
 
   it('pairs when only one side names the other account', () => {
-    expect(findTransferPairs([row('o', 'gotyme', -100, 0, 'Kenneth Docot Bank Of The Philippine Islands (BPI)'), row('i', 'bpi', 100, 30, null)], accounts)).toEqual([{ outId: 'o', inId: 'i' }]);
+    expect(findTransferPairs([row('o', 'gotyme', -100, 0, 'Juan Dela Cruz Bank Of The Philippine Islands (BPI)'), row('i', 'bpi', 100, 30, null)], accounts)).toEqual([{ outId: 'o', inId: 'i' }]);
   });
 
   it('pairs by the other account digits when no name matches', () => {
-    expect(findTransferPairs([row('o', 'gotyme', -100, 0, 'Kenneth', '8167'), row('i', 'bpi', 100, 30, null)], accounts)).toEqual([{ outId: 'o', inId: 'i' }]);
+    expect(findTransferPairs([row('o', 'gotyme', -100, 0, 'Juan', '2222'), row('i', 'bpi', 100, 30, null)], accounts)).toEqual([{ outId: 'o', inId: 'i' }]);
   });
 
   it('does not pair equal amounts that have nothing to do with each other', () => {

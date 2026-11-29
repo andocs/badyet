@@ -12,7 +12,7 @@ const CAT = '33333333-3333-4333-8333-333333333333';
 const T = Date.parse('2026-11-21T03:55:00Z');
 
 const note = (pkg: string, title: string, text: string, over: Partial<CapturedNotification> = {}): CapturedNotification => ({ package: pkg, title, text, bigText: null, postTime: T, ...over });
-const GCASH_PAID = note('com.globe.gcash.android', 'Your Buy Load Transaction Update', 'You have paid P112.00 of GCash to purchase NEW POWER with a convenience fee of P3.00 for 0969 on 09-23-26 08:55 AM. Ref. No. 111913449.');
+const GCASH_PAID = note('com.globe.gcash.android', 'Your Buy Load Transaction Update', 'You have paid P112.00 of GCash to purchase SAMPLE STORE with a convenience fee of P3.00 for 0969 on 09-23-26 08:55 AM. Ref. No. 100000001.');
 
 function setup(over: { ctx?: Partial<RunContext> | null; queue?: CapturedNotification[]; held?: Held[] } = {}) {
   const rows: TxnInsert[] = [];
@@ -41,8 +41,8 @@ describe('runCapture', () => {
     expect(await runCapture(t.deps)).toEqual({ added: 1, held: 0, skipped: 0, ignored: 0 });
     expect(t.rows).toEqual([
       {
-        id: 'id-1', account_id: 'a-gcash', occurred_at: new Date(T).toISOString(), amount: -11_500, merchant: 'NEW POWER', kind: 'expense',
-        category_id: null, source: 'notification', status: 'pending', confirmed_at: null, dedupe_hash: 'h(gcash|ref|111913449)',
+        id: 'id-1', account_id: 'a-gcash', occurred_at: new Date(T).toISOString(), amount: -11_500, merchant: 'SAMPLE STORE', kind: 'expense',
+        category_id: null, source: 'notification', status: 'pending', confirmed_at: null, dedupe_hash: 'h(gcash|ref|100000001)',
       },
     ]);
   });
@@ -57,7 +57,7 @@ describe('runCapture', () => {
     off.configs.find((c) => c.source === 'gcash')!.enabled = false;
     expect(await runCapture(off.deps)).toMatchObject({ added: 0, skipped: 1 });
 
-    const rule: CaptureRule = { id: 'r', source: null, matchText: 'new power', action: 'ignore', categoryId: null };
+    const rule: CaptureRule = { id: 'r', source: null, matchText: 'sample store', action: 'ignore', categoryId: null };
     const ign = setup({ queue: [GCASH_PAID], ctx: { rules: [rule] } });
     expect(await runCapture(ign.deps)).toMatchObject({ added: 0, skipped: 1 });
   });
@@ -107,7 +107,7 @@ describe('runCapture', () => {
   });
 
   it('does not run the duplicate check on phone notifications, so two real purchases in a row are both kept', async () => {
-    const t = setup({ queue: [GCASH_PAID, { ...GCASH_PAID, text: GCASH_PAID.text!.replace('111913449', '222222222'), postTime: T + 60_000 }] });
+    const t = setup({ queue: [GCASH_PAID, { ...GCASH_PAID, text: GCASH_PAID.text!.replace('100000001', '222222222'), postTime: T + 60_000 }] });
     t.deps.isDuplicate = async () => true;
     expect(await runCapture(t.deps)).toMatchObject({ added: 2 });
   });
