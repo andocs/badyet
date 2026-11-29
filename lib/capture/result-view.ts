@@ -54,6 +54,7 @@ export function describeSample(sample: string, setup: SampleSetup, names: Result
   const kindOf = (kind: (typeof entries)[number]['kind']) => {
     if (kind === 'transfer') return 'Transfer';
     if (decision.move) return 'Payment · choose the other account in the Inbox';
+    if (kind === 'refund') return 'Refund · filed if it clearly matches one purchase';
     if (kind === 'income') return 'Income';
     return `Spending · ${decision.categoryId ? (names.categories.get(decision.categoryId) ?? 'category') : 'choose a category'}`;
   };

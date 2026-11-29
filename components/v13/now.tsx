@@ -255,7 +255,7 @@ function Envelopes({ envelopes, dayNumber, daysTotal }: { envelopes: Envelope[];
   return (
     <div className="v-envgrid">
       {envelopes.map((e, i) => {
-        const pct = e.plan > 0 ? Math.min(100, (e.spent / e.plan) * 100) : 0;
+        const pct = e.plan > 0 ? Math.max(0, Math.min(100, (e.spent / e.plan) * 100)) : 0;
         const tolerance = 2500; // ₱25 either way is "on pace"
         const status =
           e.overPace > tolerance ? (

@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMoveCategory } from "@/lib/capture/transfer-category";
 import { checkLinkedEdit, findLoanLink, keepsLink, linkLoanItem, unlinkLoanItem, type EditLending } from "@/lib/lending/edit";
 import type { Env } from "@/lib/lending/write";
+import { applyRefund, detachRefund, planRefund, refundLinkOf, refundsOf } from "@/lib/refunds/write";
+import { formatPesos, money } from "@/lib/domain/money";
 import { isoDate } from "@/lib/domain/dates";
 import { parsePesos } from "@/lib/domain/money";
 
@@ -26,6 +28,8 @@ export interface EditInput {
   otherOwner?: string;
   /** How to file it for lending: a loan, a payback, or no longer either. Left alone when not given. */
   lending?: EditLending;
+  /** How to file it for refunds. Left alone when not given: a refund stays one. The category field says where it counts. */
+  refund?: { as: "refund"; purchaseId: string | null } | { as: "none" };
 }
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -119,6 +123,31 @@ export async function editTransaction(supabase: SupabaseClient, input: EditInput
     kind = e.direction === "out" ? "expense" : "income";
   }
 
+  // A refund is negative spending: an expense with the amount above zero. It stays one unless you say otherwise.
+  const isRefund = lone && kind === "expense" && Number(row.data.amount) > 0;
+  const staysRefund = isRefund && input.refund === undefined && e.direction === "in" && !(wanted && wanted.as !== "none");
+  if (input.refund?.as === "refund" || staysRefund) {
+    if (!lone) return { error: "That one is a move between your own accounts." };
+    if (e.direction !== "in") return { error: "Only money coming in can be a refund." };
+    const current = await refundLinkOf(supabase, input.id);
+    const purchaseId = input.refund?.as === "refund" ? input.refund.purchaseId : current.purchaseId;
+    const plan = await planRefund(supabase, { txnId: input.id, purchaseId, categoryId: e.categoryId ?? null }, e.amount);
+    if ("error" in plan) return { error: plan.error };
+    const acct = await supabase.from("accounts").select("id").eq("id", e.accountId).is("archived_at", null).maybeSingle();
+    if (!acct.data) return { error: "That account was not found." };
+    const moved = await supabase.from("transactions").update({ amount: e.amount, account_id: e.accountId, occurred_at: e.occurredAt, merchant: e.merchant, note: e.note }).eq("id", input.id);
+    if (moved.error) return { error: "Could not change that. Try again." };
+    return applyRefund(supabase, plan, { auto: current.auto && current.purchaseId === purchaseId });
+  }
+  if (isRefund) await detachRefund(supabase, input.id, (await refundLinkOf(supabase, input.id)).purchaseId);
+
+  // A purchase that has had money given back cannot drop below it, or stop being a purchase.
+  const given = lone && Number(row.data.amount) < 0 && kind === "expense" ? await refundsOf(supabase, input.id) : { ids: [], total: 0 };
+  if (given.ids.length > 0) {
+    if (e.direction !== "out" || (wanted && wanted.as !== "none")) return { error: "This purchase has a refund. Open the refund and choose Not a refund first." };
+    if (e.amount < given.total) return { error: `${formatPesos(money(given.total))} of this purchase has been refunded, so it cannot be smaller than that.` };
+  }
+
   // A move between your own accounts keeps its two sides. A transfer with one side can change account like anything else.
   if (kind === "transfer" && !lone) {
     const peerId = row.data.transfer_peer_id as string | null;
@@ -155,6 +184,8 @@ export async function editTransaction(supabase: SupabaseClient, input: EditInput
     })
     .eq("id", row.data.id);
   if (r.error) return { error: "Could not change that. Try again." };
+  // Its refunds count in the same category, so they follow it.
+  if (given.ids.length > 0 && e.categoryId !== undefined) await supabase.from("transactions").update({ category_id: e.categoryId }).in("id", given.ids);
   return wanted && wanted.as !== "none" ? thenLink(supabase, input.id, wanted, e.note, env!) : { ok: true };
 }
 

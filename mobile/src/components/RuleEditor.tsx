@@ -25,7 +25,7 @@ export interface TestData {
 }
 
 export const CHANNEL_LABEL: Record<RuleChannel, string> = { notifications: 'Notifications', emails: 'Emails', both: 'Both' };
-const KIND_LABEL: Record<RuleKind, string> = { spending: 'Spending', income: 'Income', transfer: 'Transfer', payment: 'Payment' };
+const KIND_LABEL: Record<RuleKind, string> = { spending: 'Spending', income: 'Income', refund: 'Refund', transfer: 'Transfer', payment: 'Payment' };
 
 const toList = (text: string) => text.split(/[,\n]/).map((w) => w.trim()).filter(Boolean);
 
@@ -88,7 +88,7 @@ export function RuleEditor({
 
   const draft: CaptureRule = {
     id: rule?.id ?? 'draft', source: null, matchText: toList(words)[0] ?? '', action: ignore ? 'ignore' : 'record', enabled: order?.enabled ?? true, channel, words: toList(words), mustWords: toList(must), skipWords: toList(skip),
-    sources, packages, senders: fromSenders, kind, categoryId, fromAccountId: moves ? fromId : null, toAccountId: moves ? toAccount : null, toOther: moves && toId === 'others' ? toOther.trim() || null : null, autoConfirm,
+    sources, packages, senders: fromSenders, kind, categoryId, fromAccountId: !ignore && (moves || kind === 'spending') ? fromId : null, toAccountId: !ignore && (moves || kind === 'income' || kind === 'refund') ? toAccount : null, toOther: moves && toId === 'others' ? toOther.trim() || null : null, autoConfirm,
   };
   // Which source's patterns and reader the sample is tried with: one the rule is limited to, else any of yours.
   const readable = sources.length > 0 ? test.configs.filter((x) => sources.includes(x.source)) : test.configs;
@@ -98,7 +98,8 @@ export function RuleEditor({
   const ruleNames = new Map(test.rules.map((r) => [r.id, r.name || r.words?.[0] || r.matchText]));
   ruleNames.set(draft.id, name.trim() || draft.matchText || 'this rule');
   const accountName = (id: string | null) => (id === 'others' ? `${toOther.trim() || 'someone'} (others)` : id ? (accounts.find((a) => a.id === id)?.name ?? 'Account') : 'asks in the Inbox');
-  const whatSummary = ignore ? 'Ignored' : `${KIND_LABEL[kind]}${moves && (fromId || toId) ? ` · ${accountName(fromId)} → ${accountName(toId)}` : ''}`;
+  const oneAccount = kind === 'spending' ? fromId : kind === 'income' || kind === 'refund' ? toAccount : null;
+  const whatSummary = ignore ? 'Ignored' : `${KIND_LABEL[kind]}${oneAccount ? ` · ${accountName(oneAccount)}` : ''}${moves && (fromId || toId) ? ` · ${accountName(fromId)} → ${accountName(toId)}` : ''}`;
 
   async function save() {
     setBusy(true);
@@ -231,6 +232,29 @@ export function RuleEditor({
                   </Field>
                 ) : null}
 
+                {kind === 'spending' ? (
+                  <Field label="Money leaves">
+                    <View style={s.chips}>
+                      <Chip label="Read from the message" on={fromId === null} onPress={() => setFromId(null)} />
+                      {accounts.map((a) => (
+                        <Chip key={a.id} label={a.name} on={fromId === a.id} onPress={() => setFromId(a.id)} />
+                      ))}
+                    </View>
+                    <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Leave it on &quot;Read from the message&quot; to use the card digits or account name in the message. Choose an account when the message names none.</Text>
+                  </Field>
+                ) : null}
+                {kind === 'income' || kind === 'refund' ? (
+                  <Field label="Money arrives in">
+                    <View style={s.chips}>
+                      <Chip label="Read from the message" on={toId === null || toId === 'others'} onPress={() => setToId(null)} />
+                      {accounts.map((a) => (
+                        <Chip key={a.id} label={a.name} on={toId === a.id} onPress={() => setToId(a.id)} />
+                      ))}
+                    </View>
+                    {kind === 'refund' ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>For wording like &quot;refunded&quot; or &quot;reversal&quot;. A clear match is filed for you. Otherwise it waits in the Inbox as a refund, and is never counted as income.</Text> : null}
+                  </Field>
+                ) : null}
+
                 {moves ? (
                   <>
                     <Field label="Money leaves">
@@ -259,13 +283,13 @@ export function RuleEditor({
                   </>
                 ) : null}
 
-                <View style={s.between}>
+                {kind === 'refund' ? null : <View style={s.between}>
                   <View style={{ flex: 1 }}>
                     <Body bold>Confirm automatically</Body>
                     <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Only when everything it needs is set. Otherwise it waits in the Inbox.</Text>
                   </View>
                   <Switch value={autoConfirm} onValueChange={setAutoConfirm} accessibilityLabel="Confirm automatically" {...switchProps} />
-                </View>
+                </View>}
               </>
             ) : null}
 

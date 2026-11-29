@@ -21,7 +21,7 @@ export interface TransferPlan {
 
 export type Decision =
   | { keep: false; reason: 'source-off' | 'under-minimum' | 'ignore-rule' }
-  | { keep: true; status: 'pending' | 'confirmed'; accountId: string | null; categoryId: string | null; ruleId: string | null; transfer?: TransferPlan; move?: HalfPlan; /** The money goes to someone else's account: whose. */ otherOwner?: string };
+  | { keep: true; status: 'pending' | 'confirmed'; accountId: string | null; categoryId: string | null; ruleId: string | null; transfer?: TransferPlan; move?: HalfPlan; /** The money goes to someone else's account: whose. */ otherOwner?: string; /** The account a spending, income or refund rule names. */ own?: string; /** A refund rule matched: it is kept as a refund, never as income. */ refund?: true };
 
 /** A transfer or payment rule with only one of its two accounts set: what it does name, from this message's side. */
 export interface HalfPlan {
@@ -119,11 +119,18 @@ export function decide(c: Captured, config: SourceConfig, rules: readonly Captur
     return { keep: true, status: 'pending', accountId: own ?? config.accountId, categoryId: null, ruleId: rec.id, move: { own, other } };
   }
 
-  const catRule = c.direction === 'out' ? matched.find((r) => r.action === 'set_category' || (r.action === 'record' && r.kind !== 'income' && r.categoryId)) : undefined;
+  // A refund waits until it is matched to a purchase (see lib/refunds), so it is never confirmed here.
+  if (rec?.kind === 'refund' && c.direction === 'in') {
+    const own = rec.toAccountId ?? undefined;
+    return { keep: true, status: 'pending', accountId: own ?? config.accountId, categoryId: null, ruleId: rec.id, refund: true, ...(own ? { own } : {}) };
+  }
+
+  const catRule = c.direction === 'out' ? matched.find((r) => r.action === 'set_category' || (r.action === 'record' && r.kind !== 'income' && r.kind !== 'refund' && r.categoryId)) : undefined;
   const categoryId = c.direction === 'out' ? (catRule?.categoryId ?? config.categoryId) : null;
-  const confirmRule = matched.find((r) => r.action === 'auto_confirm' || (r.action === 'record' && r.autoConfirm));
+  const confirmRule = matched.find((r) => r.action === 'auto_confirm' || (r.action === 'record' && r.kind !== 'refund' && r.autoConfirm));
   const wantsConfirm = config.autoConfirm || confirmRule !== undefined;
-  const accountId = rec?.fromAccountId && c.direction === 'out' ? rec.fromAccountId : (rec?.toAccountId && c.direction === 'in' ? rec.toAccountId : config.accountId);
+  const own = (c.direction === 'out' ? rec?.fromAccountId : rec?.toAccountId) ?? undefined;
+  const accountId = own ?? config.accountId;
   const safe = accountId !== null && (c.direction === 'in' || categoryId !== null);
 
   return {
@@ -132,5 +139,6 @@ export function decide(c: Captured, config: SourceConfig, rules: readonly Captur
     accountId,
     categoryId,
     ruleId: (catRule ?? confirmRule ?? rec)?.id ?? null,
+    ...(own ? { own } : {}),
   };
 }

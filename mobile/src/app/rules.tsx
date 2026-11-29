@@ -322,7 +322,7 @@ function DedupeCard({ userId, windowMin, matchSource, onSaved }: { userId: strin
   );
 }
 
-const KIND_LABEL = { spending: 'Spending', income: 'Income', transfer: 'Transfer', payment: 'Payment' } as const;
+const KIND_LABEL = { spending: 'Spending', income: 'Income', refund: 'Refund', transfer: 'Transfer', payment: 'Payment' } as const;
 
 const s = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 10, padding: 10, minHeight: 56 },

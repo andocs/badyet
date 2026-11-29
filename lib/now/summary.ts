@@ -168,7 +168,7 @@ export function buildNowView(input: NowInput): NowView {
   const cumulative: Money[] = [ZERO];
   for (let d = 1; d <= dayNumber; d += 1) {
     const day = days[d - 1]!;
-    cumulative.push(sum(dailySpend.filter((t) => manilaDate(t.occurredAt) <= day).map((t) => (-t.amount) as Money)));
+    cumulative.push(atLeastZero(sum(dailySpend.filter((t) => manilaDate(t.occurredAt) <= day).map((t) => (-t.amount) as Money))));
   }
 
   // Envelopes: one per category in a group that does not feed savings, with a planned amount this cutoff.

@@ -27,7 +27,7 @@ type AccountOption = Option & { institution?: string | null; last4?: string | nu
 const PACKAGE = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/i;
 const SENDER = /^(@[^\s@]+\.[^\s@]+|[^\s@]+@[^\s@]+\.[^\s@]+)$/;
 const CHANNEL_LABEL: Record<RuleChannel, string> = { notifications: "Notifications", emails: "Emails", both: "Notifications + Emails" };
-const KIND_LABEL: Record<RuleKind, string> = { spending: "Spending", income: "Income", transfer: "Transfer", payment: "Payment" };
+const KIND_LABEL: Record<RuleKind, string> = { spending: "Spending", income: "Income", refund: "Refund", transfer: "Transfer", payment: "Payment" };
 const PICKABLE = SOURCES.filter((k) => !isCustomSlot(k));
 
 /** Runs a server action, toasts the result, and tells the caller when it worked. */
@@ -264,7 +264,7 @@ function Editor({ rule, accounts, categories, apps, lastSynced, seenSenders, tes
   const channels = d.channel === "notifications" ? (["notification"] as const) : d.channel === "emails" ? (["email"] as const) : undefined;
   const draft: CaptureRule = {
     id: rule?.id ?? "draft", source: null, matchText: d.words[0] ?? "", action: d.action, enabled: d.enabled, channel: d.channel, words: d.words, mustWords: d.mustWords, skipWords: d.skipWords,
-    sources: d.sources as SourceKey[], packages: d.packages, senders: d.senders, kind: d.kind, categoryId: d.categoryId || null, fromAccountId: moves ? d.fromId || null : null, toAccountId: moves && d.toId !== "others" ? d.toId || null : null, toOther: moves && d.toId === "others" ? d.toOther.trim() || null : null, autoConfirm: d.autoConfirm,
+    sources: d.sources as SourceKey[], packages: d.packages, senders: d.senders, kind: d.kind, categoryId: d.categoryId || null, fromAccountId: !ignore && (moves || d.kind === "spending") ? d.fromId || null : null, toAccountId: !ignore && (moves || d.kind === "income" || d.kind === "refund") && d.toId !== "others" ? d.toId || null : null, toOther: moves && d.toId === "others" ? d.toOther.trim() || null : null, autoConfirm: d.autoConfirm,
   };
   const names = new Map(test.rules.map((r) => [r.id, ruleTitle(r)]));
   names.set(draft.id, d.name.trim() || d.words[0] || "this rule");
@@ -322,6 +322,22 @@ function Editor({ rule, accounts, categories, apps, lastSynced, seenSenders, tes
                 <Pick label="Category" value={d.categoryId} options={[{ value: "", label: "Decide in the Inbox" }, ...categories.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => set("categoryId", v)} />
               </div>
             ) : null}
+            {d.kind === "spending" ? (
+              <>
+                <div className="v-field">Money leaves
+                  <Pick label="Money leaves" value={d.fromId} options={[{ value: "", label: "Read from the message" }, ...accounts.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => set("fromId", v)} />
+                </div>
+                <div className="v-xs v-muted">{'Leave it on "Read from the message" to use the card digits or account name in the message. Choose an account when the message names none.'}</div>
+              </>
+            ) : null}
+            {d.kind === "income" || d.kind === "refund" ? (
+              <>
+                <div className="v-field">Money arrives in
+                  <Pick label="Money arrives in" value={d.toId === "others" ? "" : d.toId} options={[{ value: "", label: "Read from the message" }, ...accounts.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => set("toId", v)} />
+                </div>
+                {d.kind === "refund" ? <div className="v-xs v-muted">{'For wording like "refunded" or "reversal". A clear match is filed for you. Otherwise it waits in the Inbox as a refund, and is never counted as income.'}</div> : null}
+              </>
+            ) : null}
             {moves ? (
               <>
                 <div className="v-grid2">
@@ -341,10 +357,10 @@ function Editor({ rule, accounts, categories, apps, lastSynced, seenSenders, tes
                 <div className="v-xs v-muted">Whatever you set here is used. With both, both sides are recorded. If one side is left to the Inbox, the item waits there: press Transfer and pick the other account. If the other account then sends its own message, it is not added twice.</div>
               </>
             ) : null}
-            <div className="v-row v-sp">
+            {d.kind === "refund" ? null : <div className="v-row v-sp">
               <div><b>Confirm automatically</b><div className="v-xs v-muted">Only when it is safe: an account is known, and a category for spending. Otherwise it waits in the Inbox.</div></div>
               <Switch on={d.autoConfirm} label="Confirm automatically" onChange={(v) => set("autoConfirm", v)} />
-            </div>
+            </div>}
             {config?.autoConfirm && !d.autoConfirm ? <div className="v-note">&quot;Everything else from {config.label}&quot; confirms automatically, and that also applies to this rule.</div> : null}
           </>
         ) : null}
@@ -389,8 +405,9 @@ function RuleItem({ rule, number, selected, enabled, acct, cat, showWhere, onSel
   const kind = rule.kind ?? "spending";
   const moves = kind === "transfer" || kind === "payment";
   const side = (id: string | null | undefined) => (id ? (acct.get(id) ?? "?") : "asks in the Inbox");
+  const one = kind === "spending" ? rule.fromAccountId : kind === "income" || kind === "refund" ? rule.toAccountId : null;
   const arrives = rule.toOther ? `${rule.toOther} (others)` : side(rule.toAccountId);
-  const what = rule.action === "ignore" ? "Ignored" : `${KIND_LABEL[kind]}${kind === "spending" && rule.categoryId ? ` · ${cat.get(rule.categoryId) ?? "category"}` : ""}${moves && (rule.fromAccountId || rule.toAccountId || rule.toOther) ? ` · ${side(rule.fromAccountId)} → ${arrives}` : ""}`;
+  const what = rule.action === "ignore" ? "Ignored" : `${KIND_LABEL[kind]}${kind === "spending" && rule.categoryId ? ` · ${cat.get(rule.categoryId) ?? "category"}` : ""}${one ? ` · ${acct.get(one) ?? "?"}` : ""}${moves && (rule.fromAccountId || rule.toAccountId || rule.toOther) ? ` · ${side(rule.fromAccountId)} → ${arrives}` : ""}`;
   return (
     <button type="button" className={`v-ritem${enabled ? "" : " v-off"}`} aria-current={selected} onClick={onSelect}>
       <span className="v-rno">{number}</span>

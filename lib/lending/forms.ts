@@ -104,7 +104,7 @@ export function loanOfTxn(loans: readonly Loan[], txnId: string): { role: "lent"
   return null;
 }
 
-export type Filed = "normal" | "loan" | "payback";
+export type Filed = "normal" | "loan" | "payback" | "refund";
 
 /** The source picker's choices, with a loan's current source added when it is no longer on offer (an old bonus, say). */
 export function withSource(groups: readonly SourceGroup[], from: LoanSource): SourceGroup[] {

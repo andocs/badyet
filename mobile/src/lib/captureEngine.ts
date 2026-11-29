@@ -18,6 +18,7 @@ import { uploadDiag } from './diagUpload';
 import { withLimit } from './http';
 import { syncHeld } from './heldSync';
 import { pairRecent } from './pairing';
+import { fileRefunds } from '@/lib/refunds/write';
 import type { MadeLeg } from '@/lib/capture/claim';
 import { PAIR_WINDOW_MS } from '@/lib/capture/pair';
 import { supabase } from './supabase';
@@ -193,6 +194,7 @@ export async function resolveHeld(args: {
   if (args.accountId) {
     await args.send?.();
     await pairRecent(supabase);
+    await fileRefunds(supabase).catch(() => 0);
   }
 }
 
@@ -307,6 +309,8 @@ export async function requestCapture(opts: { forceGmail: boolean; source: RunSou
       if (s.added > 0) {
         await withLimit(opts.send(), 30_000, 'send');
         await withLimit(pairRecent(supabase), 30_000, 'pair');
+        // After pairing, so money that is the other side of your own move is never taken for a refund.
+        await withLimit(fileRefunds(supabase), 30_000, 'refunds');
       }
       force = againForce;
       againForce = false;

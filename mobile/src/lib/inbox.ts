@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addOtherSide, checkOtherAccount } from '@/lib/capture/other-side';
 import { loadLendingContext } from '@/lib/lending/context';
 import { loanTags } from '@/lib/lending/forms';
+import { loadRefunds, NO_REFUNDS, type RefundData } from '@/lib/refunds/data';
 import { ensureCardPaymentCategory, ensureTransferCategory, isMoveCategory } from '@/lib/capture/transfer-category';
 import { bestGuess, matchRule, normalizePattern, type MerchantRule } from '@/lib/inbox/rules';
 import { transferHoldUntil, type HoldAccount } from '@/lib/capture/hold';
@@ -41,6 +42,7 @@ export interface InboxData {
   bills: { id: string; name: string }[];
   /** Your live accounts, for changing which one an item is on. */
   accounts: { id: string; name: string }[];
+  refunds: RefundData;
   /** What lending offers here; null until the database has the lending update (or it could not be read). */
   lending: Awaited<ReturnType<typeof loadLendingContext>> | null;
 }
@@ -150,9 +152,11 @@ export async function loadInbox(supabase: SupabaseClient): Promise<InboxData> {
   // Lending is extra: if any of it cannot be read, the rest of the Inbox still loads.
   const lending = await loadLendingContext(supabase).catch(() => null);
   const tags = loanTags(lending?.loans ?? []);
+  const refunds = await loadRefunds(supabase).catch(() => NO_REFUNDS);
   const ownerRes = await supabase.from('transactions').select('id, other_owner').not('other_owner', 'is', null);
   const owners = new Map(ownerRes.error ? [] : ((ownerRes.data ?? []) as { id: string; other_owner: string }[]).map((o) => [o.id, o.other_owner]));
   return {
+    refunds,
     lending: lending?.ready ? lending : null,
     categories,
     bills: billsRes.error ? [] : ((billsRes.data ?? []) as { id: string; name: string }[]),
@@ -223,7 +227,7 @@ export async function confirmTransaction(
   const ids = [row.data.id as string, ...(isTransfer && row.data.transfer_peer_id ? [row.data.transfer_peer_id as string] : [])];
   const upd = await supabase
     .from('transactions')
-    .update({ status: 'confirmed', confirmed_at: new Date().toISOString(), category_id: categoryId, note, ...(becomesTransfer ? { kind: 'transfer' } : {}) })
+    .update({ status: 'confirmed', confirmed_at: new Date().toISOString(), category_id: categoryId, note, ...(becomesTransfer ? { kind: 'transfer' } : row.data.kind === 'expense' && Number(row.data.amount) > 0 ? { kind: 'income' } : {}) })
     .in('id', ids)
     .eq('status', 'pending');
   if (upd.error) return { error: 'Could not confirm that. Try again.' };

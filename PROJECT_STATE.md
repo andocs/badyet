@@ -11,7 +11,7 @@ Project badyet-web: hosted personal budgeting web app converted from Google Shee
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-63 duplicate check, refunds, rule accounts
 - **Gate:** none
-- **Next action:** Agree how refunds work, then build the duplicate fixes and mock up refunds and rule accounts
+- **Next action:** Build refunds and rule accounts; replace real receipt data in tests; publish all together after approval
 - **User to-do now:** Force-close and reopen the phone app twice to get the rev-62 update, then edit one loan from All activity
 
 ## 3. Execution log
@@ -48,9 +48,11 @@ Project badyet-web: hosted personal budgeting web app converted from Google Shee
 - 2026-11-27 10:27 | rev-62 | Loan items editable from All activity (web+phone), loan kept in step; Take it from shows full Wants total incl RTO. Checks PASS (639/185) | d61c12e
 - 2026-11-27 10:35 | rev-62 | Approved; merged to main; OTA published 8f1072f7; rev/60-62 branches deleted | b4ceca2
 - 2026-11-29 10:01 | rev-63 | Duplicate fixes built (not merged): cross-app notification repeat within 3 min, memory = window, Rules preview applies duplicate rule. Checks PASS 650/185. Refunds decided: lower spending in cutoff of arrival; auto-file clear matches | d6b4b14
+- 2026-11-29 10:03 | rev-63 | Refund and rule-account mockups (web 4 screens, phone 4 frames), design check clean | febad60
 
 ## 4. Open questions
 
+- [ ] Q30: lib/capture/email.test.ts holds what looks like a real Grab receipt (card digits, places) in the public repo: replace with made-up data?
 - [x] Q3: (blocking Gate 1) Which design direction? Pick v2-a-score, v2-b-route-board, or v2-c-side-a-side-b (docs/mockups/v2-*.html); old a-passbook, b-signal, c-quiet-ledger were rejected 2026-11-19. -> Resolved: Night Emerald chosen at Gate 1 (DESIGN.md); v2 mockups superseded. Redesign round chose direction A (v11-a payday ritual) on 2026-11-20.
 - [x] Q1: (non-blocking) CONFIRM items carried over from D:\badyet\docs\financial-logic-spec.md, e.g. cutoff days vs pay dates. -> User 2026-11-20: paydays are the 10th and 25th. Cutoffs are payday-to-payday (old spec: P1 = days 11-24, P2 = 25 to 10 next month), so the calendar split by one start day cannot model it. Building as rev-24 (assumption: first = paid 10th covering 11-24, second = paid 25th covering 25 to 10; a period belongs to the month it starts in).
 - [x] Q2: (non-blocking) 2027 CIP tax exemption rule: V-W4 unverified in the old app. -> User 2026-11-20: CIP counts toward the 90,000 cap. CIP and the one-time September bonus each carry their own de minimis exemption (example: 120k CIP has 12k de minimis); the excess goes into the pool that is checked against the 90,000 cap, and anything above the cap is taxable. 13th month has NO de minimis. Building as rev-25 (per-event de minimis amount; 13th month locked to 0). Still need: September bonus de minimis amount.
@@ -88,7 +90,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,404,352 | 26,084,468 | 951,845 | 12,002,733 | 1,113,232,735 | 4,350,242 |  |
+| **Cumulative** | 6,404,352 | 26,084,468 | 951,845 | 12,567,942 | 1,124,169,157 | 4,386,965 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -159,6 +161,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 60 build | 0 | 0 | 0 | 254,115 | 8,729,655 | 102,481 |  |
 | Rev 61 | 0 | 0 | 0 | 90,345 | 7,682,692 | 44,710 |  |
 | Rev 62 | 0 | 0 | 0 | 39,497 | 3,953,706 | 27,764 |  |
+| Rev 63 fixes and mockups | 0 | 0 | 0 | 54,542 | 6,757,070 | 27,850 |  |
 
 <!-- END SUMMARY -->
 
