@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from Google Shee
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-63 duplicate check, refunds, rule accounts
-- **Gate:** waiting
-- **Next action:** Apply migration 20261231000000_refunds.sql, then approve merge and OTA for rev-63
-- **User to-do now:** Apply supabase/migrations/20261231000000_refunds.sql in Supabase
+- **Active slice / milestone:** rev-63 refunds and duplicate check (done)
+- **Gate:** none
+- **Next action:** Try a real card hold and reversal; optionally replace the other real-looking test samples
+- **User to-do now:** Force-close and reopen the phone app twice to get the rev-63 update, then watch one Grab hold and reversal
 
 ## 3. Execution log
 
@@ -50,6 +50,7 @@ Project badyet-web: hosted personal budgeting web app converted from Google Shee
 - 2026-11-29 10:01 | rev-63 | Duplicate fixes built (not merged): cross-app notification repeat within 3 min, memory = window, Rules preview applies duplicate rule. Checks PASS 650/185. Refunds decided: lower spending in cutoff of arrival; auto-file clear matches | d6b4b14
 - 2026-11-29 10:03 | rev-63 | Refund and rule-account mockups (web 4 screens, phone 4 frames), design check clean | febad60
 - 2026-11-29 10:15 | rev-63 | Refunds (web+phone), hold+reversal cancels, auto-file clear match, rule accounts + Refund kind, Grab receipt test data replaced. Checks PASS web 663, phone 185, build, bundle | cb1d317
+- 2026-11-29 10:25 | rev-63 | Approved; migration applied (user); merged to main; OTA published 80f4a4fb | 72cac57
 
 ## 4. Open questions
 
