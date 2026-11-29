@@ -26,16 +26,16 @@ const BPI_IN = `<html><body><p>Dear USER,</p><p>You have an incoming interbank f
   ['Reference Number', '20261121PAPHPHM1XXXB000000428155439'], ['Transaction Date and Time', 'Saturday, Nov 21 2026; 11:55:16 AM(GMT + 8)'],
   ['Transfer From', 'XXXXXXXX0325'], ['Transfer To', 'XXXXXXXXXX8167'], ['Bank Name', 'Maya Philippines, Inc.'], ['Transfer Amount', 'PHP 50.00'], ['Transfer Service', 'INSTAPAY'],
 ])}</table></body></html>`;
-const GRAB = `<html><body><h2>Hope you enjoyed your food!</h2><table><tr><td>TOTAL</td><td>DATE | TIME</td></tr><tr><td>₱ 514.00</td><td>Pick-up time: 21 Nov 26 10:03 +0800</td></tr></table>
-<table>${rows([['Booking code', 'A-A3TU6K9GXCAIAV'], ['Pick up location', "D' Original Pares - Pasig"], ['Drop off location', 'Home'], ['Payment Method:', 'Visa 1506']])}</table>
-<table><tr><td>Subtotal</td><td>₱ 509.00</td></tr><tr><td>TOTAL (INCL. TAX)</td><td>₱ 514.00</td></tr></table></body></html>`;
+const GRAB = `<html><body><h2>Hope you enjoyed your food!</h2><table><tr><td>TOTAL</td><td>DATE | TIME</td></tr><tr><td>₱ 260.00</td><td>Pick-up time: 5 Jan 26 12:00 +0800</td></tr></table>
+<table>${rows([['Booking code', 'A-SAMPLE000000000'], ['Pick up location', "Sam's Sample Eatery - Sample City"], ['Drop off location', 'Home'], ['Payment Method:', 'Visa 1234']])}</table>
+<table><tr><td>Subtotal</td><td>₱ 255.00</td></tr><tr><td>TOTAL (INCL. TAX)</td><td>₱ 260.00</td></tr></table></body></html>`;
 const PANDA = `<html><body><p>Nice choice!</p><p>Your order from KFC - Pasig Caruncho has been placed.</p><table>${rows([
   ['Order number', 't9hb-2647-8vwh'], ['Order time', '2026-11-20 22:00:01'], ['Store', 'KFC - Pasig Caruncho'],
 ])}</table><table><tr><td>Subtotal</td><td>₱752.00</td></tr><tr><td>Platform fee</td><td>₱4.50</td></tr><tr><td>Order Total</td><td>₱756.50</td></tr></table></body></html>`;
 
 describe('decodeBase64Url', () => {
   it('decodes UTF-8 including the peso sign and emoji', () => {
-    for (const s of ['plain', '₱ 514.00 — ok', 'café 🙂']) expect(decodeBase64Url(b64url(s))).toBe(s);
+    for (const s of ['plain', '₱ 260.00 — ok', 'café 🙂']) expect(decodeBase64Url(b64url(s))).toBe(s);
   });
 });
 
@@ -107,10 +107,10 @@ describe('BPI emails', () => {
 describe('Grab and foodpanda emails', () => {
   it('Grab: the total with tax, the restaurant, the card digits and the booking code', () => {
     const e = readEmail(msg('no-reply@grab.com', 'Your Grab E-Receipt', GRAB))!;
-    expect(parseEmail('grab', e)).toMatchObject({ source: 'grab', direction: 'out', amount: 51_400, counterparty: "D' Original Pares - Pasig", accountHint: '1506', ref: 'A-A3TU6K9GXCAIAV' });
+    expect(parseEmail('grab', e)).toMatchObject({ source: 'grab', direction: 'out', amount: 26_000, counterparty: "Sam's Sample Eatery - Sample City", accountHint: '1234', ref: 'A-SAMPLE000000000' });
   });
   it('Grab paid in cash is not counted', () => {
-    const e = readEmail(msg('no-reply@grab.com', 'Receipt', GRAB.replace('Visa 1506', 'Cash')))!;
+    const e = readEmail(msg('no-reply@grab.com', 'Receipt', GRAB.replace('Visa 1234', 'Cash')))!;
     expect(parseEmail('grab', e)).toBeNull();
   });
   it('foodpanda: the order total, the store and the order number', () => {

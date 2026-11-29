@@ -84,8 +84,8 @@ export const ACTION_LABEL: Record<RuleAction, string> = {
 
 export type RuleChannel = 'notifications' | 'emails' | 'both';
 export const RULE_CHANNELS: readonly RuleChannel[] = ['notifications', 'emails', 'both'];
-export type RuleKind = 'spending' | 'income' | 'transfer' | 'payment';
-export const RULE_KINDS: readonly RuleKind[] = ['spending', 'income', 'transfer', 'payment'];
+export type RuleKind = 'spending' | 'income' | 'refund' | 'transfer' | 'payment';
+export const RULE_KINDS: readonly RuleKind[] = ['spending', 'income', 'refund', 'transfer', 'payment'];
 
 /**
  * A capture rule: when a notification or email matches, do `action`. A rule made on the Rules page fills the optional fields;
@@ -113,7 +113,7 @@ export interface CaptureRule {
   packages?: string[];
   senders?: string[];
   kind?: RuleKind;
-  /** Transfer and payment: where the money leaves and where it arrives. */
+  /** Where the money leaves (spending, transfer, payment) and where it arrives (income, refund, transfer, payment). */
   fromAccountId?: string | null;
   toAccountId?: string | null;
   /** Instead of an account of yours, the money arrives in someone else's: whose it is. */

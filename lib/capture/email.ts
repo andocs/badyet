@@ -178,7 +178,7 @@ function bpi(subject: string, text: string): Parsed | null {
 
 const PESO = String.raw`₱\s?([\d,]+(?:\.\d{1,2})?)`;
 
-/** Grab receipt: TOTAL, "Payment Method  Visa 1506" (the card digits pick the account), pick-up location (the restaurant) and booking code. Cash rides are not yours to count. */
+/** Grab receipt: TOTAL, "Payment Method  Visa 1234" (the card digits pick the account), pick-up location (the restaurant) and booking code. Cash rides are not yours to count. */
 function grab(_subject: string, text: string): Parsed | null {
   const total = new RegExp(String.raw`TOTAL\s*\(INCL\.?\s*TAX\)\s*[:\t ]*\s*${PESO}`, 'i').exec(text) ?? new RegExp(String.raw`\bTOTAL\b[:\t \n]*${PESO}`, 'i').exec(text);
   const amount = centavos(total?.[1]);

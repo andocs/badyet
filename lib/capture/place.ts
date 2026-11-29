@@ -16,7 +16,8 @@ export function placeCapture(
   // A transfer or card payment rule names the accounts it can; what it names is used.
   if (decision.transfer) return { accountId: decision.accountId, plan: decision.transfer };
   const half = decision.move;
-  const accountId = half?.own ?? (config ? resolveAccount(config, parsed, accounts) : null);
+  // An account named by the rule wins over what the message says.
+  const accountId = half?.own ?? decision.own ?? (config ? resolveAccount(config, parsed, accounts) : null);
   // Only the other side was named, and the message says whose this one is: both are known after all.
   if (accountId && half?.other && half.other !== accountId) {
     return { accountId, plan: parsed.direction === 'out' ? { fromAccountId: accountId, toAccountId: half.other } : { fromAccountId: half.other, toAccountId: accountId } };

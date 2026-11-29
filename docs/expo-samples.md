@@ -19,7 +19,7 @@ Amount forms seen: `PHP 100.00`, `1500.00`, `PHP 34,990.00`, `₱50.00` (peso si
 ## Gmail
 
 - BPI InstaPay: subject "BPI InstaPay", body "Incoming Interbank Funds Transfer Confirmation ... Reference Number 2026...". Amount is below the notification fold; full email body still needed.
-- Grab receipt: "Hope you enjoyed your food!", TOTAL ₱514.00, "Pick-up time: 21 Nov 26 10:03 +0800", pick-up location (merchant) "D' Original Pares - Pasig", Payment Method "Visa 1506" (card last4 maps to an account), booking code A-xxxx. Discounts appear as negative lines; "TOTAL (INCL. TAX)" is the charge.
+- Grab receipt: "Hope you enjoyed your food!", TOTAL ₱260.00, "Pick-up time: 5 Jan 26 12:00 +0800", pick-up location (merchant) "Sam's Sample Eatery - Sample City", Payment Method "Visa 1234" (card last4 maps to an account), booking code A-xxxx. Discounts appear as negative lines; "TOTAL (INCL. TAX)" is the charge.
 - foodpanda "order placed": Order number, Order time "2026-11-20 22:00:01", Store "KFC - Pasig Caruncho", "Order Total ₱756.50". This is an order-placed email, not a payment receipt; payment method is not shown.
 
 ## Parser notes
@@ -52,5 +52,5 @@ One real move shows up in two places: Maya "transferred ₱50.00 to BPI / VYBE" 
 
 ## Decisions on sources
 
-- Grab and foodpanda emails are receipts, not order-placed mails: capture the total as a pending expense. The foodpanda email shows no payment method, so the account comes from a capture rule or the Inbox. Grab shows "Visa 1506", which maps to an account by last4.
+- Grab and foodpanda emails are receipts, not order-placed mails: capture the total as a pending expense. The foodpanda email shows no payment method, so the account comes from a capture rule or the Inbox. Grab shows "Visa 1234", which maps to an account by last4.
 - Capture sources: GCash, Maya, BPI (Gmail only; its push does not fire), GoTyme, MariBank, Grab, foodpanda, Google Wallet (blocked until a real tap-to-pay).

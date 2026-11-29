@@ -5,6 +5,10 @@ import { parsePesos } from '@/lib/domain/money';
 import { editLending, loanOfTxn, pesoText, withSource, type Filed } from '@/lib/lending/forms';
 import { dueChips, outstandingOf } from '@/lib/lending/model';
 import { sourceKey } from '@/lib/lending/sources';
+import type { IsoDate } from '@/lib/domain/dates';
+import { AUTO_NOTE, isRefundRow, needsCategory, NO_PURCHASE, purchaseOptions, refundEffect, refundFor } from '@/lib/refunds/forms';
+import { likelyRefund } from '@/lib/refunds/match';
+import { undoRefund } from '@/lib/refunds/write';
 import { Choices, DateField, LendFields, lendingEnv, Muted, newDraft, type LendDraft } from '~/components/Lending';
 import { DateInput } from '~/components/DateInput';
 import { Chip } from '~/components/ui';
@@ -17,7 +21,7 @@ import { fonts, useTheme } from '~/lib/theme';
  * Change an Inbox item: its name, amount, direction, account, date and time, note and how it is filed. A move between your accounts keeps
  * its two accounts. A loan or payback keeps its loan in step.
  */
-export function InboxEditSheet({ t, accounts, categories, lending, onClose, onSaved }: { t: InboxTxn; accounts: { id: string; name: string }[]; categories: { id: string; name: string }[]; lending: InboxData['lending']; onClose: () => void; onSaved: () => void }) {
+export function InboxEditSheet({ t, accounts, categories, lending, refunds, today, onClose, onSaved }: { t: InboxTxn; accounts: { id: string; name: string }[]; categories: { id: string; name: string }[]; lending: InboxData['lending']; refunds: InboxData['refunds']; today: IsoDate; onClose: () => void; onSaved: () => void }) {
   const c = useTheme();
   const when = manilaFields(t.occurredAt);
   const [merchant, setMerchant] = useState(t.who === 'Expense' || /^Transfer (in|out)$/.test(t.who) ? '' : t.who);
@@ -31,13 +35,15 @@ export function InboxEditSheet({ t, accounts, categories, lending, onClose, onSa
   const [otherOwner, setOtherOwner] = useState(t.otherOwner ?? '');
   const paired = !!t.peerAccount;
   const link = lending && !paired ? loanOfTxn(lending.loans, t.id) : null;
-  const [filed, setFiled] = useState<Filed>(link ? (link.role === 'lent' ? 'loan' : 'payback') : 'normal');
+  const wasRefund = isRefundRow(t);
+  const [filed, setFiled] = useState<Filed>(link ? (link.role === 'lent' ? 'loan' : 'payback') : wasRefund ? 'refund' : 'normal');
+  const [boughtId, setBoughtId] = useState<string | null>(refunds.links[t.id]?.purchaseId ?? null);
   const [draft, setDraft] = useState<LendDraft | null>(() => (link?.role === 'lent' ? { borrower: link.loan.borrower, dueOn: link.loan.dueOn, fromKey: sourceKey(link.loan.from) } : null));
   const [loanId, setLoanId] = useState(link?.role === 'payback' ? link.loan.id : '');
   const [restDue, setRestDue] = useState<string | null>(null);
   // A transfer taken out of its loan becomes ordinary money again, so it gets a direction and a category.
   const isTransfer = t.kind === 'transfer' && !(link && filed === 'normal');
-  const shownDirection = filed === 'loan' ? 'out' : filed === 'payback' ? 'in' : isTransfer ? (t.amount < 0 ? 'out' : 'in') : direction;
+  const shownDirection = filed === 'loan' ? 'out' : filed === 'payback' || filed === 'refund' ? 'in' : isTransfer ? (t.amount < 0 ? 'out' : 'in') : direction;
   // Money out with no other account of yours on the far side may have gone to someone else.
   const askOwner = !paired && shownDirection === 'out' && filed !== 'loan';
 
@@ -50,7 +56,23 @@ export function InboxEditSheet({ t, accounts, categories, lending, onClose, onSa
   const rest = filed === 'payback' && !sameLoan && centavos !== null && centavos < owed ? owed - centavos : 0;
   const nextDue = restDue ?? (lending ? dueChips(lending.lend.today, lending.lend.paydays).find((d) => d.date > lending.lend.today)!.date : '');
   const loanDraft = lending ? (draft ?? newDraft(lending.lend)) : null;
-  const choices: { key: Filed; label: string }[] = [{ key: 'normal', label: 'Not a loan' }, ...(shownDirection === 'out' ? [{ key: 'loan' as const, label: 'Lending' }] : payable.length > 0 ? [{ key: 'payback' as const, label: 'Loan payback' }] : [])];
+  const choices: { key: Filed; label: string }[] = shownDirection === 'out'
+    ? [{ key: 'normal', label: 'Spending' }, ...(lending ? [{ key: 'loan' as const, label: 'Lending' }] : [])]
+    : [{ key: 'normal', label: 'Income' }, ...(refunds.ready ? [{ key: 'refund' as const, label: 'Refund' }] : []), ...(payable.length > 0 ? [{ key: 'payback' as const, label: 'Loan payback' }] : [])];
+
+  const back = { accountId, amount: centavos ?? Math.abs(t.amount), at: t.occurredAt, merchant };
+  const purchase = refunds.purchases.find((p) => p.id === (boughtId ?? likelyRefund(back, refunds.purchases)?.id ?? NO_PURCHASE)) ?? null;
+  const categoryNames = new Map(categories.map((k) => [k.id, k.name]));
+  const refundAsks = filed === 'refund' && needsCategory(back.amount, purchase);
+  const filedFor = wasRefund && t.status === 'confirmed' ? refundFor(t.id, refunds, today) : null;
+  const notARefund = async () => {
+    setBusy(true);
+    setProblem(null);
+    const r = await undoRefund(supabase, t.id);
+    setBusy(false);
+    if ('error' in r) setProblem(r.error);
+    else onSaved();
+  };
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -58,7 +80,7 @@ export function InboxEditSheet({ t, accounts, categories, lending, onClose, onSa
     setBusy(true);
     setProblem(null);
     const about = lending && !paired ? editLending(filed, link !== null, loanDraft!, { loanId: chosen?.id ?? '', nextDue: rest > 0 ? nextDue : null }) : undefined;
-    const r = await editTransaction(supabase, { id: t.id, merchant, amount, direction: shownDirection, accountId, categoryId: isTransfer || filed !== 'normal' ? undefined : categoryId, date, time, note, ...(askOwner && otherOwner.trim() !== (t.otherOwner ?? '') ? { otherOwner } : {}), ...(about ? { lending: about } : {}) }, lendingEnv());
+    const r = await editTransaction(supabase, { id: t.id, merchant, amount, direction: shownDirection, accountId, categoryId: filed === 'refund' ? (purchase?.categoryId ?? categoryId) : isTransfer || filed !== 'normal' ? undefined : categoryId, date, time, note, ...(filed === 'refund' ? { refund: { as: 'refund' as const, purchaseId: purchase?.id ?? null } } : wasRefund ? { refund: { as: 'none' as const } } : {}), ...(askOwner && otherOwner.trim() !== (t.otherOwner ?? '') ? { otherOwner } : {}), ...(about ? { lending: about } : {}) }, lendingEnv());
     setBusy(false);
     if ('error' in r) setProblem(r.error);
     else onSaved();
@@ -91,7 +113,23 @@ export function InboxEditSheet({ t, accounts, categories, lending, onClose, onSa
           </View>
         </Field>
       )}
-      {lending && !paired && choices.length > 1 ? <Choices label="Lending" options={choices} value={filed} onPick={(k) => setFiled(k as Filed)} /> : null}
+      {filedFor ? (
+        <View style={{ gap: 6 }}>
+          <Muted>{filedFor.text}</Muted>
+          {filedFor.auto ? <Muted>{AUTO_NOTE}</Muted> : null}
+          <View style={{ flexDirection: 'row' }}>
+            <Chip label="Not a refund" on={false} onPress={() => (busy ? undefined : void notARefund())} />
+          </View>
+        </View>
+      ) : null}
+      {!paired && choices.length > 1 ? <Choices label="Filed as" options={choices} value={filed} onPick={(k) => setFiled(k as Filed)} /> : null}
+      {filed === 'refund' ? (
+        <>
+          <Choices label="Which purchase is it for?" options={purchaseOptions(back, refunds, categoryNames, today, purchase)} value={purchase?.id ?? NO_PURCHASE} onPick={setBoughtId} />
+          {refundAsks ? <Choices label={purchase ? 'Category the purchase counts in' : 'Money goes back to'} options={categories.filter((k) => k.name !== 'Credit card payment').map((k) => ({ key: k.id, label: k.name }))} value={categoryId} onPick={setCategoryId} /> : null}
+          <Muted>{refundEffect(back.amount, purchase, categoryNames.get(purchase?.categoryId ?? categoryId ?? '') ?? null)}</Muted>
+        </>
+      ) : null}
       {link ? (
         <Muted>
           {filed === 'normal'

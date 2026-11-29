@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { confirmTransaction, ignoreTransaction } from "@/app/(v13)/inbox/actions";
+import { confirmAsRefund, confirmTransaction, ignoreTransaction, notARefund } from "@/app/(v13)/inbox/actions";
+import type { RefundData } from "@/lib/refunds/data";
+import { AUTO_NOTE, isRefundRow, needsCategory, NO_PURCHASE, purchaseOptions, refundEffect, refundFor, refundLabel } from "@/lib/refunds/forms";
+import { likelyRefund, type RefundItem } from "@/lib/refunds/match";
 import { confirmToOthers, lendMoney, paybackLoan } from "@/app/(v13)/lending/actions";
 import { paybackEffect, pesoText } from "@/lib/lending/forms";
 import { dueChips, outstandingOf, type Loan } from "@/lib/lending/model";
@@ -56,7 +59,7 @@ const when = (iso: string, today: IsoDate) => `${relativeDay(manilaDate(iso), to
  */
 type Change = { type: "confirm"; id: string; categoryId: string | null; categoryName: string | null } | { type: "ignore"; id: string };
 
-export function InboxView({ txns: txnsIn, categories, held, accounts, today, bills, lending }: { txns: InboxTxn[]; categories: Category[]; held: HeldCapture[]; accounts: { id: string; name: string }[]; today: IsoDate; bills: { id: string; name: string }[]; lending: { lend: LendContext; open: Loan[]; loans: Loan[] } | null }) {
+export function InboxView({ txns: txnsIn, categories, held, accounts, today, bills, lending, refunds }: { txns: InboxTxn[]; categories: Category[]; held: HeldCapture[]; accounts: { id: string; name: string }[]; today: IsoDate; bills: { id: string; name: string }[]; lending: { lend: LendContext; open: Loan[]; loans: Loan[] } | null; refunds: RefundData }) {
   // A confirmed row leaves To check and an ignored row disappears the moment you tap; the server catches up in the background.
   const [txns, apply] = useOptimistic(txnsIn, (cur, c: Change) =>
     c.type === "ignore" ? cur.filter((t) => t.id !== c.id) : cur.map((t) => (t.id === c.id ? { ...t, status: "confirmed" as const, categoryId: c.categoryId, categoryName: c.categoryName } : t)),
@@ -116,7 +119,19 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
   const pick = (t: InboxTxn) => (t.id in picks ? picks[t.id]! : t.categoryId);
   const ruleOn = (t: InboxTxn) => (t.id in rules ? rules[t.id]! : t.guess === "rule");
   // While a transfer-looking item waits for its other side, it can only be filed as a Transfer.
+  // Refunds: money in can give back a purchase, one still waiting here included.
+  const [refundOn, setRefundOn] = useState<Record<string, boolean>>({});
+  const [bought, setBought] = useState<Record<string, string>>({});
+  const itemOf = (t: InboxTxn): RefundItem => ({ accountId: t.accountId, amount: t.amount, at: t.occurredAt, merchant: t.who });
+  const canRefund = (t: InboxTxn) => refunds.ready && t.amount > 0 && t.kind !== "transfer";
+  // It opens as a refund when a rule said so, or the same shop charged this account for at least this much.
+  const refunding = (t: InboxTxn) => canRefund(t) && !loanMode[t.id] && !asT[t.id] && (t.id in refundOn ? refundOn[t.id]! : isRefundRow(t) || likelyRefund(itemOf(t), refunds.purchases) !== null);
+  const purchaseOf = (t: InboxTxn) => {
+    const id = t.id in bought ? bought[t.id]! : (likelyRefund(itemOf(t), refunds.purchases)?.id ?? NO_PURCHASE);
+    return refunds.purchases.find((p) => p.id === id) ?? null;
+  };
   const canConfirm = (t: InboxTxn) => {
+    if (refunding(t)) return !needsCategory(t.amount, purchaseOf(t)) || pick(t) !== null;
     if (lendingIt(t)) return draftOf(t).borrower.trim() !== "" && draftOf(t).dueOn !== "";
     if (payingBack(t)) return t.amount <= outstandingOf(loanFor(t));
     if (toOthers(t)) {
@@ -125,10 +140,15 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     }
     return t.kind === "transfer" || isAsT(t) || (pick(t) !== null && !holding(t));
   };
-  const confirmLabel = (t: InboxTxn) => (lendingIt(t) ? "Confirm loan" : payingBack(t) ? "Confirm payback" : t.kind === "transfer" ? "Confirm transfer" : "Confirm");
+  const confirmLabel = (t: InboxTxn) => (refunding(t) ? "Confirm refund" : lendingIt(t) ? "Confirm loan" : payingBack(t) ? "Confirm payback" : t.kind === "transfer" ? "Confirm transfer" : "Confirm");
   /** The save request for whichever way the item is being filed. */
   const saveRequest = (t: InboxTxn): { categoryId: string | null; run: () => Promise<{ error?: string }> } => {
     const note = notes[t.id] ?? t.note ?? "";
+    if (refunding(t)) {
+      const purchase = purchaseOf(t);
+      const categoryId = purchase?.categoryId ?? (needsCategory(t.amount, purchase) ? pick(t) : null);
+      return { categoryId, run: () => confirmAsRefund({ txnId: t.id, purchaseId: purchase?.id ?? null, categoryId, note }) };
+    }
     if (lendingIt(t)) {
       const d = draftOf(t);
       return { categoryId: null, run: () => lendMoney({ txnId: t.id, borrower: d.borrower, dueOn: d.dueOn, from: sourceOfKey(d.fromKey), note }) };
@@ -183,12 +203,15 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
   const chips = (t: InboxTxn) => (
     <>
     <div className="v-cats" role="group" aria-label={`Category for ${t.who}`}>
-      <button type="button" aria-pressed={isAsT(t)} onClick={() => { setAsT((a) => ({ ...a, [t.id]: !isAsT(t) })); setLoanMode((m) => ({ ...m, [t.id]: false })); }}>↔ Transfer</button>
+      <button type="button" aria-pressed={isAsT(t)} onClick={() => { setAsT((a) => ({ ...a, [t.id]: !isAsT(t) })); setLoanMode((m) => ({ ...m, [t.id]: false })); setRefundOn((m) => ({ ...m, [t.id]: false })); }}>↔ Transfer</button>
+      {canRefund(t) ? (
+        <button type="button" aria-pressed={refunding(t)} onClick={() => { setRefundOn((m) => ({ ...m, [t.id]: !refunding(t) })); setAsT((a) => ({ ...a, [t.id]: false })); setLoanMode((m) => ({ ...m, [t.id]: false })); }}>Refund</button>
+      ) : null}
       {lending && (t.amount < 0 || openLoans.length > 0) ? (
         <button type="button" aria-pressed={loanMode[t.id] === true} onClick={() => { setLoanMode((m) => ({ ...m, [t.id]: !m[t.id] })); setAsT((a) => ({ ...a, [t.id]: false })); }}>{t.amount < 0 ? "Lending" : "Loan payback"}</button>
       ) : null}
       {categories.map((c) => (
-        <button key={c.id} type="button" aria-pressed={!isAsT(t) && !loanMode[t.id] && pick(t) === c.id} onClick={() => { setAsT((a) => ({ ...a, [t.id]: false })); setLoanMode((m) => ({ ...m, [t.id]: false })); setPicks((p) => ({ ...p, [t.id]: c.id })); }}>
+        <button key={c.id} type="button" aria-pressed={!isAsT(t) && !loanMode[t.id] && !refunding(t) && pick(t) === c.id} onClick={() => { setAsT((a) => ({ ...a, [t.id]: false })); setLoanMode((m) => ({ ...m, [t.id]: false })); setRefundOn((m) => ({ ...m, [t.id]: false })); setPicks((p) => ({ ...p, [t.id]: c.id })); }}>
           {c.name}
         </button>
       ))}
@@ -200,11 +223,33 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
         {otherOf(t) === "others" ? null : <span className="v-xs" style={{ fontWeight: 500 }}>Pick one to add the other side too, if it did not send its own message.</span>}
       </div>
     ) : null}
+    {refunding(t) ? refundFields(t) : null}
     {toOthers(t) ? othersFields(t) : null}
     {lendingIt(t) ? <LendFields ctx={lending!.lend} draft={draftOf(t)} onChange={(d) => setDrafts((x) => ({ ...x, [t.id]: d }))} amount={Math.abs(t.amount)} /> : null}
     {payingBack(t) ? paybackFields(t) : null}
     </>
   );
+  const refundFields = (t: InboxTxn) => {
+    const purchase = purchaseOf(t);
+    const names = new Map(categories.map((c) => [c.id, c.name]));
+    const asks = needsCategory(t.amount, purchase);
+    const categoryName = names.get(purchase?.categoryId ?? pick(t) ?? "") ?? null;
+    return (
+      <div className="v-stack" style={{ gap: 10 }}>
+        <div className="v-field">
+          Which purchase is it for?
+          <Pick label="Which purchase is it for?" value={purchase?.id ?? NO_PURCHASE} onChange={(v) => setBought((b) => ({ ...b, [t.id]: v }))} options={purchaseOptions(itemOf(t), refunds, names, today, purchase).map((o) => ({ value: o.key, label: o.label }))} />
+        </div>
+        {asks ? (
+          <div className="v-field">
+            {purchase ? "Category the purchase counts in" : "Money goes back to"}
+            <Pick label="Category" value={pick(t)} placeholder="Pick a category" onChange={(v) => setPicks((p) => ({ ...p, [t.id]: v }))} options={categories.filter((c) => c.name !== "Credit card payment").map((c) => ({ value: c.id, label: c.name }))} />
+          </div>
+        ) : null}
+        <div className="v-testbox"><div className="v-lab">What changes</div><div className="v-sm">{refundEffect(t.amount, purchase, categoryName)}</div></div>
+      </div>
+    );
+  };
   const othersFields = (t: InboxTxn) => {
     const what = whats[t.id];
     const draft = draftOf(t);
@@ -250,7 +295,7 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     );
   };
   /** true while the item is being filed as lending: the category hints do not apply then. */
-  const special = (t: InboxTxn) => loanMode[t.id] === true || toOthers(t);
+  const special = (t: InboxTxn) => loanMode[t.id] === true || toOthers(t) || refunding(t);
   const guessLine = (t: InboxTxn) =>
     special(t) ? null : t.guess === "rule" && pick(t) === t.categoryId ? (
       <div className="v-guess v-pos">Auto-picked by your rule: {t.who} is {t.categoryName}</div>
@@ -375,8 +420,9 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
                         {avatar(t)}
                         <span className="v-grow">
                           <b>{t.who}</b>
-                          <span className="v-xs v-muted" style={{ display: "block" }}>{t.loanTag ?? (t.otherOwner && t.status === "confirmed" ? `To ${t.otherOwner} (others)` : t.kind === "transfer" ? "Transfer" : (t.categoryName ?? "No category"))} · {t.account}</span>
+                          <span className="v-xs v-muted" style={{ display: "block" }}>{refundLabel(t, refunds) ?? t.loanTag ?? (t.otherOwner && t.status === "confirmed" ? `To ${t.otherOwner} (others)` : t.kind === "transfer" ? "Transfer" : (t.categoryName ?? "No category"))} · {t.account}{refunds.refunded.includes(t.id) ? " · refunded" : ""}</span>
                           <span className="v-xs v-muted" style={{ display: "block" }}>{when(t.occurredAt, today)}</span>
+                          {refunds.links[t.id]?.auto ? <span className="v-pill v-ok">Filed automatically</span> : null}
                         </span>
                         <span className="v-ar">
                           <b className={t.amount > 0 ? "v-pos" : ""}><Money value={money(t.amount)} signed /></b>
@@ -408,10 +454,10 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
             <div className={`v-big v-num ${open.amount > 0 ? "v-pos" : ""}`} style={{ fontSize: 36 }}><Money value={money(open.amount)} signed /></div>
             <div className="v-row v-wrap" style={{ gap: 8 }}>
               <span className={`v-pill ${open.status === "pending" ? "v-warn" : "v-ok"}`}>{open.status === "pending" ? "Pending" : "Confirmed"}</span>
-              {open.loanTag ? <span className="v-pill">Lending</span> : open.kind === "transfer" ? <span className="v-pill">Transfer</span> : null}
+              {isRefundRow(open) && open.status === "confirmed" ? <span className="v-pill">Refund</span> : open.loanTag ? <span className="v-pill">Lending</span> : open.kind === "transfer" ? <span className="v-pill">Transfer</span> : null}
             </div>
             {editing ? (
-              <InboxEditForm key={open.id} t={open} accounts={accounts} categories={categories} lending={lending} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />
+              <InboxEditForm key={open.id} t={open} accounts={accounts} categories={categories} lending={lending} refunds={refunds} today={today} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />
             ) : (
               <>
             <dl className="v-kv">
@@ -422,6 +468,13 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
               {open.otherOwner ? <><dt>Others</dt><dd>{open.otherOwner}</dd></> : null}
               <dt>Dedupe ID</dt><dd className="v-num">{open.dedupe ?? "None"}</dd>
             </dl>
+            {isRefundRow(open) && open.status === "confirmed" ? (
+              <div className="v-stack" style={{ gap: 6 }}>
+                {refundFor(open.id, refunds, today) ? <div className="v-sm">{refundFor(open.id, refunds, today)!.text}</div> : null}
+                {refunds.links[open.id]?.auto ? <div className="v-xs v-muted">{AUTO_NOTE}</div> : null}
+                <div><button type="button" className="v-btn v-sm" onClick={() => { const id = open.id; setError(null); closeDetail(); startTransition(async () => { const r = await notARefund(id); if (r.error) setError(r.error); }); }}>Not a refund</button></div>
+              </div>
+            ) : null}
             <p className="v-xs v-muted" style={{ margin: 0 }}>Only the amount, merchant, time and that ID are kept. The raw notification text is not stored.</p>
             {open.status === "pending" && open.kind !== "transfer" ? (
               <>

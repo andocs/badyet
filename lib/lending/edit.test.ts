@@ -1,47 +1,10 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { isoDate } from "@/lib/domain/dates";
 import { editTransaction, type EditInput } from "@/lib/inbox/edit";
+import { fakeDb } from "@/lib/test/fake-db";
 import { leftThisCutoff } from "./model";
 
 type Row = Record<string, unknown>;
-
-/** Just enough of the database client for editing: filters, one row or many, insert, update and delete. */
-function fakeDb(tables: Record<string, Row[]>): SupabaseClient {
-  const from = (name: string) => {
-    const table = (tables[name] ??= []);
-    const filters: ((r: Row) => boolean)[] = [];
-    let action: "select" | "update" | "delete" | "insert" = "select";
-    let values: Row = {};
-    const run = () => {
-      const hit = table.filter((r) => filters.every((f) => f(r)));
-      if (action === "update") hit.forEach((r) => Object.assign(r, values));
-      if (action === "delete") for (const r of hit) table.splice(table.indexOf(r), 1);
-      if (action === "insert") {
-        const row = { id: `new-${table.length}`, ...values };
-        table.push(row);
-        return [row];
-      }
-      return hit.map((r) => ({ ...r }));
-    };
-    const q = {
-      select: () => q,
-      limit: () => q,
-      order: () => q,
-      eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), q),
-      is: (k: string, v: unknown) => (filters.push((r) => (r[k] ?? null) === v), q),
-      in: (k: string, v: unknown[]) => (filters.push((r) => v.includes(r[k])), q),
-      update: (v: Row) => ((action = "update"), (values = v), q),
-      delete: () => ((action = "delete"), q),
-      insert: (v: Row) => ((action = "insert"), (values = v), q),
-      maybeSingle: async () => ({ data: run()[0] ?? null, error: null }),
-      single: async () => ({ data: run()[0] ?? null, error: null }),
-      then: (resolve: (r: { data: Row[]; error: null }) => unknown) => Promise.resolve({ data: run(), error: null }).then(resolve),
-    };
-    return q;
-  };
-  return { from } as unknown as SupabaseClient;
-}
 
 const TXN = "11111111-1111-4111-8111-111111111111";
 const BACK = "44444444-4444-4444-8444-444444444444";

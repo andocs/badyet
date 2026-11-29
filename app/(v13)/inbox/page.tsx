@@ -10,6 +10,7 @@ import { InboxView, type InboxTxn } from "@/components/v13/inbox";
 import type { HeldCapture } from "@/components/v13/held-capture-card";
 import { loadLendingContext } from "@/lib/lending/context";
 import { loanTags } from "@/lib/lending/forms";
+import { loadRefunds } from "@/lib/refunds/data";
 
 export const metadata = { title: "Inbox · Bad(yet)" };
 
@@ -41,6 +42,7 @@ export default async function Inbox() {
   // Lending is extra: if any of it cannot be read, the rest of the Inbox still loads.
   const lending = await loadLendingContext(supabase).catch(() => null);
   const tags = loanTags(lending?.loans ?? []);
+  const refunds = await loadRefunds(supabase);
   // Whose account a transfer to someone else went to. A newer column, asked for on its own so an older database still loads.
   const ownerRes = await supabase.from("transactions").select("id, other_owner").not("other_owner", "is", null);
   const owners = new Map(ownerRes.error ? [] : ((ownerRes.data ?? []) as { id: string; other_owner: string }[]).map((o) => [o.id, o.other_owner]));
@@ -112,5 +114,5 @@ export default async function Inbox() {
       };
     });
 
-  return <InboxView txns={txns} categories={categories} held={held} accounts={(liveAccounts.data ?? []) as { id: string; name: string }[]} today={isoDate(todayManila())} bills={(billsRes.data ?? []) as { id: string; name: string }[]} lending={lending?.ready ? { lend: lending.lend, open: lending.openLoans, loans: lending.loans } : null} />;
+  return <InboxView txns={txns} categories={categories} held={held} accounts={(liveAccounts.data ?? []) as { id: string; name: string }[]} today={isoDate(todayManila())} bills={(billsRes.data ?? []) as { id: string; name: string }[]} refunds={refunds} lending={lending?.ready ? { lend: lending.lend, open: lending.openLoans, loans: lending.loans } : null} />;
 }

@@ -9,6 +9,7 @@ import { isMoveCategory } from "@/lib/capture/transfer-category";
 import { normalizePattern } from "@/lib/inbox/rules";
 import { transferHoldUntil, type HoldAccount } from "@/lib/capture/hold";
 import { editTransaction, type EditInput } from "@/lib/inbox/edit";
+import { confirmRefund, undoRefund, type RefundInput } from "@/lib/refunds/write";
 import { isoDate } from "@/lib/domain/dates";
 import { todayManila } from "@/lib/plans/validate";
 
@@ -75,7 +76,7 @@ export async function confirmTransaction(input: { id: string; categoryId: string
   const now = new Date().toISOString();
   const note = input.note.trim().slice(0, 200) || null;
   const ids = [row.data.id as string, ...(isTransfer && row.data.transfer_peer_id ? [row.data.transfer_peer_id as string] : [])];
-  const upd = await supabase.from("transactions").update({ status: "confirmed", confirmed_at: now, category_id: categoryId, note, ...(becomesTransfer ? { kind: "transfer" } : {}) }).in("id", ids).eq("status", "pending");
+  const upd = await supabase.from("transactions").update({ status: "confirmed", confirmed_at: now, category_id: categoryId, note, ...(becomesTransfer ? { kind: "transfer" } : row.data.kind === "expense" && Number(row.data.amount) > 0 ? { kind: "income" } : {}) }).in("id", ids).eq("status", "pending");
   if (upd.error) return { error: "Could not confirm that. Try again." };
   if (other) {
     const done = await addOtherSide(supabase, { id: row.data.id as string, otherAccountId: other, newId: crypto.randomUUID() });
@@ -121,6 +122,24 @@ export async function editInboxItem(input: EditInput): Promise<FormState> {
   const r = await editTransaction(supabase, input, { today: isoDate(todayManila()), newId: () => crypto.randomUUID() });
   // A loan edit also changes the budget, funds and forecast.
   for (const path of ["/lending", "/budget", "/funds", "/forecast", "/bonuses"]) revalidatePath(path);
+  refresh();
+  return "error" in r ? { error: r.error } : { ok: true };
+}
+
+/** Money coming in that gives back a purchase (which may still be waiting), or goes back to a category. */
+export async function confirmAsRefund(input: Omit<RefundInput, "auto">): Promise<FormState> {
+  const supabase = await requireAuthed();
+  const r = await confirmRefund(supabase, { txnId: input.txnId, purchaseId: input.purchaseId, categoryId: input.categoryId, note: input.note });
+  for (const path of ["/budget", "/funds", "/forecast"]) revalidatePath(path);
+  refresh();
+  return "error" in r ? { error: r.error } : { ok: true };
+}
+
+/** "Not a refund": it waits again as money in. */
+export async function notARefund(id: string): Promise<FormState> {
+  const supabase = await requireAuthed();
+  const r = await undoRefund(supabase, id);
+  for (const path of ["/budget", "/funds", "/forecast"]) revalidatePath(path);
   refresh();
   return "error" in r ? { error: r.error } : { ok: true };
 }

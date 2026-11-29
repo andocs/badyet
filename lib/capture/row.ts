@@ -106,7 +106,8 @@ export function buildRow(args: {
     occurred_at: at,
     amount: p.direction === 'out' ? -p.amount : p.amount,
     merchant: p.counterparty,
-    kind: p.direction === 'out' ? 'expense' : 'income',
+    // A refund is negative spending: an expense with the amount above zero.
+    kind: p.direction === 'out' || d.refund ? 'expense' : 'income',
     category_id: d.categoryId,
     source: args.source ?? 'notification',
     status: d.status,

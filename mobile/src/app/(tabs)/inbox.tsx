@@ -4,6 +4,9 @@ import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-nati
 import { isoDate } from '@/lib/domain/dates';
 import { money } from '@/lib/domain/money';
 import { relativeDay, timeLabel } from '@/lib/now/format';
+import { isRefundRow, needsCategory, NO_PURCHASE, purchaseOptions, refundEffect, refundLabel } from '@/lib/refunds/forms';
+import { likelyRefund, type RefundItem } from '@/lib/refunds/match';
+import { confirmRefund } from '@/lib/refunds/write';
 import { paybackEffect, pesoText } from '@/lib/lending/forms';
 import { dueChips, outstandingOf } from '@/lib/lending/model';
 import { NO_SOURCE, sourceOfKey } from '@/lib/lending/sources';
@@ -56,8 +59,10 @@ function PendingCard({
   onEdit,
   accounts,
   lending,
+  refunds,
   onFile,
 }: {
+  refunds: InboxData['refunds'];
   lending: InboxData['lending'];
   /** Files the item as lending, a payback or a transfer to someone else. */
   onFile: (t: InboxTxn, run: () => Promise<Result>) => void;
@@ -97,7 +102,18 @@ function PendingCard({
   const toOthers = lending && !isTransfer && asT && t.amount < 0 && otherId === 'others' ? lending.lend : null;
   const lendDraft = lending ? (draft ?? newDraft(lending.lend)) : null;
   const restDue = rest ?? (lending ? dueChips(lending.lend.today, lending.lend.paydays).find((d) => d.date > lending.lend.today)!.date : '');
-  const special = loanMode || toOthers !== null;
+  // Refunds: money in can give back a purchase, one still waiting here included. It opens as one when a rule said so, or the same
+  // shop charged this account for at least this much.
+  const back: RefundItem = { accountId: t.accountId, amount: t.amount, at: t.occurredAt, merchant: t.who };
+  const canRefund = refunds.ready && t.amount > 0 && !isTransfer;
+  const [refundOn, setRefundOn] = useState<boolean | null>(null);
+  const [bought, setBought] = useState<string | null>(null);
+  const likely = canRefund ? likelyRefund(back, refunds.purchases) : null;
+  const refunding = canRefund && !loanMode && !asT && (refundOn ?? (isRefundRow(t) || likely !== null));
+  const purchase = refunding ? (refunds.purchases.find((p) => p.id === (bought ?? likely?.id ?? NO_PURCHASE)) ?? null) : null;
+  const asksCategory = refunding && needsCategory(t.amount, purchase);
+  const categoryNames = new Map(categories.map((x) => [x.id, x.name]));
+  const special = loanMode || toOthers !== null || refunding;
   const chosen = categories.find((x) => x.id === categoryId)?.name;
   // A transfer-looking item waits a few minutes for its other side; meanwhile it can only be filed as a Transfer.
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -107,15 +123,18 @@ function PendingCard({
     return () => clearInterval(timer);
   }, [t.holdUntil]);
   const holding = t.holdUntil !== null && Date.parse(t.holdUntil) > nowMs;
-  const canConfirm = lend
+  const canConfirm = refunding
+    ? !asksCategory || categoryId !== null
+    : lend
     ? lendDraft!.borrower.trim() !== '' && lendDraft!.dueOn !== ''
     : loan
       ? t.amount <= outstandingOf(loan)
       : toOthers
         ? owner.trim() !== '' && what !== null && (what !== 'spending' || categoryId !== null) && (what !== 'loan' || lendDraft!.dueOn !== '')
         : isTransfer || asT || (categoryId !== null && !holding);
-  const confirmLabel = lend ? 'Confirm loan' : loan ? 'Confirm payback' : 'Confirm';
+  const confirmLabel = refunding ? 'Confirm refund' : lend ? 'Confirm loan' : loan ? 'Confirm payback' : 'Confirm';
   const confirm = () => {
+    if (refunding) return onFile(t, () => confirmRefund(supabase, { txnId: t.id, purchaseId: purchase?.id ?? null, categoryId: asksCategory ? categoryId : null, note }));
     if (lend) return onFile(t, () => createLoan(supabase, { txnId: t.id, borrower: lendDraft!.borrower, dueOn: lendDraft!.dueOn, from: sourceOfKey(lendDraft!.fromKey), note }, lendingEnv()));
     if (loan) return onFile(t, () => recordPayback(supabase, { loanId: loan.id, txnId: t.id, nextDue: t.amount < outstandingOf(loan) ? restDue : null }, lendingEnv()));
     if (toOthers)
@@ -142,12 +161,13 @@ function PendingCard({
       ) : (
         <>
           <View style={s.chips}>
-            <Chip label="↔ Transfer" on={asT} onPress={() => { setLoanMode(false); setAsT((v) => !v); }} />
+            <Chip label="↔ Transfer" on={asT} onPress={() => { setLoanMode(false); setRefundOn(false); setAsT((v) => !v); }} />
+            {canRefund ? <Chip label="Refund" on={refunding} onPress={() => { setRefundOn(!refunding); setAsT(false); setLoanMode(false); }} /> : null}
             {lending && (t.amount < 0 || openLoans.length > 0) ? (
               <Chip label={t.amount < 0 ? 'Lending' : 'Loan payback'} on={loanMode} onPress={() => { setAsT(false); setLoanMode((v) => !v); }} />
             ) : null}
             {categories.map((x) => (
-              <Chip key={x.id} label={x.name} on={!asT && !loanMode && x.id === categoryId} onPress={() => { setAsT(false); setLoanMode(false); setCategoryId(x.id); }} />
+              <Chip key={x.id} label={x.name} on={!asT && !loanMode && !refunding && x.id === categoryId} onPress={() => { setAsT(false); setLoanMode(false); setRefundOn(false); setCategoryId(x.id); }} />
             ))}
           </View>
           {asT ? (
@@ -161,6 +181,13 @@ function PendingCard({
                 {lending && t.amount < 0 ? <Chip label="Others (someone else's account)" on={otherId === 'others'} onPress={() => setOtherId('others')} /> : null}
               </View>
               {otherId === 'others' ? null : <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Pick one to add the other side too, if it did not send its own message.</Text>}
+            </View>
+          ) : null}
+          {refunding ? (
+            <View style={{ gap: 10 }}>
+              <Choices label="Which purchase is it for?" options={purchaseOptions(back, refunds, categoryNames, today, purchase)} value={purchase?.id ?? NO_PURCHASE} onPick={setBought} />
+              {asksCategory ? <Choices label={purchase ? 'Category the purchase counts in' : 'Money goes back to'} options={categories.filter((x) => x.name !== 'Credit card payment').map((x) => ({ key: x.id, label: x.name }))} value={categoryId} onPick={setCategoryId} /> : null}
+              <Effect>{refundEffect(t.amount, purchase, categoryNames.get(purchase?.categoryId ?? categoryId ?? '') ?? null)}</Effect>
             </View>
           ) : null}
           {toOthers ? (
@@ -370,6 +397,7 @@ export default function Inbox() {
                 accounts={data.accounts}
                 bills={data.bills}
                 lending={data.lending}
+                refunds={data.refunds}
                 onFile={(row, run) => void act(row, 'confirm', run)}
                 today={today}
                 onConfirm={(row, categoryId, rule, note, billId, asTransfer, otherAccountId) =>
@@ -412,7 +440,9 @@ export default function Inbox() {
                     }}
                   >
                     {t.account} · {when(t.occurredAt, today)}
-                    {t.status === 'pending' ? ' · to check' : t.loanTag ? ` · ${t.loanTag}` : t.otherOwner ? ` · to ${t.otherOwner} (others)` : t.categoryName ? ` · ${t.categoryName}` : ''}
+                    {data.refunds.refunded.includes(t.id) && t.status === 'confirmed' ? ' · refunded' : ''}
+                    {data.refunds.links[t.id]?.auto ? ' · filed automatically' : ''}
+                    {t.status === 'pending' ? ' · to check' : refundLabel(t, data.refunds) ? ` · ${refundLabel(t, data.refunds)}` : t.loanTag ? ` · ${t.loanTag}` : t.otherOwner ? ` · to ${t.otherOwner} (others)` : t.categoryName ? ` · ${t.categoryName}` : ''}
                   </Text>
                 </View>
                 <Amount
@@ -433,6 +463,8 @@ export default function Inbox() {
           accounts={data.accounts}
           categories={data.categories}
           lending={data.lending}
+          refunds={data.refunds}
+          today={today}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);

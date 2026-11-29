@@ -218,7 +218,7 @@ function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: nu
   const c = useTheme();
   const [open, setOpen] = useState(initiallyOpen);
   const color = resolveColor(e.color, c);
-  const pct = e.plan > 0 ? Math.min(100, (e.spent / e.plan) * 100) : 0;
+  const pct = e.plan > 0 ? Math.max(0, Math.min(100, (e.spent / e.plan) * 100)) : 0;
   const tolerance = 2500; // ₱25 either way is "on pace"
   const over = e.overPace > tolerance;
   const under = e.overPace < -tolerance;

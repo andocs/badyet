@@ -86,7 +86,7 @@ export function buildBudgetScreen(data: BudgetData, opts: { fut: boolean; month?
       const planned = nowRun.budget.lines.find((x) => x.lineId === l.id)?.[cutoffKey] ?? 0;
       if (l.accountId) {
         if (data.sentLineIds.has(l.id) && planned > 0) spentByLine.set(l.id, { amount: money(planned), word: "sent" });
-      } else if ((data.spentByCategory.get(l.categoryId) ?? 0) > 0) spentByLine.set(l.id, { amount: data.spentByCategory.get(l.categoryId)!, word: "spent" });
+      } else if ((data.spentByCategory.get(l.categoryId) ?? 0) !== 0) spentByLine.set(l.id, { amount: data.spentByCategory.get(l.categoryId)!, word: "spent" });
     }
   }
   const groups = shown

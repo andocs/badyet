@@ -1,5 +1,6 @@
 import { madeLegFor } from './claim';
 import { pairCheck, simulate, type SampleOutcome, type SampleSetup } from './explain';
+import { repeatVerdict, type DedupeRule, type Recent } from './recent';
 
 /** Step 5 of the Rules editor as lines and entries to draw, so the web and the phone say the same thing. */
 export interface ResultLine {
@@ -53,6 +54,7 @@ export function describeSample(sample: string, setup: SampleSetup, names: Result
   const kindOf = (kind: (typeof entries)[number]['kind']) => {
     if (kind === 'transfer') return 'Transfer';
     if (decision.move) return 'Payment · choose the other account in the Inbox';
+    if (kind === 'refund') return 'Refund · filed if it clearly matches one purchase';
     if (kind === 'income') return 'Income';
     return `Spending · ${decision.categoryId ? (names.categories.get(decision.categoryId) ?? 'category') : 'choose a category'}`;
   };
@@ -68,8 +70,17 @@ export function describeSample(sample: string, setup: SampleSetup, names: Result
   };
 }
 
-/** What the other account's message would mean next to the first one. null = nothing to say yet. */
-export function describeOther(first: SampleOutcome, text: string, otherSetup: SampleSetup, otherLabel: string): ResultBox | null {
+/** How each sample reaches the phone, and your duplicate rule. */
+export interface Arrivals {
+  first: Recent['origin'];
+  second: Recent['origin'];
+  /** The source the first sample was read as. */
+  firstSource: SampleSetup['source'];
+  dedupe: DedupeRule;
+}
+
+/** What a second message would mean next to the first one: the same movement again, the other side of a transfer, or neither. null = nothing to say yet. */
+export function describeOther(first: SampleOutcome, text: string, otherSetup: SampleSetup, otherLabel: string, arrive?: Arrivals): ResultBox | null {
   if (first.kind !== 'kept' || text.trim() === '') return null;
   const other = simulate(text, otherSetup);
   const madeBoth = first.entries.length === 2;
@@ -78,6 +89,20 @@ export function describeOther(first: SampleOutcome, text: string, otherSetup: Sa
       lines: [{ state: 'bad', title: madeBoth ? 'The second message changes nothing' : 'These would not pair', sub: other.kind === 'unreadable' ? `${otherLabel} can't read it, so the app would ignore it. Is it the right source?` : SKIPPED[other.reason] }],
       entries: [],
     };
+  }
+  // The same amount going the same way is the same payment told twice, or two payments. It can never be a transfer.
+  const verdict = arrive
+    ? repeatVerdict(
+        { origin: arrive.first, source: arrive.firstSource, direction: first.read.parsed.direction, amount: first.read.parsed.amount, accountId: first.accountId },
+        { origin: arrive.second, source: otherSetup.source, direction: other.read.parsed.direction, amount: other.read.parsed.amount, accountId: other.accountId },
+        arrive.dedupe,
+      )
+    : null;
+  if (verdict) {
+    const one = (o: typeof other): ResultEntry => ({ name: nameOf(otherSetup, o.accountId), kind: o.entries[0]!.amount < 0 ? 'Spending' : 'Income', amount: o.entries[0]!.amount });
+    return verdict.once
+      ? { lines: [{ state: 'ok', title: 'Counted once', sub: verdict.why }], heading: 'The second message adds nothing', entries: [one(first)], foot: 'Whichever arrives first is the one kept. A sample cannot check how far apart they arrive.' }
+      : { lines: [{ state: 'bad', title: 'Counted twice', sub: verdict.why }], heading: 'Two separate entries', entries: [one(first), one(other)] };
   }
   if (madeBoth) {
     const made = first.entries[1]!;

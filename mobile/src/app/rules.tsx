@@ -87,7 +87,7 @@ export default function Rules() {
   }
 
   const editingSourceCfg = data?.configs.find((x) => x.source === editingSource) ?? null;
-  const test = data ? { configs: data.configs.filter((x) => !x.removed), rules: data.rules, patterns: data.patterns, accounts: data.testAccounts } : null;
+  const test = data ? { configs: data.configs.filter((x) => !x.removed), rules: data.rules, patterns: data.patterns, accounts: data.testAccounts, dedupe: data.dedupe } : null;
   // The switch and order of the rule being edited, as they are now.
   const editingId = editing && editing !== 'new' ? editing.id : null;
   const editingAt = editingId && data ? data.rules.findIndex((r) => r.id === editingId) : -1;
@@ -322,7 +322,7 @@ function DedupeCard({ userId, windowMin, matchSource, onSaved }: { userId: strin
   );
 }
 
-const KIND_LABEL = { spending: 'Spending', income: 'Income', transfer: 'Transfer', payment: 'Payment' } as const;
+const KIND_LABEL = { spending: 'Spending', income: 'Income', refund: 'Refund', transfer: 'Transfer', payment: 'Payment' } as const;
 
 const s = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 10, padding: 10, minHeight: 56 },

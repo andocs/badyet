@@ -111,11 +111,16 @@ describe('validateRuleFull', () => {
     const id = '55555555-5555-4555-8555-555555555555';
     expect(validateRuleFull({ ...base, kind: 'payment', fromAccountId: id, toAccountId: id })).toMatchObject({ ok: false, error: 'Pick two different accounts.' });
   });
-  it('drops accounts for spending and the category for a transfer', () => {
+  it('keeps the one account that fits what it is, and drops the category for a transfer', () => {
     const id = '55555555-5555-4555-8555-555555555555';
     const t = validateRuleFull({ ...base, kind: 'transfer', categoryId: id, fromAccountId: id, toAccountId: '66666666-6666-4666-8666-666666666666' });
     expect(t.ok && t.value).toMatchObject({ categoryId: null, fromAccountId: id });
-    const s = validateRuleFull({ ...base, kind: 'spending', fromAccountId: id });
-    expect(s.ok && s.value).toMatchObject({ fromAccountId: null, toAccountId: null });
+    const other = '66666666-6666-4666-8666-666666666666';
+    const s = validateRuleFull({ ...base, kind: 'spending', fromAccountId: id, toAccountId: other });
+    expect(s.ok && s.value).toMatchObject({ fromAccountId: id, toAccountId: null });
+    for (const kind of ['income', 'refund']) {
+      const i = validateRuleFull({ ...base, kind, fromAccountId: id, toAccountId: other });
+      expect(i.ok && i.value).toMatchObject({ fromAccountId: null, toAccountId: other, categoryId: null });
+    }
   });
 });

@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BUILTIN_FORMATS, readSample, suggestPattern, type Channel, type SampleSetup } from '@/lib/capture/explain';
 import type { CapturePattern } from '@/lib/capture/patterns';
 import { describeOther, describeSample, type ResultBox } from '@/lib/capture/result-view';
+import { simulate } from '@/lib/capture/explain';
+import type { DedupeRule, Recent } from '@/lib/capture/recent';
 import { SOURCE_INFO, type SourceConfig, type SourceKey } from '@/lib/capture/sources';
 import { money } from '@/lib/domain/money';
 import { PatternsCard } from '~/components/PatternsCard';
@@ -174,29 +176,53 @@ function Box({ box }: { box: ResultBox }) {
 }
 
 /** Step 5: what the sample would do, and (optionally) whether the other account's message belongs with it. */
-export function Result({ setup, sample, configs, allPatterns, ruleId, ruleNames, categoryName }: {
+export function Result({ setup, sample, configs, allPatterns, ruleId, ruleNames, categoryName, dedupe }: {
   setup: SampleSetup; sample: string; configs: SourceConfig[]; allPatterns: CapturePattern[]; ruleId: string | null; ruleNames: Map<string, string>; categoryName: Map<string, string>;
+  /** Your duplicate rule, applied when a second message is tried. */
+  dedupe: DedupeRule;
 }) {
   const c = useTheme();
   const [otherSource, setOtherSource] = useState<SourceKey>(setup.source);
   const [otherText, setOtherText] = useState('');
+  // How each sample reaches the phone; until you say, the way its reader suggests.
+  const [firstArrives, setFirstArrives] = useState<Recent['origin'] | null>(null);
+  const [secondArrives, setSecondArrives] = useState<Recent['origin'] | null>(null);
   if (sample.trim() === '') return <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>Paste a sample in step 2 to see what it would do.</Text>;
   const { box, outcome } = describeSample(sample, setup, { source: labelOf(configs, setup.source), ruleId, rules: ruleNames, categories: categoryName });
   const otherConfig = configs.find((x) => x.source === otherSource);
-  const otherBox = otherConfig ? describeOther(outcome, otherText, { ...setup, source: otherSource, config: otherConfig, patterns: allPatterns, channels: undefined, from: undefined }, otherConfig.label) : null;
+  const otherSetup = otherConfig ? { ...setup, source: otherSource, config: otherConfig, patterns: allPatterns, channels: undefined, from: undefined } : null;
+  const second = otherSetup && otherText.trim() !== '' ? simulate(otherText, otherSetup) : null;
+  const originOf = (o: typeof outcome | null): Recent['origin'] => (o && o.kind !== 'unreadable' && o.read.channel === 'email' ? 'import' : 'notification');
+  const arrive = { first: firstArrives ?? originOf(outcome), second: secondArrives ?? originOf(second), firstSource: setup.source, dedupe };
+  const otherBox = otherSetup && otherConfig ? describeOther(outcome, otherText, otherSetup, otherConfig.label, arrive) : null;
+  const arrives = (label: string, value: Recent['origin'], set: (v: Recent['origin']) => void) => (
+    <View style={{ gap: 6 }}>
+      <Label>{label}</Label>
+      <View style={s.chips}>
+        <Chip label="Notification" on={value === 'notification'} onPress={() => set('notification')} />
+        <Chip label="Email" on={value === 'import'} onPress={() => set('import')} />
+      </View>
+    </View>
+  );
   return (
     <View style={{ gap: 10 }}>
       <Box box={box} />
       {outcome.kind === 'kept' ? (
         <View style={{ gap: 8 }}>
-          <Label>Other side from</Label>
+          <Label>Second message from</Label>
           <View style={s.chips}>
             {configs.map((x) => (
               <Chip key={x.source} label={x.source === setup.source ? `${x.label} (this source)` : x.label} on={x.source === otherSource} onPress={() => setOtherSource(x.source)} />
             ))}
           </View>
-          <Label>The other side&apos;s message (optional)</Label>
-          <SampleInput value={otherText} onChange={setOtherText} placeholder="Paste what the other account sends, if it sends anything" />
+          <Label>A second message (optional)</Label>
+          <SampleInput value={otherText} onChange={setOtherText} placeholder="The other account's message, or another one about the same payment" />
+          {second ? (
+            <>
+              {arrives('The first one arrives as', arrive.first, setFirstArrives)}
+              {arrives('The second one arrives as', arrive.second, setSecondArrives)}
+            </>
+          ) : null}
           {otherText.trim() === '' ? null : <ReadPills source={otherSource} label={labelOf(configs, otherSource)} text={otherText} patterns={allPatterns} />}
         </View>
       ) : null}

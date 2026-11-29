@@ -97,7 +97,7 @@ export interface SampleEntry {
   accountId: string | null;
   /** Centavos, negative = money out. */
   amount: number;
-  kind: 'expense' | 'income' | 'transfer';
+  kind: 'expense' | 'income' | 'refund' | 'transfer';
 }
 
 export type SampleOutcome =
@@ -125,7 +125,7 @@ export function simulate(text: string, s: SampleSetup): SampleOutcome {
   if (!decision.keep) return { kind: 'skipped', read, reason: decision.reason };
   const { accountId, plan } = placeCapture(decision, p, s.config, s.accounts);
   const signed = p.direction === 'out' ? -p.amount : p.amount;
-  const entries: SampleEntry[] = [{ accountId, amount: signed, kind: plan ? 'transfer' : p.direction === 'out' ? 'expense' : 'income' }];
+  const entries: SampleEntry[] = [{ accountId, amount: signed, kind: plan ? 'transfer' : decision.refund ? 'refund' : p.direction === 'out' ? 'expense' : 'income' }];
   if (plan && accountId) entries.push({ accountId: accountId === plan.fromAccountId ? plan.toAccountId : plan.fromAccountId, amount: -signed, kind: 'transfer' });
   return { kind: 'kept', read, decision, accountId, entries };
 }

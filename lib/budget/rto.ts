@@ -43,7 +43,8 @@ export function settleRows(input: { days: readonly OfficeDay[]; spendByDay: Read
     // Skipped days count as soon as you skip them, even if they are still ahead; office days only once they have ended with spending.
     .filter((d) => d.skipped || (d.date < input.today && d.office && input.spendByDay.has(d.date)))
     .map((d) => {
-      const spent = input.spendByDay.get(d.date) ?? money(0);
+      // A refund can outweigh the day: that is nothing spent, never extra money to settle.
+      const spent = money(Math.max(0, input.spendByDay.get(d.date) ?? 0));
       return { date: d.date, spent, budget: input.dayBudget, diff: money(input.dayBudget - spent), settled: input.settledDays.has(d.date), skipped: d.skipped };
     })
     .filter((r) => Math.abs(r.diff) >= 100 || r.settled);
