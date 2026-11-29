@@ -47,6 +47,7 @@ Project badyet-web: hosted personal budgeting web app converted from Google Shee
 - 2026-11-27 10:15 | rev-61 | Approved; merged to main; OTA published 8d183eea | 2657270
 - 2026-11-27 10:27 | rev-62 | Loan items editable from All activity (web+phone), loan kept in step; Take it from shows full Wants total incl RTO. Checks PASS (639/185) | d61c12e
 - 2026-11-27 10:35 | rev-62 | Approved; merged to main; OTA published 8f1072f7; rev/60-62 branches deleted | b4ceca2
+- 2026-11-29 10:01 | rev-63 | Duplicate fixes built (not merged): cross-app notification repeat within 3 min, memory = window, Rules preview applies duplicate rule. Checks PASS 650/185. Refunds decided: lower spending in cutoff of arrival; auto-file clear matches | d6b4b14
 
 ## 4. Open questions
 
