@@ -4,6 +4,8 @@ import { useState } from "react";
 import { formatPesos, money } from "@/lib/domain/money";
 import { BUILTIN_FORMATS, readSample, suggestPattern, type Channel, type SampleSetup } from "@/lib/capture/explain";
 import { describeOther, describeSample, type ResultBox } from "@/lib/capture/result-view";
+import { simulate } from "@/lib/capture/explain";
+import type { DedupeRule, Recent } from "@/lib/capture/recent";
 import type { CapturePattern } from "@/lib/capture/patterns";
 import { SOURCE_INFO, type SourceConfig, type SourceKey } from "@/lib/capture/sources";
 import { PatternsSection } from "./capture-patterns";
@@ -111,8 +113,10 @@ function Box({ box }: { box: ResultBox }) {
 }
 
 /** Step 5: what the sample would do, and (optionally) whether the other account's message belongs with it. */
-export function Result({ setup, sample, configs, allPatterns, ruleId, ruleNames, categoryName }: {
+export function Result({ setup, sample, configs, allPatterns, ruleId, ruleNames, categoryName, dedupe }: {
   setup: SampleSetup; sample: string; configs: SourceConfig[]; allPatterns: CapturePattern[];
+  /** Your duplicate rule, applied when a second message is tried. */
+  dedupe: DedupeRule;
   /** The rule being edited, or null for "Everything else". */
   ruleId: string | null;
   ruleNames: Map<string, string>;
@@ -120,22 +124,43 @@ export function Result({ setup, sample, configs, allPatterns, ruleId, ruleNames,
 }) {
   const [otherSource, setOtherSource] = useState<SourceKey>(setup.source);
   const [otherText, setOtherText] = useState("");
+  // How each sample reaches the phone; until you say, the way its reader suggests.
+  const [firstArrives, setFirstArrives] = useState<Recent["origin"] | null>(null);
+  const [secondArrives, setSecondArrives] = useState<Recent["origin"] | null>(null);
   if (sample.trim() === "") return <div className="v-testbox"><div className="v-xs v-muted">Paste a sample in step 2 to see what it would do.</div></div>;
   const { box, outcome } = describeSample(sample, setup, { source: labelOf(configs, setup.source), ruleId, rules: ruleNames, categories: categoryName });
   const otherConfig = configs.find((c) => c.source === otherSource);
-  const otherBox = otherConfig ? describeOther(outcome, otherText, { ...setup, source: otherSource, config: otherConfig, patterns: allPatterns, channels: undefined, from: undefined }, otherConfig.label) : null;
+  const otherSetup = otherConfig ? { ...setup, source: otherSource, config: otherConfig, patterns: allPatterns, channels: undefined, from: undefined } : null;
+  const second = otherSetup && otherText.trim() !== "" ? simulate(otherText, otherSetup) : null;
+  const originOf = (o: typeof outcome | null): Recent["origin"] => (o && o.kind !== "unreadable" && o.read.channel === "email" ? "import" : "notification");
+  const arrive = { first: firstArrives ?? originOf(outcome), second: secondArrives ?? originOf(second), firstSource: setup.source, dedupe };
+  const otherBox = otherSetup && otherConfig ? describeOther(outcome, otherText, otherSetup, otherConfig.label, arrive) : null;
+  const arrives = (label: string, value: Recent["origin"], set: (v: Recent["origin"]) => void) => (
+    <div className="v-field">
+      {label}
+      <div className="v-seg" role="group" aria-label={label} style={{ alignSelf: "flex-start" }}>
+        {([["notification", "Notification"], ["import", "Email"]] as const).map(([v, text]) => <button key={v} type="button" aria-pressed={value === v} onClick={() => set(v)}>{text}</button>)}
+      </div>
+    </div>
+  );
   return (
     <div className="v-stack" style={{ gap: 10 }}>
       <Box box={box} />
       {outcome.kind === "kept" ? (
         <div className="v-shared">
           <div className="v-grid2">
-            <div className="v-field">Other side from
-              <Pick label="Other side from" value={otherSource} options={configs.map((c) => ({ value: c.source, label: `${c.label}${c.source === setup.source ? " (this source)" : ""}` }))} onChange={(v) => setOtherSource(v as SourceKey)} />
+            <div className="v-field">Second message from
+              <Pick label="Second message from" value={otherSource} options={configs.map((c) => ({ value: c.source, label: `${c.label}${c.source === setup.source ? " (this source)" : ""}` }))} onChange={(v) => setOtherSource(v as SourceKey)} />
             </div>
             <div className="v-xs v-muted" style={{ alignSelf: "end", paddingBottom: 6 }}>Each message is read by its own source&apos;s patterns and reader.</div>
           </div>
-          <label className="v-field">The other side&apos;s message (optional)<textarea rows={3} maxLength={1500} value={otherText} onChange={(e) => setOtherText(e.target.value)} placeholder="Paste what the other account sends, if it sends anything" /></label>
+          <label className="v-field">A second message (optional)<textarea rows={3} maxLength={1500} value={otherText} onChange={(e) => setOtherText(e.target.value)} placeholder="The other account&apos;s message, or another one about the same payment" /></label>
+          {second ? (
+            <div className="v-grid2">
+              {arrives("The first one arrives as", arrive.first, setFirstArrives)}
+              {arrives("The second one arrives as", arrive.second, setSecondArrives)}
+            </div>
+          ) : null}
           {otherText.trim() === "" ? null : <ReadPills source={otherSource} label={labelOf(configs, otherSource)} text={otherText} patterns={allPatterns} />}
         </div>
       ) : null}

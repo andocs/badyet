@@ -87,7 +87,7 @@ export default function Rules() {
   }
 
   const editingSourceCfg = data?.configs.find((x) => x.source === editingSource) ?? null;
-  const test = data ? { configs: data.configs.filter((x) => !x.removed), rules: data.rules, patterns: data.patterns, accounts: data.testAccounts } : null;
+  const test = data ? { configs: data.configs.filter((x) => !x.removed), rules: data.rules, patterns: data.patterns, accounts: data.testAccounts, dedupe: data.dedupe } : null;
   // The switch and order of the rule being edited, as they are now.
   const editingId = editing && editing !== 'new' ? editing.id : null;
   const editingAt = editingId && data ? data.rules.findIndex((r) => r.id === editingId) : -1;

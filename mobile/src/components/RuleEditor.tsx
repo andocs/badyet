@@ -16,6 +16,8 @@ type Option = { id: string; name: string };
 
 /** What the sample test needs besides the thing being edited. */
 export interface TestData {
+  /** Your duplicate rule, for trying two messages together. */
+  dedupe: import('@/lib/capture/recent').DedupeRule;
   configs: SourceConfig[];
   rules: CaptureRule[];
   patterns: CapturePattern[];
@@ -279,7 +281,7 @@ export function RuleEditor({
 
             <Step n={5} title="What happens with the sample" summary={sample.trim() ? 'Tap to see the result' : 'Paste a sample in step 2'}>
               {config ? (
-                <Result sample={sample} configs={test.configs} allPatterns={test.patterns} ruleId={ignore ? null : draft.id} ruleNames={ruleNames} categoryName={new Map(categories.map((x) => [x.id, x.name]))}
+                <Result sample={sample} configs={test.configs} allPatterns={test.patterns} ruleId={ignore ? null : draft.id} dedupe={test.dedupe} ruleNames={ruleNames} categoryName={new Map(categories.map((x) => [x.id, x.name]))}
                   setup={{ source, config, rules: rulesWithDraft(test.rules, draft), patterns: test.patterns, accounts: test.accounts, channels, from: sources.length === 0 ? (packages[0] ?? fromSenders[0]) : undefined }} />
               ) : null}
             </Step>

@@ -185,7 +185,7 @@ export function SourceEditor({
           </Step>
 
           <Step n={5} title="What happens with the sample" summary={sample.trim() ? 'Tap to see the result' : 'Paste a sample in step 2'}>
-            <Result sample={sample} configs={configs} allPatterns={test.patterns} ruleId={null} ruleNames={new Map(test.rules.map((r) => [r.id, r.name || r.words?.[0] || r.matchText]))} categoryName={new Map(categories.map((x) => [x.id, x.name]))}
+            <Result sample={sample} configs={configs} allPatterns={test.patterns} dedupe={test.dedupe} ruleId={null} ruleNames={new Map(test.rules.map((r) => [r.id, r.name || r.words?.[0] || r.matchText]))} categoryName={new Map(categories.map((x) => [x.id, x.name]))}
               setup={{ source: cfg.source, config: draft, rules: test.rules, patterns: test.patterns, accounts: test.accounts }} />
           </Step>
 

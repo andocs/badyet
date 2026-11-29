@@ -86,7 +86,7 @@ export async function runGmail(d: GmailDeps): Promise<GmailResult> {
       out.skipped += 1;
     } else if (!known.has(hash)) {
       known.add(hash);
-      recent = remember(recent, 'import', parsed, at);
+      recent = remember(recent, 'import', parsed, at, Date.now(), { windowMin: ctx.dedupe?.windowMin });
       held.push({ parsed, postTime: at, decision, hash, origin: 'import' });
       out.found += 1;
     } else {

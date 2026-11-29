@@ -11,6 +11,7 @@ import type { AccountLite } from "@/lib/capture/row";
 import { rulesWithDraft } from "@/lib/capture/draft";
 import { Reading, Result, Step } from "./rules-parts";
 import type { CapturePattern } from "@/lib/capture/patterns";
+import type { DedupeRule } from "@/lib/capture/recent";
 import { isCustomSlot, isUnusedSlot, RULE_CHANNELS, RULE_KINDS, SOURCE_INFO, SOURCES, type CaptureRule, type RuleChannel, type RuleKind, type SourceConfig, type SourceKey } from "@/lib/capture/sources";
 import { addWord, ruleTitle, windowMinutes, windowParts } from "@/lib/rules/helpers";
 import { SourcesArea } from "./capture-rules";
@@ -235,7 +236,7 @@ function draftOf(r: CaptureRule | null): Draft {
 }
 
 /** What the sample test needs besides the thing being edited. */
-interface TestData { configs: SourceConfig[]; rules: CaptureRule[]; patterns: CapturePattern[]; testAccounts: AccountLite[] }
+interface TestData { configs: SourceConfig[]; rules: CaptureRule[]; patterns: CapturePattern[]; testAccounts: AccountLite[]; dedupeRule: DedupeRule }
 
 function Editor({ rule, accounts, categories, apps, lastSynced, seenSenders, test, order, onDone }: { rule: CaptureRule | null; accounts: Option[]; categories: Option[]; apps: DeviceApp[]; lastSynced: string | null; seenSenders: SeenSender[]; test: TestData; /** The saved rule's switch and place in the order. */ order: { number: number; first: boolean; last: boolean; enabled: boolean; busy: boolean; onToggle: (v: boolean) => void; onMove: (dir: "up" | "down") => void } | null; onDone: () => void }) {
   const [d, setD] = useState<Draft>(() => draftOf(rule));
@@ -351,7 +352,7 @@ function Editor({ rule, accounts, categories, apps, lastSynced, seenSenders, tes
 
       <Step n={5} title="What happens with the sample">
         {config ? (
-          <Result sample={sample} configs={test.configs} allPatterns={test.patterns} ruleId={ignore ? null : draft.id} ruleNames={names} categoryName={cat}
+          <Result sample={sample} configs={test.configs} allPatterns={test.patterns} ruleId={ignore ? null : draft.id} ruleNames={names} categoryName={cat} dedupe={test.dedupeRule}
             setup={{ source, config, rules: rulesWithDraft(test.rules, draft), patterns: test.patterns, accounts: test.testAccounts, channels, from: d.sources.length === 0 ? (d.packages[0] ?? d.senders[0]) : undefined }} />
         ) : null}
       </Step>
@@ -483,7 +484,7 @@ function SourceEditor({ cfg, patterns, accounts, categories, apps, lastSynced, s
       </Step>
 
       <Step n={5} title="What happens with the sample">
-        <Result sample={sample} configs={configs} allPatterns={test.patterns} ruleId={null} ruleNames={new Map(test.rules.map((r) => [r.id, ruleTitle(r)]))} categoryName={new Map(categories.map((c) => [c.id, c.name]))}
+        <Result sample={sample} configs={configs} allPatterns={test.patterns} dedupe={test.dedupeRule} ruleId={null} ruleNames={new Map(test.rules.map((r) => [r.id, ruleTitle(r)]))} categoryName={new Map(categories.map((c) => [c.id, c.name]))}
           setup={{ source: cfg.source, config: draft, rules: test.rules, patterns: test.patterns, accounts: test.testAccounts }} />
       </Step>
 
@@ -498,7 +499,7 @@ function SourceEditor({ cfg, patterns, accounts, categories, apps, lastSynced, s
 }
 
 
-function CaptureTab({ rules, sources, patterns, accounts, categories, apps, lastSynced, seenSenders, captureMissing, gmailAlert }: Pick<Props, "rules" | "sources" | "patterns" | "accounts" | "categories" | "apps" | "lastSynced" | "seenSenders" | "captureMissing" | "gmailAlert">) {
+function CaptureTab({ rules, sources, patterns, accounts, categories, apps, lastSynced, seenSenders, captureMissing, gmailAlert, dedupe }: Pick<Props, "dedupe" | "rules" | "sources" | "patterns" | "accounts" | "categories" | "apps" | "lastSynced" | "seenSenders" | "captureMissing" | "gmailAlert">) {
   const [sel, setSel] = useState<string | "new" | null>(rules[0]?.id ?? null);
   const [srcOver, setSrcOver] = useState<Record<string, boolean>>({});
   const live = sources.filter((c) => !c.removed).map((c) => (c.source in srcOver ? { ...c, enabled: srcOver[c.source]! } : c));
@@ -515,7 +516,7 @@ function CaptureTab({ rules, sources, patterns, accounts, categories, apps, last
   const chosen = sel && sel !== "new" ? rules.find((r) => r.id === sel) ?? null : null;
   const editing = sel === "new" || chosen !== null;
   const grouped = groupRules(rules, live.map((c) => c.source));
-  const test: TestData = { configs: live, rules: rules.map((r) => ({ ...r, enabled: over[r.id] ?? r.enabled })), patterns, testAccounts: accounts.map((a) => ({ id: a.id, name: a.name, institution: a.institution ?? null, last4: a.last4 ?? null })) };
+  const test: TestData = { configs: live, rules: rules.map((r) => ({ ...r, enabled: over[r.id] ?? r.enabled })), patterns, testAccounts: accounts.map((a) => ({ id: a.id, name: a.name, institution: a.institution ?? null, last4: a.last4 ?? null })), dedupeRule: { windowMin: dedupe.windowMinutes, matchSource: dedupe.matchSource } };
   const toggleRule = (r: CaptureRule, v: boolean) => {
     setOver((o) => ({ ...o, [r.id]: v }));
     s.run(async () => {

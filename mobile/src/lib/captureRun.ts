@@ -150,13 +150,14 @@ export async function runCapture(d: RunDeps): Promise<RunSummary> {
       sum.skipped += 1;
       continue;
     }
-    // An email already described this movement (placed, held or dropped), so this alert adds nothing.
-    if (isRepeat(recent, 'notification', parsed, n.postTime, ctx.dedupe)) {
+    // An email, or another app's alert for the same account, already described this movement, so this alert adds nothing.
+    const accountId = placeCapture(decision, parsed, cfg, ctx.accounts).accountId;
+    if (isRepeat(recent, 'notification', parsed, n.postTime, ctx.dedupe, accountId)) {
       sum.skipped += 1;
       continue;
     }
     seen.add(hash);
-    recent = remember(recent, 'notification', parsed, n.postTime);
+    recent = remember(recent, 'notification', parsed, n.postTime, Date.now(), { accountId, windowMin: ctx.dedupe?.windowMin });
     const held: Held = { parsed, postTime: n.postTime, decision, hash };
     if (!(await place(held))) stillHeld.push(held);
   }

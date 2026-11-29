@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from Google Shee
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-62 edit loan items (done)
+- **Active slice / milestone:** rev-63 duplicate check, refunds, rule accounts
 - **Gate:** none
-- **Next action:** Try editing a loan from All activity, signed in and on the phone
+- **Next action:** Agree how refunds work, then build the duplicate fixes and mock up refunds and rule accounts
 - **User to-do now:** Force-close and reopen the phone app twice to get the rev-62 update, then edit one loan from All activity
 
 ## 3. Execution log
