@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-70 capture diagnostics
-- **Gate:** waiting
-- **Next action:** Publish rev/70 capture logging (or roll phone back to the rev-66 update), then read the new log lines
-- **User to-do now:** Publish decision; check Settings > Gmail > Check now status line
+- **Active slice / milestone:** capture report: waiting for new logs
+- **Gate:** none
+- **Next action:** Read the user's new log: capture-start access, queue, gmail-done status/checked/found/why; decide cause
+- **User to-do now:** Reopen the phone app twice, do the two checks, send a new log after a test transaction; branch rev/70-capture-log can be deleted if wanted
 
 ## 3. Execution log
 
@@ -54,6 +54,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 11:18 | rev-69 | Published rev-67 to 69: merged to main (Vercel success), OTA group 2c5e1c9a on runtime 1.1.0; migration run by user; merged rev branches deleted (local and remote) | 12a3bd4
 - 2026-11-30 21:20 | rev-70 | Report: no notifications/emails read after rev-67..69. Log shows empty queue; refunds migration (rev-63) never applied (42703 refund_of). Added capture diagnostics on rev/70, not published | 6396f9e
 - 2026-11-30 21:32 | rev-70 | Schema probe: refund_of, pair_skip, fund_id, top_up all exist (the 21:14 42703 is not current). Engine end-to-end sim passes (notification, emails, repeat runs); cause of capture report still unknown, needs device evidence. Diagnostics not published | 5443188
+- 2026-11-30 21:35 | rev-70 | Published: merged to main (Vercel success), OTA group e626d166; capture cause still open | a2ba5e5
 
 ## 4. Open questions
 
@@ -95,7 +96,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,207,565 | 1,217,810,053 | 4,738,726 |  |
+| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,768,316 | 1,226,246,610 | 4,764,213 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -178,6 +179,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 67 email timing | 0 | 0 | 0 | 49,664 | 2,196,749 | 18,496 |  |
 | Rev 68 load timeouts | 0 | 0 | 0 | 132,634 | 8,073,653 | 36,702 |  |
 | Rev 69 merged transfers | 0 | 0 | 0 | 191,368 | 13,587,270 | 58,441 |  |
+| Rev 70 capture diagnostics | 0 | 0 | 0 | 752,119 | 22,023,827 | 83,928 |  |
 
 <!-- END SUMMARY -->
 
