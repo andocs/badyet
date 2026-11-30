@@ -58,6 +58,8 @@ export function compileTemplate(template: string): Compiled {
     else source += '.*?';
   }
   source += escapeLiteral(text.slice(last));
+  // "{any}" with a space on each side also matches where there is just one space or line break, and at the very start it needs none.
+  source = source.replaceAll(String.raw`\s+.*?\s+`, String.raw`\s+(?:.*?\s+)?`).replace(/^\.\*\?\\s\+/, '');
   // A lazy ending (a name or "anything" last) would match nothing, so let it run to the end of the message.
   if (/\{(name|any)\}\s*$/.test(text)) source += String.raw`\.?\s*$`;
 

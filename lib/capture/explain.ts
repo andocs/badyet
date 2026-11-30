@@ -66,7 +66,7 @@ export const BUILTIN_FORMATS: Partial<Record<SourceKey, Partial<Record<Channel, 
     ],
   },
   grab: {
-    email: [{ label: 'Receipt', wording: 'Lines: TOTAL (INCL. TAX), Booking code, Pick up location, Payment Method', reads: 'Amount, the pick-up place, and card digits. Cash rides are skipped', example: email(['Your Grab E-Receipt', 'TOTAL (INCL. TAX): ₱ 250.00', 'Booking code: A-SAMPLE123', 'Pick up location: Sample Eatery', 'Payment Method: Visa 1234']) }],
+    email: [{ label: 'Ride receipt', wording: 'Booking ID, Total Paid, Paid by (card and last 4 digits)', reads: 'Amount and card digits. Cash rides are skipped', example: email(['Your Grab E-Receipt', 'Booking ID: A-SAMPLE12345', 'Total Paid ₱250.00', 'Paid by', 'Visa 1234']) }, { label: 'Receipt', wording: 'Lines: TOTAL (INCL. TAX), Booking code, Pick up location, Payment Method', reads: 'Amount, the pick-up place, and card digits. Cash rides are skipped', example: email(['Your Grab E-Receipt', 'TOTAL (INCL. TAX): ₱ 250.00', 'Booking code: A-SAMPLE123', 'Pick up location: Sample Eatery', 'Payment Method: Visa 1234']) }],
   },
   foodpanda: {
     email: [{ label: 'Order', wording: 'Lines: Order number, Store, Order Total', reads: 'Amount and the store', example: email(['Your order has been placed', 'Order number: samp-1234-abcd', 'Store: Sample Kitchen', 'Order Total: ₱250.00']) }],

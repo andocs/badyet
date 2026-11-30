@@ -17,6 +17,8 @@ export interface MailRow {
   /** True when the email is understood and either saved already or ready to be. */
   fine: boolean;
   verdict: string;
+  /** The text the app read from it, as it read it: for you to look at or copy when the wording was not recognised. */
+  text: string;
 }
 
 export interface ReportDeps {
@@ -71,7 +73,8 @@ export async function mailReport(d: ReportDeps): Promise<{ rows: MailRow[] } | {
   for (const id of (await d.list(token, query)).slice(0, MOST)) {
     const m = await d.get(token, id);
     const header = (name: string) => m.payload?.headers?.find((h) => h.name.toLowerCase() === name)?.value ?? '';
-    rows.push({ id, at: Number(m.internalDate) || 0, from: senderAddress(header('from')) ?? header('from').slice(0, 80), subject: header('subject').slice(0, 80), ...(await judge(m, ctx, d)) });
+    const text = (readEmail(m)?.text ?? '').slice(0, 1500);
+    rows.push({ id, text, at: Number(m.internalDate) || 0, from: senderAddress(header('from')) ?? header('from').slice(0, 80), subject: header('subject').slice(0, 80), ...(await judge(m, ctx, d)) });
   }
   return { rows };
 }
