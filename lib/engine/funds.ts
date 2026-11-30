@@ -113,6 +113,8 @@ export interface FundMonth {
   pool: Money;
   /** Pool money no fund took. */
   unplaced: Money;
+  /** What budget lines sent to their funds this month. */
+  lineCredits: Readonly<Record<string, Money>>;
   /** Bonus money a fund had no room for. */
   bonusUnplaced: Money;
   funds: FundMonthRow[];
@@ -125,6 +127,8 @@ export interface FundForecastMonth {
   bonusSavings?: Money;
   /** The payroll savings plan's money, by fund id (only the fund the plan feeds). It lands in full, whatever the fund's target. */
   planCredits?: Readonly<Record<string, Money>>;
+  /** What budget lines send straight to their funds, by fund id. It is not part of `pool`. */
+  lineCredits?: Readonly<Record<string, Money>>;
 }
 
 function defaultOrder(funds: readonly Fund[]): Fund[] {
@@ -162,6 +166,8 @@ export function allocateFunds(
    * bonus savings), never resets, and never makes a step fund wait.
    */
   planFundId: string | null = null,
+  /** Funds fed only by their budget lines: they take nothing from the shared pool. */
+  lineOnly: ReadonlySet<string> = new Set(),
 ): FundMonth[] {
   const funds = defaultOrder(fundsIn.filter((f) => !f.archived));
   /** The funds general savings (the pool and bonus savings) can go to. */
@@ -194,6 +200,25 @@ export function allocateFunds(
     }
 
     for (const f of funds) if (f.id === planFundId) rows.get(f.id)!.reasons.push("Payroll savings plan only");
+    // Budget lines pay their funds first, up to the fund's cap. What a full or skipped fund cannot take joins the shared pool.
+    let fromLines = ZERO;
+    for (const [fundId, credit] of Object.entries(m.lineCredits ?? {})) {
+      const f = funds.find((x) => x.id === fundId);
+      if (!f || skips.has(fundId)) {
+        fromLines = (fromLines + credit) as Money;
+        continue;
+      }
+      const r = room(f, balance[fundId]!);
+      const taken = r === null ? credit : min(credit, r);
+      balance[fundId] = (balance[fundId]! + taken) as Money;
+      const row = rows.get(fundId)!;
+      row.amount = (row.amount + taken) as Money;
+      row.reasons.push(taken < credit ? "budget line, rest to shared savings" : "budget line");
+      fromLines = (fromLines + credit - taken) as Money;
+    }
+    // A fund fed only by its lines neither takes from the pool nor makes a step fund wait for it.
+    const notFilling = new Set([...skips, ...lineOnly]);
+
     const listed = (o?.order ?? []).map((id) => general.find((f) => f.id === id)).filter((f): f is Fund => f !== undefined);
     const order = [...listed, ...monthOrder(general, m.month).filter((f) => !listed.includes(f))];
 
@@ -220,12 +245,13 @@ export function allocateFunds(
       const stepping = queue.some((f) => hasLaterSteps(f, balance[f.id]!));
       const noCap = (f: Fund) => priorityRoom(f, balance[f.id]!) === null;
       for (const f of queue) if (!(stepping && noCap(f))) pour(f, priorityRoom(f, balance[f.id]!));
-      for (const f of queue) if (firstStop(f) !== null && othersFull(f, general, balance, skips)) pour(f, room(f, balance[f.id]!));
+      for (const f of queue) if (firstStop(f) !== null && othersFull(f, general, balance, notFilling)) pour(f, room(f, balance[f.id]!));
       for (const f of queue) if (noCap(f)) pour(f, null);
     }
     bonusUnplaced = (bonusUnplaced + waiting) as Money;
 
-    let left = m.pool > 0 ? m.pool : ZERO;
+    let left = ((m.pool > 0 ? m.pool : 0) + fromLines) as Money;
+    const poolOrder = order.filter((f) => !lineOnly.has(f.id));
     const pinned = new Set<string>();
     for (const f of general) {
       const pin = pins[f.id];
@@ -233,7 +259,7 @@ export function allocateFunds(
       const r = room(f, balance[f.id]!);
       const taken = min(min(pin, left), r === null ? pin : r);
       balance[f.id] = (balance[f.id]! + taken) as Money;
-      rows.get(f.id)!.amount = taken;
+      rows.get(f.id)!.amount = (rows.get(f.id)!.amount + taken) as Money;
       rows.get(f.id)!.reasons.push("pinned");
       left = sub(left, taken);
       pinned.add(f.id);
@@ -246,8 +272,8 @@ export function allocateFunds(
       left = sub(left, taken);
     };
     const takesTheRest: Fund[] = [];
-    const stepping = order.some((f) => !skips.has(f.id) && !pinned.has(f.id) && hasLaterSteps(f, balance[f.id]!));
-    order.forEach((f, i) => {
+    const stepping = poolOrder.some((f) => !skips.has(f.id) && !pinned.has(f.id) && hasLaterSteps(f, balance[f.id]!));
+    poolOrder.forEach((f, i) => {
       const row = rows.get(f.id)!;
       if (skips.has(f.id)) {
         row.reasons.push("skipped");
@@ -269,12 +295,12 @@ export function allocateFunds(
       row.reasons.push(taken < d ? "pool ran out" : "cap hit");
     });
     // Later steps, only once every other capped fund is full. A monthly limit still counts what the fund already got.
-    for (const f of order) {
+    for (const f of poolOrder) {
       if (firstStop(f) === null || skips.has(f.id) || pinned.has(f.id)) continue;
       const row = rows.get(f.id)!;
       const r = room(f, balance[f.id]!);
       if (r !== null && r <= 0) continue;
-      if (!othersFull(f, general, balance, skips)) {
+      if (!othersFull(f, general, balance, notFilling)) {
         if (balance[f.id]! >= firstStop(f)!) row.reasons.push("waits for other funds");
         continue;
       }
@@ -291,7 +317,7 @@ export function allocateFunds(
     }
 
     for (const f of funds) rows.get(f.id)!.balanceAfter = balance[f.id]!;
-    out.push({ month: m.month, pool: m.pool, unplaced: left, bonusUnplaced, funds: funds.map((f) => rows.get(f.id)!) });
+    out.push({ month: m.month, pool: m.pool, lineCredits: m.lineCredits ?? {}, unplaced: left, bonusUnplaced, funds: funds.map((f) => rows.get(f.id)!) });
   }
   return out;
 }

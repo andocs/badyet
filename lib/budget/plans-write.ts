@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { plansFromRows, validatePlan } from "./plans";
+import { loadFundLinks } from "./fund-link";
 
 export type PlanResult = { ok: true; id?: string } | { error: string };
 
@@ -47,6 +48,12 @@ export async function createPlan(supabase: SupabaseClient, input: PlanInput): Pr
     if (ins.error || !ins.data || ins.data.length !== lines.length) return fail();
     // Inserted rows come back in the order sent, so copy i is the copy of line i.
     const newId = new Map(lines.map((l, i) => [l.id, (ins.data![i] as { id: string }).id]));
+    // Each copied savings line keeps the fund its original belongs to.
+    const { links } = await loadFundLinks(supabase);
+    for (const [from, fundId] of links) {
+      const to = newId.get(from);
+      if (to) await supabase.from("budget_lines_v2").update({ fund_id: fundId }).eq("id", to);
+    }
     const alloc = await supabase.from("raise_allocations").select("salary_event_id, budget_line_id, mode, amount, pct_bp").in("budget_line_id", lines.map((l) => l.id));
     const tops = ((alloc.data ?? []) as { budget_line_id: string }[]).map((a) => ({ ...a, budget_line_id: newId.get(a.budget_line_id)! }));
     if (tops.length > 0) {

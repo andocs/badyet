@@ -14,9 +14,9 @@ export interface BudgetChoice {
 export function budgetChoices(plans: readonly PlanSpan[]): BudgetChoice[] {
   if (plans.length === 0) return [];
   return [
-    { key: SCHEDULED, label: "As scheduled (each budget on its dates)" },
-    { key: NORMAL, label: "Normal budget every month" },
-    ...plans.map((p) => ({ key: p.id, label: `${p.name} every month` })),
+    { key: SCHEDULED, label: "As scheduled" },
+    { key: NORMAL, label: "Normal budget" },
+    ...plans.map((p) => ({ key: p.id, label: p.name })),
   ];
 }
 

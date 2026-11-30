@@ -21,7 +21,7 @@ const PALETTE = ['#34D399', '#7FA8FF', '#F6C453', '#C4A0FF', '#5CD0E6', '#F28BC8
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const label = (m: string) => `${MON[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 const WHY = (r: string) =>
-  r.startsWith('priority') ? `Priority ${r.slice(9)}` : r === 'cap hit' ? 'Cap reached' : r === 'pool ran out' ? 'Pool ran out' : r === 'takes the rest' ? 'Takes the rest' : r === 'pinned' ? 'Pinned' : r === 'skipped' ? 'Skipped' : r === 'bonus savings' ? 'Bonus savings' : r === 'next step' ? 'Next step' : r === 'waits for other funds' ? 'Next step waits for other funds' : r;
+  r.startsWith('priority') ? `Priority ${r.slice(9)}` : r === 'cap hit' ? 'Cap reached' : r === 'pool ran out' ? 'Pool ran out' : r === 'takes the rest' ? 'Takes the rest' : r === 'pinned' ? 'Pinned' : r === 'skipped' ? 'Skipped' : r === 'bonus savings' ? 'Bonus savings' : r === 'budget line' ? 'From its budget line' : r === 'budget line, rest to shared savings' ? 'From its budget line; the rest went to shared savings' : r === 'next step' ? 'Next step' : r === 'waits for other funds' ? 'Next step waits for other funds' : r;
 
 function MonthSheet({ row, funds, onClose, onChange }: { row: ForecastRow; funds: FundMeta[]; onClose: () => void; onChange: () => void }) {
   const c = useTheme();
@@ -96,15 +96,12 @@ function build(d: FundsData, budget: string) {
   const start = d.budget.salary.thisMonth;
   const scheduled = forecastInput(d, start, 60);
   const input = onBudget(scheduled, d.budget.plans, budget);
-  // Where each budget would leave all your funds at the end, so they can be compared without switching.
-  const totals = budgetChoices(d.budget.plans).map((x) => ({ ...x, total: totalBalance(forecastRows(runProjection(onBudget(scheduled, d.budget.plans, x.key), { includeExpected: true }), new Set(), d.held)[59]!) }));
   const run = runProjection(input, { includeExpected: true });
   const hasExpected = run.some((m) => m.expected);
   const without = hasExpected ? runProjection(input, { includeExpected: false }) : null;
   return {
     rows: forecastRows(run, new Set(d.overrides.map((o) => o.month)), d.held),
     withoutTotal: without ? totalBalance(forecastRows(without, new Set(), d.held)[59]!) : null,
-    totals,
   };
 }
 
@@ -183,22 +180,15 @@ export default function Forecast() {
             ))}
           </LinearGradient>
 
-          {built && built.totals.length > 0 ? (
-            <Card>
-              <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Savings by budget</Text>
-              <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>All funds, {label(last.month)}. Tap one to show the forecast with it.</Text>
-              {built.totals.map((b, i) => (
-                <Pressable key={b.key} onPress={() => setBudget(b.key)} accessibilityRole="button" accessibilityState={{ selected: budget === b.key }}
-                  style={[s.between, { minHeight: 48, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: budget === b.key ? c.accent : c.line, backgroundColor: budget === b.key ? c.tint : 'transparent' }]}>
-                  <Text style={{ flex: 1, color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{b.label}</Text>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{peso(b.total, hide)}</Text>
-                    {i > 0 ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{b.total >= built.totals[0]!.total ? '+' : '−'}{peso(money(Math.abs(b.total - built.totals[0]!.total)), hide)} vs scheduled</Text> : null}
-                  </View>
-                </Pressable>
-              ))}
-              <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>“Every month” is a what-if: it uses that budget for all {rows.length} months. Your month overrides and bonuses stay.</Text>
-            </Card>
+          {data && data.budget.plans.length > 0 ? (
+            <View style={{ gap: 6 }}>
+              <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 12 }}>Budget</Text>
+              <View style={s.chips}>
+                {budgetChoices(data.budget.plans).map((x) => (
+                  <Chip key={x.key} label={x.label} on={budget === x.key} onPress={() => setBudget(x.key)} />
+                ))}
+              </View>
+            </View>
           ) : null}
 
           {view === 'chart' ? (

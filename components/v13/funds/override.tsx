@@ -21,13 +21,15 @@ const WHY = (r: string) => (r.startsWith("priority") ? `Priority ${r.slice(9)}` 
 export interface Sim {
   funds: Fund[];
   start: Record<string, number>;
-  months: { month: string; pool: number; bonusSavings: number; planCredit: number }[];
+  /** Funds fed only by their budget lines. */
+  lineOnly: string[];
+  months: { month: string; pool: number; lineCredits: Record<string, number>; bonusSavings: number; planCredit: number }[];
   /** The fund the payroll savings plan feeds, if any. */
   planFundId: string | null;
   overrides: { month: string; order: string[] | null; pins: Record<string, number>; skips: string[]; overflow: string | null }[];
 }
 
-const toMonths = (s: Sim): FundForecastMonth[] => s.months.map((m) => ({ month: m.month as FundForecastMonth["month"], pool: money(m.pool), bonusSavings: money(m.bonusSavings), planCredits: s.planFundId && m.planCredit > 0 ? { [s.planFundId]: money(m.planCredit) } : undefined }));
+const toMonths = (s: Sim): FundForecastMonth[] => s.months.map((m) => ({ month: m.month as FundForecastMonth["month"], pool: money(m.pool), lineCredits: Object.fromEntries(Object.entries(m.lineCredits).map(([k, v]) => [k, money(v)])), bonusSavings: money(m.bonusSavings), planCredits: s.planFundId && m.planCredit > 0 ? { [s.planFundId]: money(m.planCredit) } : undefined }));
 const toOverrides = (o: Sim["overrides"]): MonthOverride[] => o.map((x) => ({ month: x.month as MonthOverride["month"], order: x.order, pins: Object.fromEntries(Object.entries(x.pins).map(([k, v]) => [k, money(v)])), skips: x.skips, overflow: x.overflow }));
 
 /** Change one month: reorder, pin an amount or skip a fund, with the effect on this month and five years later worked out live. */
@@ -52,7 +54,7 @@ export function OverrideMonth({ month, funds, defaultOrder, sim, existing, month
 
   const result = useMemo(() => {
     const others = sim.overrides.filter((o) => o.month !== month);
-    const run = (list: Sim["overrides"]) => allocateFunds(sim.funds, Object.fromEntries(Object.entries(sim.start).map(([k, v]) => [k, money(v)])), toMonths(sim), toOverrides(list), sim.planFundId);
+    const run = (list: Sim["overrides"]) => allocateFunds(sim.funds, Object.fromEntries(Object.entries(sim.start).map(([k, v]) => [k, money(v)])), toMonths(sim), toOverrides(list), sim.planFundId, new Set(sim.lineOnly));
     const withIt = run([...others, ...(isDefault ? [] : [current])]);
     const without = run(others);
     const i = sim.months.findIndex((m) => m.month === month);
@@ -82,7 +84,7 @@ export function OverrideMonth({ month, funds, defaultOrder, sim, existing, month
 
       <div className="v-cols7">
         <section aria-labelledby="ph">
-          <div className="v-row v-sp" style={{ marginBottom: 8 }}><h2 id="ph">Priority this month</h2><span className="v-pill">Pool <Money value={money(sim.months[idx]?.pool ?? 0)} /></span></div>
+          <div className="v-row v-sp" style={{ marginBottom: 8 }}><h2 id="ph">Priority this month</h2><span className="v-pill">Shared savings <Money value={money(sim.months[idx]?.pool ?? 0)} /></span></div>
           <div aria-live="polite">
             {order.map((id, i) => {
               const f = meta.get(id)!;

@@ -1,5 +1,7 @@
 import { savingsPlanPerCutoff } from "@/lib/engine/payslip";
 import { salaryAt } from "@/lib/salary/view";
+import { fedBy } from "@/lib/budget/fund-link";
+import { formatPesos, money } from "@/lib/domain/money";
 import { FundsManager, type FundCard } from "@/components/v13/funds/manager";
 import { loadFunds } from "@/lib/funds/load";
 import { createClient } from "@/lib/supabase/server";
@@ -30,6 +32,8 @@ export default async function Funds() {
     balance: d.fundStart[f.id] ?? 0,
     planMonthly: f.id === settings.savingsPlanFundId ? planMonthly : null,
     planLinked: f.id === settings.savingsPlanFundId,
+    topUp: !!f.topUp,
+    fedBy: fedBy(f.id, d.budget.lines, d.budget.plans, (c) => formatPesos(money(c))),
   }));
   return (
     <main className="v-main">

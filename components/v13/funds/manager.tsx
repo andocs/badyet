@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { archiveFund, reorderFunds, saveFund } from "@/app/(v13)/funds/actions";
 import { money, parsePesos } from "@/lib/domain/money";
 import { FUND_COLORS as COLORS } from "@/lib/bonuses/colors";
+import type { FedBy } from "@/lib/budget/fund-link";
 import { useConfirm } from "../feedback";
 import { Money } from "../money";
 import { MonthOfYear } from "../pickers";
@@ -27,6 +28,9 @@ export interface FundCard {
   planMonthly?: number | null;
   /** This is the fund the payroll savings plan feeds. */
   planLinked?: boolean;
+  /** The budget lines that belong to this fund. */
+  fedBy?: FedBy[];
+  topUp?: boolean;
 }
 
 const RULES: ["steps" | "cap" | "reset" | "fixed", string, string][] = [
@@ -53,6 +57,7 @@ interface Draft {
   startBalance: string;
   /** The payroll savings plan goes into this fund. Only one fund can have it. */
   linkPlan: boolean;
+  topUp: boolean;
   rule: FundCard["rule"];
   target: string;
   max: string;
@@ -70,6 +75,7 @@ const draftOf = (f?: FundCard): Draft => ({
   shareBp: f?.shareBp ? String(f.shareBp / 100) : "",
   startBalance: f ? peso(f.balance) : "",
   linkPlan: !!f?.planLinked,
+  topUp: !!f?.topUp,
   rule: f?.rule ?? "cap",
   target: peso(f?.target ?? null),
   max: peso(f?.maxPerMonth ?? null),
@@ -108,6 +114,8 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
     });
   };
 
+  const fed = (d.id ? byId.get(d.id)?.fedBy : undefined) ?? [];
+
   const save = () => {
     setError(null);
     setNote(null);
@@ -118,7 +126,7 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
     start(async () => {
       const r = await saveFund({
         id: d.id, name: d.name, color: d.color, rule: d.rule, target, tranches, maxPerMonth: max, fixedAmount: d.rule === "fixed" ? fixed : null,
-        resetMonth: d.rule === "reset" ? d.resetMonth : null, linkPlan: d.linkPlan, linkedAccountId: d.linked ? d.accountId || null : null,
+        resetMonth: d.rule === "reset" ? d.resetMonth : null, topUp: fed.length > 0 ? d.topUp : undefined, linkPlan: d.linkPlan, linkedAccountId: d.linked ? d.accountId || null : null,
         shareBp: d.linked && d.shareBp.trim() !== "" ? Math.round(Number(d.shareBp) * 100) : null, startBalance: d.linked ? null : startBalance,
       });
       if (r.error) setError(r.error);
@@ -147,7 +155,7 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
               <button type="button" className="v-fund v-grow" aria-pressed={sel === f.id} onClick={() => pick(f.id)}>
                 <span className="v-n">{i + 1}</span>
                 <i className="v-dot" style={{ background: f.color, width: 14, height: 14 }} />
-                <span className="v-grow"><b>{f.name}</b><span className="v-xs v-muted" style={{ display: "block" }}>{RULES.find((r) => r[0] === f.rule)![1]}</span>{f.planMonthly ? <span className="v-xs v-ok" style={{ display: "block" }}>+ <Money value={money(f.planMonthly)} /> a month from your payroll savings plan</span> : null}
+                <span className="v-grow"><b>{f.name}</b><span className="v-xs v-muted" style={{ display: "block" }}>{f.fedBy?.length && !f.topUp ? "Fed by its budget lines" : RULES.find((r) => r[0] === f.rule)![1]}</span>{f.planMonthly ? <span className="v-xs v-ok" style={{ display: "block" }}>+ <Money value={money(f.planMonthly)} /> a month from your payroll savings plan</span> : null}
                   <div className="v-bar" role="img" aria-label={`${f.name} ${Math.round(p)} percent of target`}><i style={{ width: `${p}%`, background: f.color }} /></div></span>
                 <span style={{ textAlign: "right" }}><b className="v-num"><Money value={money(f.balance)} /></b>{cap(f) > 0 ? <span className="v-xs v-muted v-num" style={{ display: "block" }}>of <Money value={money(cap(f))} /></span> : null}</span>
               </button>
@@ -201,6 +209,22 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
             </div>
             <button type="button" className="v-sw" role="switch" aria-checked={d.linkPlan} aria-label="Payroll savings plan goes into this fund" onClick={() => set({ linkPlan: !d.linkPlan })} />
           </div>
+          {fed.length > 0 ? (
+            <div className="v-stack" style={{ gap: 10 }}>
+              <div className="v-note">
+                <b>Fed by your budget:</b>
+                {fed.map((x, i) => <span key={i} style={{ display: "block" }}>{x.line} in {x.budget}: {x.amount}</span>)}
+                <span className="v-xs v-muted" style={{ display: "block" }}>Change the amounts on Budget. A budget without a line for this fund adds nothing from it.</span>
+              </div>
+              <div className="v-row v-sp" style={{ gap: 12 }}>
+                <div>
+                  <b>Also top up from shared savings</b>
+                  <div className="v-xs v-muted">{d.topUp ? "It gets its budget lines, then takes shared savings by the fill rule below." : "Off: its budget lines (and bonus savings) are all it gets. The cap below still applies."}</div>
+                </div>
+                <button type="button" className="v-sw" role="switch" aria-checked={d.topUp} aria-label="Also top up from shared savings" onClick={() => set({ topUp: !d.topUp })} />
+              </div>
+            </div>
+          ) : null}
           <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="v-lbl">Fill rule</legend>
             <div className="v-rulegrid">

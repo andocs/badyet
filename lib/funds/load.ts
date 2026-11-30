@@ -70,7 +70,10 @@ export async function loadFunds(supabase: SupabaseClient): Promise<FundsData> {
     loadLending(supabase),
   ]);
   const fundRows = rows<FundDb>(fundRes);
-  const funds = fundRows.map(fundOf);
+  // A newer column, asked for on its own so a database without that update still loads.
+  const topRes = await supabase.from("funds").select("id").eq("top_up", true);
+  const topsUp = new Set(topRes.error ? [] : rows<{ id: string }>(topRes).map((f) => f.id));
+  const funds = fundRows.map((f) => ({ ...fundOf(f), topUp: topsUp.has(f.id) }));
   // Where a full fund's extra goes is a newer column, asked for on its own so a database without that update still loads.
   const overflowOf = new Map(rows<{ id: string; overflow_to: string | null }>(await supabase.from("month_overrides").select("id, overflow_to")).map((o) => [o.id, o.overflow_to]));
   const pins = rows<{ override_id: string; fund_id: string; pin_amount: number | null; skip: boolean }>(pinRes);

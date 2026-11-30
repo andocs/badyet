@@ -7,6 +7,7 @@ import { applyMoves, type Move } from "@/lib/budget/moves";
 import type { ReimbursementStatus } from "@/lib/budget/reimburse";
 import { withPayroll, type PayrollRow } from "@/lib/budget/payroll";
 import { cutoffText, groupsForCutoff, ruleText, type GroupView, type LineView } from "@/lib/budget/view";
+import { FUND_NEW, FUND_NONE, choiceFrom, type FundChoice } from "@/lib/budget/fund-link";
 import { useConfirm, useToast } from "../feedback";
 import { MonthPicker } from "../pickers";
 import { Money } from "../money";
@@ -31,6 +32,11 @@ interface Draft {
   rbDay: string;
   cutoff: "first" | "second" | "both";
   accountId: string;
+  /** The savings fund: "" = not chosen yet, "none", "new" or a fund id. */
+  fund: string;
+  /** A new fund's name (empty = the line's name) and cap. */
+  fundName: string;
+  fundCap: string;
   startsOn: string;
   endsOn: string;
   isDraft: boolean;
@@ -38,7 +44,7 @@ interface Draft {
   tick: "none" | "rto" | "rto_contingency";
 }
 
-const blank = (categoryId: string): Draft => ({ name: "", categoryId, rule: "fixed", value: "", valueSecond: "", rbAmount: "", rbCutoff: "first", rbDay: "", cutoff: "both", accountId: "", startsOn: "", endsOn: "", isDraft: false, daily: false, tick: "none" });
+const blank = (categoryId: string): Draft => ({ name: "", categoryId, rule: "fixed", value: "", valueSecond: "", rbAmount: "", rbCutoff: "first", rbDay: "", cutoff: "both", accountId: "", fund: "", fundName: "", fundCap: "", startsOn: "", endsOn: "", isDraft: false, daily: false, tick: "none" });
 const draftOf = (l: LineView): Draft => ({
   id: l.id,
   name: l.name,
@@ -51,6 +57,9 @@ const draftOf = (l: LineView): Draft => ({
   rbDay: l.reimburse?.day ? String(l.reimburse.day) : "",
   cutoff: l.cutoff,
   accountId: l.accountId ?? "",
+  fund: l.fundId ?? FUND_NONE,
+  fundName: "",
+  fundCap: "",
   startsOn: l.startsOn ?? "",
   endsOn: l.endsOn ?? "",
   isDraft: l.isDraft,
@@ -59,7 +68,7 @@ const draftOf = (l: LineView): Draft => ({
 });
 
 /** The budget lines by group, and the editor sheet. Tap a line to edit it. */
-export function BudgetBoard({ groups: monthGroups, colors, categories, accounts, showSpent, takeHome, cutoff = null, cutoffTakeHome = 0, planId = null, payroll = {}, moves = [], reimbursements = [] }: { /** This month's reimbursements, when this month is shown. */ reimbursements?: ReimbursementStatus[] } & { /** Office-day money moved this month. */ moves?: Move[] } & { /** Payslip deductions shown under the budget category they are set to, by category id. */ payroll?: Record<string, PayrollRow[]>; groups: GroupView[]; colors: string[]; categories: (Option & { groupId: string })[]; accounts: Option[]; showSpent: boolean; takeHome: number; cutoff?: "first" | "second" | null; cutoffTakeHome?: number; planId?: string | null }) {
+export function BudgetBoard({ groups: monthGroups, colors, categories, accounts, showSpent, takeHome, cutoff = null, cutoffTakeHome = 0, planId = null, payroll = {}, moves = [], reimbursements = [], funds = [] }: { /** This month's reimbursements, when this month is shown. */ reimbursements?: ReimbursementStatus[] } & { /** Savings funds a savings line can go into. */ funds?: Option[] } & { /** Office-day money moved this month. */ moves?: Move[] } & { /** Payslip deductions shown under the budget category they are set to, by category id. */ payroll?: Record<string, PayrollRow[]>; groups: GroupView[]; colors: string[]; categories: (Option & { groupId: string })[]; accounts: Option[]; showSpent: boolean; takeHome: number; cutoff?: "first" | "second" | null; cutoffTakeHome?: number; planId?: string | null }) {
   // One cutoff's view: each line at its amount in that cutoff, lines with nothing in it left out, totals and shares of that cutoff's take-home.
   const [marking, startMark] = useTransition();
   const mark = (input: { lineId: string; month: string; cutoff: "first" | "second"; received: boolean; postponed: boolean }) =>
@@ -84,6 +93,11 @@ export function BudgetBoard({ groups: monthGroups, colors, categories, accounts,
     dialog.current?.showModal();
   };
   const close = () => dialog.current?.close();
+  // A line whose fund was removed reads as having none.
+  const editing = (l: LineView): Draft => ({ ...draftOf(l), fund: funds.some((f) => f.id === l.fundId) ? l.fundId! : FUND_NONE });
+
+  const feedsSavings = (categoryId: string) => monthGroups.some((g) => g.feedsSavings && g.id === categories.find((c) => c.id === categoryId)?.groupId);
+  const asksFund = draft !== null && draft.rule !== "rest" && feedsSavings(draft.categoryId);
 
   const preview = (() => {
     if (!draft) return null;
@@ -116,9 +130,19 @@ export function BudgetBoard({ groups: monthGroups, colors, categories, accounts,
     if (rb === undefined) return setError("Enter how much is reimbursed each month, like 2,099.");
     const rbDay = draft.rbDay.trim() === "" ? null : Number(draft.rbDay);
     if (rbDay !== null && (!Number.isInteger(rbDay) || rbDay < 1 || rbDay > 31)) return setError("The deposit day is 1 to 31.");
+    // A savings line says which fund it goes into; any other line has none.
+    let fund: FundChoice = { id: null };
+    if (asksFund) {
+      const cap = draft.fundCap.trim() === "" ? null : parsePesos(draft.fundCap);
+      if (draft.fund === FUND_NEW && cap === undefined) return setError("Enter the new fund's cap, like 24,000, or leave it empty.");
+      const picked = choiceFrom(draft.fund, draft.fundName || draft.name, cap ?? null);
+      if ("error" in picked) return setError(picked.error);
+      fund = picked;
+    }
     start(async () => {
       const r = await saveLine({
         planId,
+        fund,
         id: draft.id,
         name: draft.name,
         categoryId: draft.categoryId,
@@ -165,12 +189,12 @@ export function BudgetBoard({ groups: monthGroups, colors, categories, accounts,
             {g.lines.map((l) => {
               const pc = showSpent && l.spent && l.amount ? Math.min(100, (l.spent.amount / l.amount) * 100) : 0;
               return (
-                <div key={l.id} className="v-bl" role="button" tabIndex={0} onClick={() => open(draftOf(l))} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && open(draftOf(l))} aria-label={`Edit ${l.name}`}>
+                <div key={l.id} className="v-bl" role="button" tabIndex={0} onClick={() => open(editing(l))} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && open(editing(l))} aria-label={`Edit ${l.name}`}>
                   <span className="v-bn">
                     <i className="v-dot" style={{ background: color }} />
                     <span>
                       <b>{l.name}</b>
-                      <small>{l.categoryName}{l.accountName ? ` → ${l.accountName}` : ""}</small>
+                      <small>{l.categoryName}{l.accountName ? ` → ${l.accountName}` : ""}{g.feedsSavings && funds.some((f) => f.id === l.fundId) ? ` · into ${funds.find((f) => f.id === l.fundId)!.name} fund` : ""}</small>
                       {l.topUps.length > 0 ? <span className="v-pill v-ok">+<Money value={money(l.topUps.reduce((t, x) => t + x.amount, 0))} /> from a raise</span> : null}
                       {l.startsOn ? <span className="v-pill v-warn">starts {ymLabel(l.startsOn)}</span> : null}
                       {l.endsOn ? <span className="v-pill v-warn">ends {ymLabel(l.endsOn)}</span> : null}
@@ -281,6 +305,20 @@ export function BudgetBoard({ groups: monthGroups, colors, categories, accounts,
                 <label className="v-field">2nd cutoff amount (₱, empty = same as the 1st)
                   <input value={draft.valueSecond} inputMode="decimal" placeholder={draft.value} onChange={(e) => set({ valueSecond: e.target.value })} />
                 </label>
+              ) : null}
+              {asksFund ? (
+                <div className="v-stack" style={{ gap: 10 }}>
+                  <div className="v-field">Savings fund
+                    <Pick label="Savings fund" value={draft.fund} options={[{ value: "", label: "Choose a fund…" }, ...funds.map((f) => ({ value: f.id, label: f.name })), { value: FUND_NEW, label: "+ Create a new fund" }, { value: FUND_NONE, label: "No fund (shared savings)" }]} onChange={(v) => set({ fund: v })} />
+                  </div>
+                  {draft.fund === FUND_NEW ? (
+                    <div className="v-grid2">
+                      <label className="v-field">New fund name<input value={draft.fundName} placeholder={draft.name || "Same as the line"} maxLength={40} onChange={(e) => set({ fundName: e.target.value })} /></label>
+                      <label className="v-field">Cap (₱, optional)<input value={draft.fundCap} inputMode="decimal" placeholder="No cap" onChange={(e) => set({ fundCap: e.target.value })} /></label>
+                    </div>
+                  ) : null}
+                  <div className="v-xs v-muted">{draft.fund === "" ? "Where does this saving go?" : draft.fund === FUND_NONE ? "It joins shared savings, which your funds fill by their own rules." : "This line's amount goes into that fund. A budget without the line adds nothing from it. The same line in your other budgets is linked too, if it has no fund yet."}</div>
+                </div>
               ) : null}
               <div className="v-field">Goes to (optional)
                   <Pick label="Goes to" value={draft.accountId} options={[{ value: "", label: "Nowhere, just a limit" }, ...accounts.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => set({ accountId: v })} />

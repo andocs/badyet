@@ -37,8 +37,6 @@ export default async function Forecast({ searchParams }: PageProps<"/forecast">)
   const asked = (await searchParams).b;
   const chosen = choices.find((c) => c.key === asked)?.key ?? SCHEDULED;
   const input = onBudget(scheduled, d.budget.plans, chosen);
-  // Where each budget would leave all your funds at the end, so they can be compared without switching.
-  const totals = choices.map((c) => ({ ...c, total: totalBalance(forecastRows(runProjection(onBudget(scheduled, d.budget.plans, c.key), { includeExpected: true }), new Set(), d.held)[59]!) }));
   const run = runProjection(input, { includeExpected: true });
   const hasExpected = run.some((m) => m.expected);
   const without = hasExpected ? runProjection(input, { includeExpected: false }) : null;
@@ -71,7 +69,7 @@ export default async function Forecast({ searchParams }: PageProps<"/forecast">)
     <main className="v-main">
       <ForecastView
         plan={plan}
-        budgets={totals}
+        budgets={choices}
         budget={chosen}
         funds={funds}
         rows={rows}

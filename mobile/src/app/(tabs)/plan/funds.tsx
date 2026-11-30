@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { money } from '@/lib/domain/money';
+import { fedBy } from '@/lib/budget/fund-link';
+import { formatPesos, money } from '@/lib/domain/money';
 import { savingsPlanPerCutoff } from '@/lib/engine/payslip';
 import { salaryAt } from '@/lib/salary/view';
 import type { Fund } from '@/lib/engine/types';
@@ -104,7 +105,7 @@ export default function Funds() {
         </Pressable>
       ) : null}
 
-      {data && open ? <FundSheet fund={open.fund} color={open.fund ? (data.colors.get(open.fund.id) ?? null) : null} accounts={accounts} planFund={(() => { const id = data.budget.salary.input.settings.savingsPlanFundId; const f = id ? data.funds.find((x) => x.id === id) : undefined; return f ? { id: f.id, name: f.name } : null; })()} onClose={() => setOpen(null)} onSaved={done} /> : null}
+      {data && open ? <FundSheet fund={open.fund} fed={open.fund ? fedBy(open.fund.id, data.budget.lines, data.budget.plans, (x) => formatPesos(money(x))) : []} color={open.fund ? (data.colors.get(open.fund.id) ?? null) : null} accounts={accounts} planFund={(() => { const id = data.budget.salary.input.settings.savingsPlanFundId; const f = id ? data.funds.find((x) => x.id === id) : undefined; return f ? { id: f.id, name: f.name } : null; })()} onClose={() => setOpen(null)} onSaved={done} /> : null}
     </Screen>
   );
 }

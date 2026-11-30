@@ -964,6 +964,3 @@ details.v-env.v-capitem .v-capbody{padding:14px;display:flex;flex-direction:colu
 .v13 .v-pk{color:var(--ink);font-weight:600}
 .v13 .v-pk .v-ph{color:var(--muted)}
 .v13 .v-pk .v-cr{font-size:0;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:-3px 2px 0 0}
-/* rev-65: forecast by budget */
-.v13 .v-bline{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 10px;background:none;border:1px solid transparent;border-top-color:var(--line);color:var(--ink);font:inherit;font-weight:600;text-align:left;cursor:pointer}
-.v13 .v-bline[aria-pressed=true]{border-color:var(--accent);border-radius:10px;background:var(--tint)}

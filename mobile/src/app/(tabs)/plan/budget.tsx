@@ -13,6 +13,7 @@ import { MonthInput } from '~/components/DateInput';
 import { PlanSheet } from '~/components/PlanSheet';
 import { cutoffText, groupsForCutoff, ruleText, type GroupView, type LineView } from '@/lib/budget/view';
 import type { LineInput } from '@/lib/budget/line-input';
+import { FUND_NEW, FUND_NONE, choiceFrom, type FundChoice } from '@/lib/budget/fund-link';
 import { formatPesos, money, parsePesos } from '@/lib/domain/money';
 import { BudgetSide } from '~/components/BudgetSide';
 import { Amount, Body, Card, Chip, Label, Notice, Screen } from '~/components/ui';
@@ -38,6 +39,10 @@ type Draft = {
   percent: string;
   cutoff: LineInput['cutoff'];
   accountId: string | null;
+  /** The savings fund: '' = not chosen yet, 'none', 'new' or a fund id. */
+  fund: string;
+  fundName: string;
+  fundCap: string;
   startsOn: string;
   endsOn: string;
   isDraft: boolean;
@@ -58,6 +63,9 @@ const draftOf = (l: LineView): Draft => ({
   percent: l.pctBp === null ? '' : String(l.pctBp / 100),
   cutoff: l.cutoff,
   accountId: l.accountId,
+  fund: l.fundId ?? FUND_NONE,
+  fundName: '',
+  fundCap: '',
   startsOn: l.startsOn ?? '',
   endsOn: l.endsOn ?? '',
   isDraft: l.isDraft,
@@ -66,7 +74,7 @@ const draftOf = (l: LineView): Draft => ({
 });
 
 const blankDraft = (categoryId: string): Draft => ({
-  name: '', categoryId, rule: 'fixed', amount: '', amountSecond: '', rbAmount: '', rbCutoff: 'first', rbDay: '', percent: '', cutoff: 'both', accountId: null, startsOn: '', endsOn: '', isDraft: false, countsToDaily: false, kind: 'normal',
+  name: '', categoryId, rule: 'fixed', amount: '', amountSecond: '', rbAmount: '', rbCutoff: 'first', rbDay: '', percent: '', cutoff: 'both', accountId: null, fund: '', fundName: '', fundCap: '', startsOn: '', endsOn: '', isDraft: false, countsToDaily: false, kind: 'normal',
 });
 
 /** The editor's fields become the shape the shared validator checks. Typed pesos and percents are converted here. */
@@ -108,7 +116,10 @@ function LineEditor({
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const [d, setD] = useState<Draft>(start);
+  // A line whose fund was removed reads as having none.
+  const [d, setD] = useState<Draft>(() => (start.id && !data.funds.some((f) => f.id === start.fund) ? { ...start, fund: FUND_NONE } : start));
+  const group = data.categories.find((x) => x.id === d.categoryId)?.groupId;
+  const asksFund = d.rule !== 'rest' && data.groups.some((g) => g.id === group && g.feedsSavings);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
@@ -117,7 +128,19 @@ function LineEditor({
   async function save() {
     setBusy(true);
     setProblem(null);
-    const r = await saveLine(supabase, Object.assign({}, toInput(d) as object, { planId }));
+    // A savings line says which fund it goes into; any other line has none.
+    let fund: FundChoice = { id: null };
+    if (asksFund) {
+      const cap = d.fundCap.trim() === '' ? null : parsePesos(d.fundCap.trim());
+      const picked = d.fund === FUND_NEW && cap === undefined ? { error: "Enter the new fund's cap, like 24,000, or leave it empty." } : choiceFrom(d.fund, d.fundName || d.name, cap ?? null);
+      if ('error' in picked) {
+        setBusy(false);
+        setProblem(picked.error);
+        return;
+      }
+      fund = picked;
+    }
+    const r = await saveLine(supabase, Object.assign({}, toInput(d) as object, { planId, fund }));
     setBusy(false);
     if ('error' in r) setProblem(r.error);
     else onSaved();
@@ -157,6 +180,27 @@ function LineEditor({
               ))}
             </View>
           </Field>
+
+          {asksFund ? (
+            <Field label="Savings fund">
+              <View style={s.chips}>
+                {data.funds.map((f) => (
+                  <Chip key={f.id} label={f.name} on={d.fund === f.id} onPress={() => set('fund', f.id)} />
+                ))}
+                <Chip label="+ New fund" on={d.fund === FUND_NEW} onPress={() => set('fund', FUND_NEW)} />
+                <Chip label="No fund (shared savings)" on={d.fund === FUND_NONE} onPress={() => set('fund', FUND_NONE)} />
+              </View>
+              {d.fund === FUND_NEW ? (
+                <>
+                  <TextInput value={d.fundName} onChangeText={(v) => set('fundName', v)} maxLength={40} placeholder={d.name ? `New fund name (empty = ${d.name})` : 'New fund name'} placeholderTextColor={c.muted} style={input} />
+                  <TextInput value={d.fundCap} onChangeText={(v) => set('fundCap', v)} keyboardType="decimal-pad" placeholder="Cap, like 24,000 (optional)" placeholderTextColor={c.muted} style={input} />
+                </>
+              ) : null}
+              <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
+                {d.fund === '' ? 'Where does this saving go?' : d.fund === FUND_NONE ? 'It joins shared savings, which your funds fill by their own rules.' : "This line's amount goes into that fund. A budget without the line adds nothing from it. The same line in your other budgets is linked too, if it has no fund yet."}
+              </Text>
+            </Field>
+          ) : null}
 
           <Field label="Rule">
             <View style={s.chips}>
@@ -264,10 +308,10 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
   );
 }
 
-function LineRow({ l, moves, status, onMark, onPress }: { l: LineView; moves: MoveNote[]; status?: ReimbursementStatus; onMark: (input: MarkInput) => void; onPress: () => void }) {
+function LineRow({ l, fundName, moves, status, onMark, onPress }: { l: LineView; fundName?: string; moves: MoveNote[]; status?: ReimbursementStatus; onMark: (input: MarkInput) => void; onPress: () => void }) {
   const c = useTheme();
   const { hide } = useHide();
-  const sub = [ruleText(l), cutoffText(l.cutoff), l.accountName ? `to ${l.accountName}` : null, l.isDraft ? 'draft' : null].filter(Boolean).join(' · ');
+  const sub = [ruleText(l), cutoffText(l.cutoff), l.accountName ? `to ${l.accountName}` : null, fundName ? `into ${fundName} fund` : null, l.isDraft ? 'draft' : null].filter(Boolean).join(' · ');
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Edit ${l.name}`} style={s.line}>
       <View style={{ flex: 1 }}>
@@ -348,7 +392,7 @@ function Board({ reimbursements, onMark, moved, groups, data, payroll, cut, onEd
               <View style={{ width: `${g.share}%`, height: 6, borderRadius: 3, backgroundColor: c.accent }} />
             </View>
             {g.lines.map((l) => (
-              <LineRow key={l.id} l={l} moves={moved.notes[l.id] ?? []} status={reimbursements.find((x) => x.lineId === l.id)} onMark={onMark} onPress={() => onEdit(l)} />
+              <LineRow key={l.id} l={l} fundName={g.feedsSavings ? data.funds.find((f) => f.id === l.fundId)?.name : undefined} moves={moved.notes[l.id] ?? []} status={reimbursements.find((x) => x.lineId === l.id)} onMark={onMark} onPress={() => onEdit(l)} />
             ))}
             {(moved.rows[g.id] ?? []).map((r) => (
               <View key={r.key} style={[s.between, { minHeight: 44 }]}>

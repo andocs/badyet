@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { formatPesos, money, parsePesos } from '@/lib/domain/money';
 import type { Fund } from '@/lib/engine/types';
+import type { FedBy } from '@/lib/budget/fund-link';
 import type { ForecastRow } from '@/lib/funds/forecast';
 import { Chip } from '~/components/ui';
 import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
@@ -34,7 +35,7 @@ function useRun(onSaved: () => void) {
 }
 
 /** Create or edit a fund, and archive it. */
-export function FundSheet({ fund, color, accounts, planFund, onClose, onSaved }: { fund: Fund | null; color: string | null; accounts: { id: string; name: string }[]; /** The fund the payroll savings plan feeds now, if any. */ planFund: { id: string; name: string } | null; onClose: () => void; onSaved: () => void }) {
+export function FundSheet({ fund, color, accounts, planFund, fed = [], onClose, onSaved }: { /** The budget lines that belong to this fund. */ fed?: FedBy[]; fund: Fund | null; color: string | null; accounts: { id: string; name: string }[]; /** The fund the payroll savings plan feeds now, if any. */ planFund: { id: string; name: string } | null; onClose: () => void; onSaved: () => void }) {
   const c = useTheme();
   const [name, setName] = useState(fund?.name ?? '');
   const [col, setCol] = useState<string | null>(color);
@@ -49,6 +50,7 @@ export function FundSheet({ fund, color, accounts, planFund, onClose, onSaved }:
   const [start, setStart] = useState(pesos(fund?.startBalance));
   // "The payroll savings plan goes into this fund": only one fund can have it.
   const [linkPlan, setLinkPlan] = useState(!!fund && planFund?.id === fund.id);
+  const [topUp, setTopUp] = useState(!!fund?.topUp);
   const { problem, busy, run } = useRun(onSaved);
 
   const payload = () => ({
@@ -65,6 +67,7 @@ export function FundSheet({ fund, color, accounts, planFund, onClose, onSaved }:
     shareBp: share.trim() === '' ? null : Math.round(Number(share) * 100),
     startBalance: linked ? null : parse(start),
     linkPlan,
+    topUp: fed.length > 0 ? topUp : undefined,
   });
 
   return (
@@ -79,6 +82,19 @@ export function FundSheet({ fund, color, accounts, planFund, onClose, onSaved }:
           ))}
         </View>
       </Field>
+      {fed.length > 0 ? (
+        <Field label="Fed by your budget">
+          {fed.map((x, i) => (
+            <Text key={i} style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{x.line} in {x.budget}: {x.amount}</Text>
+          ))}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13, flex: 1 }}>
+              Also top up from shared savings. {topUp ? 'It gets its budget lines, then takes shared savings by how it fills.' : 'Off: its budget lines (and bonus savings) are all it gets.'}
+            </Text>
+            <Switch value={topUp} onValueChange={setTopUp} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel="Also top up from shared savings" />
+          </View>
+        </Field>
+      ) : null}
       <Field label="How it fills">
         <View style={s.chips}>
           {RULES.map(([k, l]) => (
