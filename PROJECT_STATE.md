@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-66 link savings lines to funds (mockups)
+- **Active slice / milestone:** rev-66 link savings lines to funds
 - **Gate:** waiting
-- **Next action:** Approve the fund-link mockups, then build on rev/66
-- **User to-do now:** Force-close and reopen the phone app twice to get the rev-65 update
+- **Next action:** Run migration 20261231000100_line_funds.sql, then approve to merge rev/66-fund-link and publish the OTA
+- **User to-do now:** Run supabase/migrations/20261231000100_line_funds.sql in Supabase before rev-66 is merged
 
 ## 3. Execution log
 
@@ -57,6 +57,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 09:24 | rev-65 | Added: pool history per cutoff, forecast per budget with comparison, optional cap on fixed funds (no cap = no bonus savings). Checks PASS 694/189. Asked: link savings budget lines to funds (not linked today) | 65b8a7c
 - 2026-11-30 09:31 | rev-65 | Approved; merged; OTA published 0da2b0a2 | e90e958
 - 2026-11-30 09:31 | rev-66 | Mockups: Goes into fund (web 4 screens, phone 4 frames) | a7dddea
+- 2026-11-30 09:46 | rev-66 | Savings lines link to funds (pick or create at line creation, web+phone); linked funds get their line amounts, top-up off by default; forecast follows each budget; comparison card replaced by a Budget picker; 707 web / 189 phone tests; Vercel success | 7fbf724
 
 ## 4. Open questions
 
@@ -98,7 +99,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,404,352 | 26,084,468 | 951,845 | 13,664,467 | 1,185,040,972 | 4,549,076 |  |
+| **Cumulative** | 6,404,352 | 26,084,468 | 951,845 | 13,834,262 | 1,190,887,673 | 4,595,077 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -175,6 +176,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 65 | 0 | 0 | 0 | 13,395 | 6,777,685 | 6,171 |  |
 | Rev 65 additions | 0 | 0 | 0 | 65,480 | 14,694,635 | 26,426 |  |
 | Rev 66 mockups | 0 | 0 | 0 | 12,094 | 1,824,634 | 1,303 |  |
+| Rev 66 fund link | 0 | 0 | 0 | 181,889 | 7,671,335 | 47,304 |  |
 
 <!-- END SUMMARY -->
 

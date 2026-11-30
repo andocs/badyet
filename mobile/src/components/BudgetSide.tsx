@@ -3,7 +3,7 @@ import { planFor } from '@/lib/budget/plans';
 import { poolFunding } from '@/lib/budget/pool-funding';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BudgetData } from '@/lib/budget/load';
-import { lineInBudget, poolBalanceNow, poolExcess, settledDays } from '@/lib/budget/pools';
+import { lineInBudget, poolBalanceNow, poolExcess, settledDays, eachLineOnce } from '@/lib/budget/pools';
 import type { IsoDate } from '@/lib/domain/dates';
 import { cutoffOfficeDays, settleRows } from '@/lib/budget/rto';
 import { money, parsePesos, type Money } from '@/lib/domain/money';
@@ -191,7 +191,7 @@ export function BudgetSide({ data, nowRun, onChanged }: { data: BudgetData; nowR
       {open?.k === 'settle' ? <SettleSheet {...open} dayBudget={dayBudget} onClose={() => setOpen(null)} onSaved={done} /> : null}
       {open?.k === 'usual' ? <UsualSheet days={data.officeDays} onClose={() => setOpen(null)} onSaved={done} /> : null}
       {open?.k === 'take' ? <TakeSheet {...open} onClose={() => setOpen(null)} onSaved={done} /> : null}
-      {open?.k === 'newpool' ? <NewPoolSheet lines={data.lines.filter((l) => l.rule !== 'rest').map((l) => ({ id: l.id, name: l.name }))} onClose={() => setOpen(null)} onSaved={done} /> : null}
+      {open?.k === 'newpool' ? <NewPoolSheet lines={eachLineOnce(data.lines).filter((l) => l.rule !== 'rest').map((l) => ({ id: l.id, name: l.name }))} onClose={() => setOpen(null)} onSaved={done} /> : null}
       {open?.k === 'category' ? <CategorySheet start={open} groups={data.groups.map((g) => ({ id: g.id, name: g.name }))} onClose={() => setOpen(null)} onSaved={done} /> : null}
     </>
   );
