@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-64 security fixes (done)
-- **Gate:** none
-- **Next action:** Check Gmail on the phone: real bank emails must still be read; build a new APK later to turn Android backup off
+- **Active slice / milestone:** rev-65 office-day settle with a second budget
+- **Gate:** waiting
+- **Next action:** Approve rev-65; decide how savings budget lines link to funds
 - **User to-do now:** Force-close and reopen the phone app twice; Check Gmail now; turn off Email sign-in in Supabase; turn on two-step sign-in; APK later
 
 ## 3. Execution log
@@ -53,6 +53,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-29 10:25 | rev-63 | Approved; migration applied (user); merged to main; OTA published 80f4a4fb | 72cac57
 - 2026-11-29 10:39 | rev-64 | Security fixes built locally. Checks PASS (web 685, phone 189, build, bundle). Dependabot alerts on; main protected against force push and deletion. | -
 - 2026-11-29 10:42 | rev-64 | Approved (no APK yet); merged; OTA published d6b5e163; Dependabot: 10 fixed, 1 moderate open (Expo build tool) | eb6ff64
+- 2026-11-30 09:17 | rev-65 | Fix: settle prompt returned with a second budget (page read the plan copy of the contingency line); pool funding follows the budget in force. Checks PASS 688/189 | 2f79901
+- 2026-11-30 09:24 | rev-65 | Added: pool history per cutoff, forecast per budget with comparison, optional cap on fixed funds (no cap = no bonus savings). Checks PASS 694/189. Asked: link savings budget lines to funds (not linked today) | 65b8a7c
 
 ## 4. Open questions
 
@@ -94,7 +96,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,404,352 | 26,084,468 | 951,845 | 12,766,417 | 1,158,521,861 | 4,496,909 |  |
+| **Cumulative** | 6,404,352 | 26,084,468 | 951,845 | 13,648,838 | 1,180,496,702 | 4,539,308 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -168,6 +170,8 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 63 fixes and mockups | 0 | 0 | 0 | 54,542 | 6,757,070 | 27,850 |  |
 | Rev 63 build | 0 | 0 | 0 | 74,951 | 9,575,720 | 49,971 |  |
 | Rev 64 security | 0 | 0 | 0 | 60,548 | 13,130,900 | 24,684 |  |
+| Rev 65 | 0 | 0 | 0 | 13,395 | 6,777,685 | 6,171 |  |
+| Rev 65 additions | 0 | 0 | 0 | 65,480 | 14,694,635 | 26,426 |  |
 
 <!-- END SUMMARY -->
 
@@ -211,6 +215,8 @@ Never use the browser's or a typed stand-in where one of these exists. lib/ui-st
 ## Run & verify guide (detected by Scout, kept current)
 
 Mobile (planned): cd mobile; npm install; npx expo start (dev client); npm test (vitest/jest for parsers and queue); eas build -p android --profile preview (APK). Env: EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY. Web unchanged: npm run dev, test, lint, build.
+
+Web tests (Windows): start from `cd "D:/projects/badyet"` with a capital D. With a lower-case drive letter, Vitest 4 loads twice and every file fails with "Cannot read properties of undefined (reading 'config')".
 
 ## Slice handoffs (what the user does after each slice)
 

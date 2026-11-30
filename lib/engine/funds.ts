@@ -204,7 +204,8 @@ export function allocateFunds(
     let waiting = m.bonusSavings ?? ZERO;
     if (o?.overflow !== "none") {
       const first = general.find((f) => f.id === o?.overflow);
-      const queue = (first ? [first, ...order.filter((x) => x !== first)] : order).filter((f) => !skips.has(f.id));
+      // A fixed monthly fund with no cap takes its monthly amount and nothing more, or it would swallow all the bonus savings.
+      const queue = (first ? [first, ...order.filter((x) => x !== first)] : order).filter((f) => !skips.has(f.id) && !(f.rule === "fixed" && !hasTarget(f) && f !== first));
       const pour = (f: Fund, upTo: Money | null) => {
         const taken = upTo === null ? waiting : min(waiting, upTo);
         if (taken <= 0) return;

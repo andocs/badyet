@@ -5,6 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { money, sum } from '@/lib/domain/money';
 import { runProjection } from '@/lib/engine/projection';
+import { budgetChoices, onBudget, SCHEDULED } from '@/lib/funds/budget-choice';
 import { forecastInput, forecastRows, savedThisMonth, totalBalance, yearEnds, type ForecastRow } from '@/lib/funds/forecast';
 import { loadFunds, type FundsData } from '@/lib/funds/load';
 import { ForecastChart, type FundMeta } from '~/components/ForecastChart';
@@ -91,15 +92,19 @@ function Pill({ text, good }: { text: string; good?: boolean }) {
   );
 }
 
-function build(d: FundsData) {
+function build(d: FundsData, budget: string) {
   const start = d.budget.salary.thisMonth;
-  const input = forecastInput(d, start, 60);
+  const scheduled = forecastInput(d, start, 60);
+  const input = onBudget(scheduled, d.budget.plans, budget);
+  // Where each budget would leave all your funds at the end, so they can be compared without switching.
+  const totals = budgetChoices(d.budget.plans).map((x) => ({ ...x, total: totalBalance(forecastRows(runProjection(onBudget(scheduled, d.budget.plans, x.key), { includeExpected: true }), new Set(), d.held)[59]!) }));
   const run = runProjection(input, { includeExpected: true });
   const hasExpected = run.some((m) => m.expected);
   const without = hasExpected ? runProjection(input, { includeExpected: false }) : null;
   return {
     rows: forecastRows(run, new Set(d.overrides.map((o) => o.month)), d.held),
     withoutTotal: without ? totalBalance(forecastRows(without, new Set(), d.held)[59]!) : null,
+    totals,
   };
 }
 
@@ -108,6 +113,7 @@ export default function Forecast() {
   const { hide } = useHide();
   const { data, error, refreshing, reload } = useLoad(() => loadFunds(supabase));
   const [view, setView] = useState<'chart' | 'years'>('chart');
+  const [budget, setBudget] = useState<string>(SCHEDULED);
   const [stacked, setStacked] = useState(true);
   const [vis, setVis] = useState<Set<string> | null>(null);
   const [year, setYear] = useState<number | null>(null);
@@ -117,7 +123,7 @@ export default function Forecast() {
 
   const hasStart = !!data?.budget.salary.input.events.some((e) => e.kind === 'start');
   const ready = !!data && hasStart && data.funds.length > 0;
-  const built = ready ? build(data) : null;
+  const built = ready ? build(data, budget) : null;
   const rows = built?.rows ?? [];
   const funds: FundMeta[] = data ? data.funds.map((f, i) => ({ id: f.id, name: f.name, color: data.colors.get(f.id) ?? PALETTE[i % PALETTE.length]!, resets: f.rule === 'reset' && f.id !== data.budget.salary.input.settings.savingsPlanFundId })) : [];
   const shownIds = vis ?? new Set(funds.map((f) => f.id));
@@ -176,6 +182,24 @@ export default function Forecast() {
               </View>
             ))}
           </LinearGradient>
+
+          {built && built.totals.length > 0 ? (
+            <Card>
+              <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Savings by budget</Text>
+              <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>All funds, {label(last.month)}. Tap one to show the forecast with it.</Text>
+              {built.totals.map((b, i) => (
+                <Pressable key={b.key} onPress={() => setBudget(b.key)} accessibilityRole="button" accessibilityState={{ selected: budget === b.key }}
+                  style={[s.between, { minHeight: 48, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: budget === b.key ? c.accent : c.line, backgroundColor: budget === b.key ? c.tint : 'transparent' }]}>
+                  <Text style={{ flex: 1, color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{b.label}</Text>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{peso(b.total, hide)}</Text>
+                    {i > 0 ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{b.total >= built.totals[0]!.total ? '+' : '−'}{peso(money(Math.abs(b.total - built.totals[0]!.total)), hide)} vs scheduled</Text> : null}
+                  </View>
+                </Pressable>
+              ))}
+              <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>“Every month” is a what-if: it uses that budget for all {rows.length} months. Your month overrides and bonuses stay.</Text>
+            </Card>
+          ) : null}
 
           {view === 'chart' ? (
             <Card>

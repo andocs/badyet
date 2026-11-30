@@ -91,15 +91,14 @@ export function FundSheet({ fund, color, accounts, planFund, onClose, onSaved }:
           <Input value={tranches} onChangeText={setTranches} placeholder="100,000, 50,000" />
         </Field>
       ) : null}
-      {rule !== 'fixed' ? (
-        <Field label={rule === 'steps' ? 'Hard cap (₱, optional)' : rule === 'cap' ? 'Cap (₱, empty = no cap)' : 'Target (₱)'}>
-          <Input value={target} onChangeText={setTarget} keyboardType="decimal-pad" />
-        </Field>
-      ) : (
+      {rule === 'fixed' ? (
         <Field label="Fixed amount a month (₱)">
           <Input value={fixed} onChangeText={setFixed} keyboardType="decimal-pad" />
         </Field>
-      )}
+      ) : null}
+      <Field label={rule === 'steps' ? 'Hard cap (₱, optional)' : rule === 'cap' ? 'Cap (₱, empty = no cap)' : rule === 'fixed' ? 'Cap (₱, optional)' : 'Target (₱)'}>
+        <Input value={target} onChangeText={setTarget} keyboardType="decimal-pad" />
+      </Field>
       {rule === 'reset' ? (
         <Field label="Starts again in">
           <View style={s.chips}>

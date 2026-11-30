@@ -1,4 +1,5 @@
 import { addMonths, type YearMonth } from "@/lib/domain/dates";
+import { lineInBudget } from "./pools";
 import { money, sum, type Money } from "@/lib/domain/money";
 import { movedToWants, takenFromWants } from "@/lib/engine/budget";
 import { runProjection, type ProjectionInput, type ProjectionMonth } from "@/lib/engine/projection";
@@ -101,5 +102,5 @@ export function buildBudgetScreen(data: BudgetData, opts: { fut: boolean; month?
   const eventLabel = new Map(data.salary.input.events.map((e) => [e.id, `${monthLabel(e.effectiveMonth)} raise`]));
   const topUpRaises = [...new Set(groups.flatMap((g) => g.lines.flatMap((l) => l.topUps.map((t) => eventLabel.get(t.eventId) ?? "a raise"))))];
 
-  return { hasStart, fut, month, year, nowRun, yearRun, yearWithout, shown, wantsAdj, groups, rest, takeHome, payrollTotal, moves: shown ? [...budgetMoves(data.pools, data.paydays, shown.month), ...lendingMoves(data.draws, data.paydays, shown.month)] : [], reimbursements: shown && shown.month === data.period.month ? data.reimbursements : [], fixed, flag: b ? monthFlag(b, money(TIGHT)) : null, topUpRaises, plan: { list: data.plans, selected, activeNow } };
+  return { hasStart, fut, month, year, nowRun, yearRun, yearWithout, shown, wantsAdj, groups, rest, takeHome, payrollTotal, moves: shown ? [...budgetMoves(data.pools.map((p) => ({ ...p, lineId: lineInBudget(data.lines, p.lineId, selected)?.id ?? p.lineId })), data.paydays, shown.month), ...lendingMoves(data.draws, data.paydays, shown.month)] : [], reimbursements: shown && shown.month === data.period.month ? data.reimbursements : [], fixed, flag: b ? monthFlag(b, money(TIGHT)) : null, topUpRaises, plan: { list: data.plans, selected, activeNow } };
 }
