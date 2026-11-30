@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-75 grab receipt
-- **Gate:** waiting
-- **Next action:** Publish rev/75, check the Grab email; if unread use Show the text the app read
-- **User to-do now:** Approve rev-75 publish
+- **Active slice / milestone:** rev-75 published: confirm Grab and other emails
+- **Gate:** none
+- **Next action:** Confirm Grab and other emails appear (else use Show the text the app read); trace notification delivery from app_diagnostics history; consider requestRebind on app start (new APK)
+- **User to-do now:** Reopen the app twice, Check now, check duplicates; watch the next bank/wallet notification; merged rev branches 70-75 can be deleted if wanted
 
 ## 3. Execution log
 
@@ -51,6 +51,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 22:45 | rev-74 | Reproduced: tester reads with notification readers + pasted text; live email read only email readers/patterns on layout lines. Live email now falls back to notification wording per line/sentence/flat; one more re-read (keeps recent). Notification path code identical to rev-65; Gmail app alerts reach app (22:00 queue n=2). 737 web / 200 phone; Vercel success; not published | 6419840
 - 2026-11-30 22:47 | rev-74 | Published: merged to main (Vercel success) and OTA to preview | 74fd4be
 - 2026-11-30 22:54 | rev-75 | Grab ride receipt: user's patterns match pasted text; built-in ride reader added (tolerant of glued words/masked card), htmlToLines strips comments and invisible chars, {any} needs one space, email report shows text read; real HTML not seen; 746 web / 200 phone; Vercel success; not published | 877c826
+- 2026-11-30 22:56 | rev-75 | Published: merged to main (Vercel success) and OTA to preview | 27bf944
 
 ## 4. Open questions
 
@@ -92,7 +93,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,914,842 | 1,252,810,055 | 4,836,233 |  |
+| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,930,467 | 1,258,793,739 | 4,850,028 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -180,6 +181,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 72 mail reasons | 0 | 0 | 0 | 805,208 | 31,854,241 | 116,479 |  |
 | Rev 73 email report | 0 | 0 | 0 | 863,029 | 40,647,842 | 140,529 |  |
 | Rev 74 email reading | 0 | 0 | 0 | 898,645 | 48,587,272 | 155,948 |  |
+| Rev 75 Grab receipt | 0 | 0 | 0 | 914,270 | 54,570,956 | 169,743 |  |
 
 <!-- END SUMMARY -->
 
