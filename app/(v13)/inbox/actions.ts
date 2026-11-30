@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { splitTransfer } from "@/lib/inbox/split-transfer";
 import { requireAuthed } from "@/lib/auth/require";
 import type { FormState } from "@/lib/form-state";
 import { resolveHeldRow } from "@/lib/capture/held";
@@ -133,6 +134,15 @@ export async function confirmAsRefund(input: Omit<RefundInput, "auto">): Promise
   for (const path of ["/budget", "/funds", "/forecast"]) revalidatePath(path);
   refresh();
   return "error" in r ? { error: r.error } : { ok: true };
+}
+
+/** "These are two transactions": the transfer is undone and its sides wait in To check again. */
+export async function splitPair(id: string): Promise<{ error?: string; removed?: boolean }> {
+  const supabase = await requireAuthed();
+  const r = await splitTransfer(supabase, id);
+  for (const path of ["/accounts", "/budget", "/funds", "/forecast"]) revalidatePath(path);
+  refresh();
+  return "error" in r ? { error: r.error } : { removed: r.removed };
 }
 
 /** "Not a refund": it waits again as money in. */

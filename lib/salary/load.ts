@@ -45,7 +45,7 @@ const rows = <T,>(r: { data: unknown }): T[] => (r.data ?? []) as T[];
 
 /** Everything the Salary and tax screens need, from the rehaul tables (row-level security keeps it to your own rows). */
 export async function loadSalary(supabase: SupabaseClient): Promise<SalaryData> {
-  const [events, allowances, assumptions, pay, templates, tlines, brules, bsplits, binst, binstSplits, lines, cats, groups, us] = await Promise.all([
+  const [events, allowances, assumptions, pay, templates, tlines, brules, bsplits, binst, binstSplits, lines, cats, groups, us, planExtra, labelExtra, listExtra, editRes] = await Promise.all([
     supabase.from("salary_events").select("id, effective_month, kind, pct_bp, new_base, allowance_id, one_off_amount, one_off_taxable, status"),
     supabase.from("allowances").select("id, payslip_cutoff, name, amount, frequency, pay_month, taxable, starts_on, ends_on").order("starts_on"),
     supabase.from("plan_assumptions").select("cip_multiplier_num, assumed_raise_on, assumed_raise_bp, assumed_raise_month").maybeSingle(),
@@ -60,15 +60,17 @@ export async function loadSalary(supabase: SupabaseClient): Promise<SalaryData> 
     supabase.from("categories").select("id, group_id").is("archived_at", null),
     supabase.from("category_groups").select("id, feeds_savings"),
     supabase.from("user_settings").select("first_payday_day, second_payday_day").maybeSingle(),
+    // Newer columns are asked for on their own, so a database without those updates still loads. All at once: each one asked for
+    // after another made every screen wait for another trip to the server.
+    // The savings plan's amount and fund.
+    supabase.from("pay_settings").select("savings_plan_amount, savings_plan_fund_id").maybeSingle(),
+    // The name of the other deduction.
+    supabase.from("pay_settings").select("other_deduction_label").maybeSingle(),
+    // The list of other deductions.
+    supabase.from("pay_settings").select("other_deductions").maybeSingle(),
+    // "This month only" payslip changes; a database without that update has none.
+    supabase.from("payslip_month_edits").select("month, cutoff, source, label, amount"),
   ]);
-  // The savings plan's amount and fund are asked for on their own, so a database without that update still loads.
-  const planExtra = await supabase.from("pay_settings").select("savings_plan_amount, savings_plan_fund_id").maybeSingle();
-  // The name of the other deduction comes from a newer migration too, so it is asked for separately.
-  const labelExtra = await supabase.from("pay_settings").select("other_deduction_label").maybeSingle();
-  // The list of other deductions is a newer migration still.
-  const listExtra = await supabase.from("pay_settings").select("other_deductions").maybeSingle();
-  // "This month only" payslip changes; a database without that update has none.
-  const editRes = await supabase.from("payslip_month_edits").select("month, cutoff, source, label, amount");
 
   const ps = us.data as { first_payday_day: number; second_payday_day: number } | null;
 

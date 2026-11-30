@@ -61,21 +61,22 @@ export async function loadAccountBalances(supabase: SupabaseClient): Promise<Rec
 }
 
 export async function loadFunds(supabase: SupabaseClient): Promise<FundsData> {
-  const [budget, fundRes, ovRes, pinRes, balances, lending] = await Promise.all([
+  const [budget, fundRes, ovRes, pinRes, balances, lending, topRes, overflowRes] = await Promise.all([
     loadBudget(supabase),
     supabase.from("funds").select("id, name, color, priority, rule, target, tranches, max_per_month, fixed_amount, reset_month, linked_account_id, share_bp, start_balance").is("archived_at", null).order("priority"),
     supabase.from("month_overrides").select("id, month, fund_order, note"),
     supabase.from("month_fund_overrides").select("override_id, fund_id, pin_amount, skip"),
     loadAccountBalances(supabase),
     loadLending(supabase),
+    // Newer columns, asked for on their own so a database without those updates still loads.
+    supabase.from("funds").select("id").eq("top_up", true),
+    supabase.from("month_overrides").select("id, overflow_to"),
   ]);
   const fundRows = rows<FundDb>(fundRes);
-  // A newer column, asked for on its own so a database without that update still loads.
-  const topRes = await supabase.from("funds").select("id").eq("top_up", true);
   const topsUp = new Set(topRes.error ? [] : rows<{ id: string }>(topRes).map((f) => f.id));
   const funds = fundRows.map((f) => ({ ...fundOf(f), topUp: topsUp.has(f.id) }));
-  // Where a full fund's extra goes is a newer column, asked for on its own so a database without that update still loads.
-  const overflowOf = new Map(rows<{ id: string; overflow_to: string | null }>(await supabase.from("month_overrides").select("id, overflow_to")).map((o) => [o.id, o.overflow_to]));
+  // Where a full fund's extra goes.
+  const overflowOf = new Map(rows<{ id: string; overflow_to: string | null }>(overflowRes).map((o) => [o.id, o.overflow_to]));
   const pins = rows<{ override_id: string; fund_id: string; pin_amount: number | null; skip: boolean }>(pinRes);
   const notes = new Map<string, string>();
   const overrides: MonthOverride[] = rows<{ id: string; month: string; fund_order: string[] | null; note: string | null }>(ovRes).map((o) => {

@@ -63,17 +63,16 @@ const nextDay = (d: IsoDate): string => new Date(Date.parse(d) + 86_400_000).toI
 /** Everything the Budget screen needs. Row-level security keeps every query to the signed-in user's rows. */
 export async function loadBudget(supabase: SupabaseClient): Promise<BudgetData> {
   const today = isoDate(todayManila());
-  const [salary, { data: s }] = await Promise.all([
-    loadSalary(supabase),
-    supabase.from("user_settings").select("first_payday_day, second_payday_day, office_days, rto_amount").maybeSingle(),
-  ]);
+  // Only the settings have to come first (they give the cutoff's dates); everything else is asked for at once.
+  const salaryLoad = loadSalary(supabase);
+  const { data: s } = await supabase.from("user_settings").select("first_payday_day, second_payday_day, office_days, rto_amount").maybeSingle();
   const settings = (s as { first_payday_day: number; second_payday_day: number; office_days: number[]; rto_amount: number } | null) ?? { first_payday_day: 10, second_payday_day: 25, office_days: [1, 2], rto_amount: 0 };
   const paydays = { first: settings.first_payday_day, second: settings.second_payday_day };
   const { period, budgetMonth } = currentCutoff(today, paydays);
   const from = `${period.start}T00:00:00+08:00`;
   const to = `${nextDay(period.end)}T00:00:00+08:00`;
 
-  const [groups, cats, lineRes, accts, alloc, poolRes, entryRes, overrideRes, txns] = await Promise.all([
+  const [groups, cats, lineRes, accts, alloc, poolRes, entryRes, overrideRes, txns, salary, { plans, planOf }, { links }, lending] = await Promise.all([
     supabase.from("category_groups").select("id, name, feeds_savings, sort").is("archived_at", null).neq("name", "Transfers").order("sort"),
     supabase.from("categories").select("id, name, color, group_id").is("archived_at", null).neq("name", "Transfer").neq("name", "Credit card payment").neq("name", "Lending").order("sort"),
     supabase.from("budget_lines_v2").select("id, category_id, name, rule, amount, pct_bp, amount_second, reimburse_amount, reimburse_cutoff, reimburse_day, cutoff, account_id, starts_on, ends_on, is_draft, sort, counts_to_daily, kind").order("sort"),
@@ -83,10 +82,12 @@ export async function loadBudget(supabase: SupabaseClient): Promise<BudgetData> 
     supabase.from("pool_entries").select("id, pool_id, occurred_on, kind, amount, note"),
     supabase.from("office_day_overrides").select("day, in_office").gte("day", period.start).lte("day", period.end),
     supabase.from("transactions").select("occurred_at, amount, category_id, budget_line_id, kind, status").gte("occurred_at", from).lt("occurred_at", to).eq("status", "confirmed"),
+    salaryLoad,
+    loadPlans(supabase),
+    loadFundLinks(supabase),
+    loadLending(supabase),
   ]);
 
-  const { plans, planOf } = await loadPlans(supabase);
-  const { links } = await loadFundLinks(supabase);
   const lines: LineRow[] = rows<LineDb>(lineRes).map((l) => ({
     fundId: links.get(l.id) ?? null,
     planId: planOf.get(l.id) ?? null,
@@ -140,8 +141,6 @@ export async function loadBudget(supabase: SupabaseClient): Promise<BudgetData> 
   }
 
   const reimbursements = await loadReimbursements(supabase, { lines, plans, month: budgetMonth, current: period.which === 1 ? "first" : "second", paydays });
-
-  const lending = await loadLending(supabase);
 
   return {
     draws: draws(lending.loans, lending.outside),

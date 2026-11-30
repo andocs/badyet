@@ -90,7 +90,7 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
   const from = `${period.start}T00:00:00+08:00`;
   const to = `${nextDay(period.end)}T00:00:00+08:00`;
 
-  const [events, allowances, assumptions, pay, groups, cats, lineRows, alloc, accts, anchors, periodTxns, poolEntryRes, overrideRes] = await Promise.all([
+  const [events, allowances, assumptions, pay, groups, cats, lineRows, alloc, accts, anchors, periodTxns, poolEntryRes, overrideRes, planExtra, labelExtra, listExtra, editRes, nowExtra, bonusRuleRes, { plans, planOf }, lending] = await Promise.all([
     supabase.from("salary_events").select("id, effective_month, kind, pct_bp, new_base, allowance_id, one_off_amount, one_off_taxable, status"),
     supabase.from("allowances").select("id, payslip_cutoff, name, amount, frequency, pay_month, taxable, starts_on, ends_on"),
     supabase.from("plan_assumptions").select("cip_multiplier_num, assumed_raise_on, assumed_raise_bp, assumed_raise_month").maybeSingle(),
@@ -104,19 +104,19 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
     supabase.from("transactions").select("id, account_id, occurred_at, amount, merchant, category_id, budget_line_id, kind, status").gte("occurred_at", from).lt("occurred_at", to),
     supabase.from("pool_entries").select("kind, amount, occurred_on").gte("occurred_on", period.start).lte("occurred_on", period.end),
     supabase.from("office_day_overrides").select("day, in_office").gte("day", period.start).lte("day", period.end),
+    // Newer columns are asked for on their own, so a database without those updates still loads. All at once, to save trips.
+    // The savings plan's amount and fund, the other deduction's name, the list of other deductions, "this month only" changes.
+    supabase.from("pay_settings").select("savings_plan_amount, savings_plan_fund_id").maybeSingle(),
+    supabase.from("pay_settings").select("other_deduction_label").maybeSingle(),
+    supabase.from("pay_settings").select("other_deductions").maybeSingle(),
+    supabase.from("payslip_month_edits").select("month, cutoff, source, label, amount"),
+    // The rev-36 settings: without that update there is no remembered pay account and the panel shows everything.
+    supabase.from("user_settings").select("pay_account_id, now_categories").maybeSingle(),
+    supabase.from("bonus_rules").select("name, recurrence, pay_month, once_on, payslip_cutoff"),
+    loadPlans(supabase),
+    loadLending(supabase),
   ]);
-  // The savings plan's amount and fund are asked for on their own, so a database without that update still loads.
-  const planExtra = await supabase.from("pay_settings").select("savings_plan_amount, savings_plan_fund_id").maybeSingle();
-  // The name of the other deduction comes from a newer migration too, so it is asked for separately.
-  const labelExtra = await supabase.from("pay_settings").select("other_deduction_label").maybeSingle();
-  // The list of other deductions is a newer migration still.
-  const listExtra = await supabase.from("pay_settings").select("other_deductions").maybeSingle();
-  // "This month only" payslip changes; a database without that update has none.
-  const editRes = await supabase.from("payslip_month_edits").select("month, cutoff, source, label, amount");
-  // Same for the rev-36 settings: without that update there is no remembered pay account and the panel shows everything.
-  const nowExtra = await supabase.from("user_settings").select("pay_account_id, now_categories").maybeSingle();
   const extra = (nowExtra.error ? null : nowExtra.data) as { pay_account_id: string | null; now_categories: string[] | null } | null;
-  const bonusRuleRes = await supabase.from("bonus_rules").select("name, recurrence, pay_month, once_on, payslip_cutoff");
 
 
   const salaryEvents = rows<SalaryEventRow>(events).map(salaryEventOf);
@@ -128,7 +128,6 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
   const groupNames = new Map(rows<GroupRow>(groups).map((g) => [g.id, g.name ?? null]));
   const categories: NowCategory[] = rows<CategoryRow>(cats).map((c) => ({ id: c.id, name: c.name, color: c.color, feedsSavings: feeds.get(c.group_id) ?? false, groupName: groupNames.get(c.group_id) ?? null }));
   const catById = new Map(categories.map((c) => [c.id, c]));
-  const { plans, planOf } = await loadPlans(supabase);
   const lines: NowLine[] = lineData.map((l) => ({
     id: l.id,
     planId: planOf.get(l.id) ?? null,
@@ -197,7 +196,6 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
   const specs: PoolEntrySpec[] = poolEntries.map((e) => ({ kind: e.kind, amount: money(e.amount) }));
   // The office-day amount is never typed: it is the RTO lines' cutoff total divided by the usual office days in the cutoff.
   const dayBudget = rtoDayBudget(here.budget.rtoTotal[period.which === 1 ? "first" : "second"], usualOfficeDays(period, settings.office_days));
-  const lending = await loadLending(supabase);
   const view = buildNowView({
     draws: cutoffDraws(draws(lending.loans, lending.outside), period),
     today,

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { editTransaction, manilaFields } from '@/lib/inbox/edit';
 import { parsePesos } from '@/lib/domain/money';
 import { editLending, loanOfTxn, pesoText, withSource, type Filed } from '@/lib/lending/forms';
@@ -9,6 +9,7 @@ import type { IsoDate } from '@/lib/domain/dates';
 import { AUTO_NOTE, isRefundRow, needsCategory, NO_PURCHASE, purchaseOptions, refundEffect, refundFor } from '@/lib/refunds/forms';
 import { likelyRefund } from '@/lib/refunds/match';
 import { undoRefund } from '@/lib/refunds/write';
+import { splitTransfer } from '@/lib/inbox/split-transfer';
 import { Choices, DateField, LendFields, lendingEnv, Muted, newDraft, type LendDraft } from '~/components/Lending';
 import { DateInput } from '~/components/DateInput';
 import { Chip } from '~/components/ui';
@@ -21,7 +22,7 @@ import { fonts, useTheme } from '~/lib/theme';
  * Change an Inbox item: its name, amount, direction, account, date and time, note and how it is filed. A move between your accounts keeps
  * its two accounts. A loan or payback keeps its loan in step.
  */
-export function InboxEditSheet({ t, accounts, categories, lending, refunds, today, onClose, onSaved }: { t: InboxTxn; accounts: { id: string; name: string }[]; categories: { id: string; name: string }[]; lending: InboxData['lending']; refunds: InboxData['refunds']; today: IsoDate; onClose: () => void; onSaved: () => void }) {
+export function InboxEditSheet({ otherSide = null, t, accounts, categories, lending, refunds, today, onClose, onSaved }: { /** The other half, when this is a transfer the app put together from messages. */ otherSide?: InboxTxn | null; t: InboxTxn; accounts: { id: string; name: string }[]; categories: { id: string; name: string }[]; lending: InboxData['lending']; refunds: InboxData['refunds']; today: IsoDate; onClose: () => void; onSaved: () => void }) {
   const c = useTheme();
   const when = manilaFields(t.occurredAt);
   const [merchant, setMerchant] = useState(t.who === 'Expense' || /^Transfer (in|out)$/.test(t.who) ? '' : t.who);
@@ -76,6 +77,23 @@ export function InboxEditSheet({ t, accounts, categories, lending, refunds, toda
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const split = () =>
+    Alert.alert('Split into two transactions?', 'Use this when these are not one move between your accounts. They go back to To check, and count in your balances again once you confirm them.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Split',
+        onPress: async () => {
+          setBusy(true);
+          setProblem(null);
+          const r = await splitTransfer(supabase, t.id);
+          setBusy(false);
+          if ('error' in r) return setProblem(r.error);
+          if (r.removed) Alert.alert('Split', 'The side the app had added itself is removed. The other is in To check.');
+          onSaved();
+        },
+      },
+    ]);
+
   const save = async () => {
     setBusy(true);
     setProblem(null);
@@ -113,6 +131,17 @@ export function InboxEditSheet({ t, accounts, categories, lending, refunds, toda
           </View>
         </Field>
       )}
+      {otherSide ? (
+        <View style={{ gap: 6 }}>
+          {[t, otherSide].sort((a, b) => a.amount - b.amount).map((side) => (
+            <Muted key={side.id}>{side.amount < 0 ? 'Money out' : 'Money in'}: {side.account} · {side.who}</Muted>
+          ))}
+          <Muted>Both sides are shown as one transfer. If they are really two different transactions, split them.</Muted>
+          <View style={{ flexDirection: 'row' }}>
+            <Chip label="Split into two transactions" on={false} onPress={() => (busy ? undefined : split())} />
+          </View>
+        </View>
+      ) : null}
       {filedFor ? (
         <View style={{ gap: 6 }}>
           <Muted>{filedFor.text}</Muted>

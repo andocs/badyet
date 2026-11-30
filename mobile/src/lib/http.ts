@@ -30,6 +30,18 @@ const labelOf = (input: string | URL | Request, method: string) => {
   }
 };
 
+/** Why the server refused a request: its error code and message only, so the log can point at the cause. */
+async function noteRefusal(res: Response, req: string): Promise<void> {
+  try {
+    const body = (await res.clone().json()) as { code?: unknown; message?: unknown };
+    // Anything quoted in the message could be your own data, so it is left out.
+    const why = `${String(body.code ?? '')} ${String(body.message ?? '')}`.replace(/"[^"]*"|'[^']*'/g, '…').trim().slice(0, 120);
+    diag('http-refused', { req, status: res.status, why });
+  } catch {
+    diag('http-refused', { req, status: res.status });
+  }
+}
+
 /** fetch with a time limit, and a note in the diagnostic log of anything slow or failed. */
 export const fetchWithTimeout: typeof fetch = (input, init) => {
   const ctl = new AbortController();
@@ -43,6 +55,7 @@ export const fetchWithTimeout: typeof fetch = (input, init) => {
     (res) => {
       const ms = Date.now() - at;
       if (ms >= SLOW_MS || res.status >= 500) diag('http', { req: label, ms, status: res.status });
+      if (res.status >= 400 && res.status < 500) void noteRefusal(res, label);
       return res;
     },
     (err: unknown) => {
