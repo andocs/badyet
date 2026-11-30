@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-73 email report
-- **Gate:** waiting
-- **Next action:** Publish rev/73, run Why weren't emails added?, fix the failing step from its verdicts
-- **User to-do now:** Approve rev-73 publish
+- **Active slice / milestone:** rev-73 published: read the report
+- **Gate:** none
+- **Next action:** Read the user's email report verdicts and fix the failing step (verification or wording or rule); notifications: look for a bank/wallet queue line
+- **User to-do now:** Reopen the app twice, Settings > Gmail > Why weren't emails added?, send screenshots with private details hidden
 
 ## 3. Execution log
 
@@ -61,6 +61,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 21:56 | rev-72 | User's screenshot: 3 self-sent emails match the 3 unverified. rev-64 refused mail sent from your own account (no Authentication-Results). Fix: trust SENT label with no inbound headers; per-email reason log; one more re-read. Grab ride receipt wording likely unsupported (Booking ID / Total Paid); no built-in Maya email reader. Notifications still not arriving. Vercel success | 98dcf6b
 - 2026-11-30 22:00 | rev-72 | Published: merged to main (Vercel success) and OTA to preview; effect on real mail not yet confirmed | 2e9eb83
 - 2026-11-30 22:32 | rev-73 | Self-sent emails now read (user confirmed); other senders still not, cause unknown. No gmail-mail rows: log upload kept only newest 200 and skipped the rest (fixed). Added read-only on-phone email report; 200 phone tests; Vercel success; not published | adfe5b3
+- 2026-11-30 22:37 | rev-73 | Published: merged to main (Vercel success) and OTA to preview | 1090eda
 
 ## 4. Open questions
 
@@ -102,7 +103,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,821,405 | 1,236,077,024 | 4,796,764 |  |
+| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,879,226 | 1,244,870,625 | 4,820,814 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -188,6 +189,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 70 capture diagnostics | 0 | 0 | 0 | 752,119 | 22,023,827 | 83,928 |  |
 | Rev 71 restore capture | 0 | 0 | 0 | 789,553 | 28,692,207 | 106,930 |  |
 | Rev 72 mail reasons | 0 | 0 | 0 | 805,208 | 31,854,241 | 116,479 |  |
+| Rev 73 email report | 0 | 0 | 0 | 863,029 | 40,647,842 | 140,529 |  |
 
 <!-- END SUMMARY -->
 
