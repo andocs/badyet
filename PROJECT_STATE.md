@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-67 email timing + rev-68 load timeouts
+- **Active slice / milestone:** rev-67/68/69 email timing, load timeouts, merged transfers
 - **Gate:** waiting
-- **Next action:** Approve to merge rev/68-load-timeouts (includes rev-67) and publish the OTA (no migration)
-- **User to-do now:** Approve rev-67/68; after publishing, send logs again if it still times out
+- **Next action:** Run migration 20261231000200_pair_skip.sql, then approve to merge rev/69-merged-transfers (includes 67 and 68) and publish the OTA
+- **User to-do now:** Run supabase/migrations/20261231000200_pair_skip.sql in Supabase before publishing
 
 ## 3. Execution log
 
@@ -50,6 +50,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 10:24 | rev-66 | Approved and published: merged to main (Vercel success), OTA group d3234295 on runtime 1.1.0 | 86e69ca
 - 2026-11-30 10:58 | rev-67 | Emails filed one at a time as read (turns stop lost updates; same-check twins and transfer halves still handled); second Gmail check ~30s after a bank/wallet alert; 718 web / 199 phone tests; Vercel success; not tried on a phone | 09c2796
 - 2026-11-30 11:02 | rev-68 | Load timeouts: loaders waited through up to 11 sequential request rounds (3 added by rev-66); now 1-3, guarded by lib/test/load-rounds.test.ts; 25s limit, no restart while requests move; 4xx reason logged; two 400s on transactions still unexplained; 723 web / 199 phone tests; Vercel success | 9f58be6
+- 2026-11-30 11:08 | rev-69 | Confirmed transfers show as one row (web+phone); Split into two sends both to To check (app-made side removed), pair_skip stops re-matching; needs migration 20261231000200_pair_skip.sql; 730 web / 199 phone tests; Vercel success | 5afd2da
 
 ## 4. Open questions
 
@@ -91,7 +92,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,148,831 | 1,212,296,436 | 4,716,987 |  |
+| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,207,565 | 1,217,810,053 | 4,738,726 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -173,6 +174,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 66 line sheets | 0 | 0 | 0 | 336,287 | 17,465,391 | 120,248 |  |
 | Rev 67 email timing | 0 | 0 | 0 | 49,664 | 2,196,749 | 18,496 |  |
 | Rev 68 load timeouts | 0 | 0 | 0 | 132,634 | 8,073,653 | 36,702 |  |
+| Rev 69 merged transfers | 0 | 0 | 0 | 191,368 | 13,587,270 | 58,441 |  |
 
 <!-- END SUMMARY -->
 
