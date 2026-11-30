@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-65 office-day settle with a second budget
+- **Active slice / milestone:** rev-66 line sheets + forecast fixes
 - **Gate:** waiting
-- **Next action:** Approve rev-65; decide how savings budget lines link to funds
-- **User to-do now:** Force-close and reopen the phone app twice; Check Gmail now; turn off Email sign-in in Supabase; turn on two-step sign-in; APK later
+- **Next action:** Check the preview, then approve to merge rev/66-fund-link and publish the OTA (migration already run)
+- **User to-do now:** Try the new add-line sheets and the Forecast picker on the preview or local run
 
 ## 3. Execution log
 
@@ -55,6 +55,12 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-29 10:42 | rev-64 | Approved (no APK yet); merged; OTA published d6b5e163; Dependabot: 10 fixed, 1 moderate open (Expo build tool) | eb6ff64
 - 2026-11-30 09:17 | rev-65 | Fix: settle prompt returned with a second budget (page read the plan copy of the contingency line); pool funding follows the budget in force. Checks PASS 688/189 | 2f79901
 - 2026-11-30 09:24 | rev-65 | Added: pool history per cutoff, forecast per budget with comparison, optional cap on fixed funds (no cap = no bonus savings). Checks PASS 694/189. Asked: link savings budget lines to funds (not linked today) | 65b8a7c
+- 2026-11-30 09:31 | rev-65 | Approved; merged; OTA published 0da2b0a2 | e90e958
+- 2026-11-30 09:31 | rev-66 | Mockups: Goes into fund (web 4 screens, phone 4 frames) | a7dddea
+- 2026-11-30 09:46 | rev-66 | Savings lines link to funds (pick or create at line creation, web+phone); linked funds get their line amounts, top-up off by default; forecast follows each budget; comparison card replaced by a Budget picker; 707 web / 189 phone tests; Vercel success | 7fbf724
+- 2026-11-30 09:51 | rev-66 | Gate feedback: migration run; fixed repeated RTO lines on Budget with a second budget (duplicate key); Vercel success | d5532de
+- 2026-11-30 10:04 | rev-66 | Fixed: line-fed funds no longer take bonus savings (a fund only in the second budget was filled under the normal one). Mockups: per-group add-line sheet + forecast dropdown placement (A hero, B chart); Vercel success | 7d7c525
+- 2026-11-30 10:20 | rev-66 | Built approved add-line sheets (one per group, separate 1st/2nd amounts, web+phone); forecast picker in hero with Pip kept, chart unchanged; plan choices keep to plan dates; line-fed funds count bonuses in months with a line; Pip smile centred; 718 web / 189 phone tests; Vercel success | 0b2e1f2
 
 ## 4. Open questions
 
@@ -96,7 +102,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,404,352 | 26,084,468 | 951,845 | 13,648,838 | 1,180,496,702 | 4,539,308 |  |
+| **Cumulative** | 6,404,352 | 26,084,468 | 951,845 | 13,988,660 | 1,200,681,729 | 4,668,021 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -172,6 +178,10 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 64 security | 0 | 0 | 0 | 60,548 | 13,130,900 | 24,684 |  |
 | Rev 65 | 0 | 0 | 0 | 13,395 | 6,777,685 | 6,171 |  |
 | Rev 65 additions | 0 | 0 | 0 | 65,480 | 14,694,635 | 26,426 |  |
+| Rev 66 mockups | 0 | 0 | 0 | 12,094 | 1,824,634 | 1,303 |  |
+| Rev 66 fund link | 0 | 0 | 0 | 181,889 | 7,671,335 | 47,304 |  |
+| Rev 66 fixes + line sheet mockups | 0 | 0 | 0 | 251,096 | 11,198,898 | 71,268 |  |
+| Rev 66 line sheets | 0 | 0 | 0 | 336,287 | 17,465,391 | 120,248 |  |
 
 <!-- END SUMMARY -->
 

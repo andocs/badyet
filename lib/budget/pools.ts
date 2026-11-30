@@ -50,3 +50,18 @@ export function lineInBudget<T extends PoolLine>(lines: readonly T[], lineId: st
   const copy = line.kind === "rto_contingency" ? there.find((l) => l.kind === "rto_contingency") : there.find((l) => l.name === line.name && l.categoryId === line.categoryId);
   return copy ?? line;
 }
+
+/** The lines of one budget (`planId`, null = normal), for lists that must not repeat a line once per budget. */
+export const linesOfBudget = <T extends PoolLine>(lines: readonly T[], planId: string | null): T[] => lines.filter((l) => (l.planId ?? null) === planId);
+
+/** Each line once, for picking one: the normal budget's, plus any line only another budget has. */
+export function eachLineOnce<T extends PoolLine>(lines: readonly T[]): T[] {
+  const seen = new Set(linesOfBudget(lines, null).map((l) => `${l.categoryId} ${l.name}`));
+  return lines.filter((l) => {
+    if (!l.planId) return true;
+    const key = `${l.categoryId} ${l.name}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

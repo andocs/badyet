@@ -46,6 +46,8 @@ export interface LineView {
   isDraft: boolean;
   countsToDaily: boolean;
   kind: BudgetLine["kind"];
+  /** The savings fund this line belongs to. */
+  fundId: string | null;
   /** This month's amount over both cutoffs, or null when the line is off this month (or a draft). */
   amount: Money | null;
   topUps: { eventId: string; amount: Money }[];
@@ -105,6 +107,7 @@ export function buildGroups(input: {
           isDraft: l.isDraft === true,
           countsToDaily: l.countsToDaily,
           kind: l.kind,
+          fundId: l.fundId ?? null,
           amount: a ? a.total : null,
           topUps: (a?.topUps ?? []).map((t) => ({ eventId: t.salaryEventId, amount: money(t.first + t.second) })),
           spent: input.spentByLine?.get(l.id) ?? null,

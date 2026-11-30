@@ -59,6 +59,9 @@ export interface ForecastRow {
   tight: boolean;
   /** Net bonus money going to general savings this month. */
   bonusSavings: Money;
+  /** The part of `pool` shared among funds, and what budget lines send to their own funds. */
+  sharedPool: Money;
+  lineCredits: Readonly<Record<string, Money>>;
   funds: Record<string, FundCell>;
 }
 
@@ -79,6 +82,8 @@ export function forecastRows(run: readonly ProjectionMonth[], overrideMonths: Re
     bonuses: m.bonuses.map((b) => ({ name: b.name, net: b.net })),
     tight: m.budget.tight.first || m.budget.tight.second || m.budget.over.first || m.budget.over.second,
     bonusSavings: credits.get(m.month) ?? money(0),
+    sharedPool: m.funds.pool,
+    lineCredits: m.funds.lineCredits,
     funds: Object.fromEntries(
       m.funds.funds.map((f) => [f.fundId, { amount: f.amount, bonus: money(f.bonus + f.plan), plan: f.plan, balance: money(f.balanceAfter - out(f.fundId, m.month)), reasons: f.reasons }]),
     ),

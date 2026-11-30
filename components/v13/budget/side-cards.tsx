@@ -33,7 +33,7 @@ export interface DayView { date: string; weekday: number; usual: boolean; office
 /** Usual office days, this cutoff's days (tap one you went in on outside your usual days), the day budget and the contingency used. */
 export function RtoCard({ usual, days, today, dayBudget, contingency, extraUsed, rtoLines, contingencyName, range, planned, skipped }: {
   usual: number[]; days: DayView[]; today: string; dayBudget: number; contingency: number; extraUsed: number;
-  rtoLines: { name: string; amount: number }[]; contingencyName: string | null; range: string; planned: number; skipped: number;
+  rtoLines: { id: string; name: string; amount: number }[]; contingencyName: string | null; range: string; planned: number; skipped: number;
 }) {
   // A tapped weekday or day changes on screen at once; the server catches up in the background and the screen settles on its answer.
   const [st, apply] = useOptimistic({ usual, days }, (cur, c: RtoChange) => {
@@ -118,7 +118,7 @@ export function RtoCard({ usual, days, today, dayBudget, contingency, extraUsed,
         </div>
         <div className="v-lbl" style={{ margin: "16px 0 6px" }}>RTO lines</div>
         <div className="v-row v-wrap" style={{ gap: 6 }}>
-          {rtoLines.map((l) => <span key={l.name} className="v-pill v-ok">{l.name} · <Money value={money(l.amount)} /> / cutoff</span>)}
+          {rtoLines.map((l) => <span key={l.id} className="v-pill v-ok">{l.name} · <Money value={money(l.amount)} /> / cutoff</span>)}
           <span className="v-pill v-warn">{contingencyName ?? "No contingency line"}</span>
         </div>
         <p className="v-xs v-muted" style={{ margin: "10px 0 0" }}>The app works out a day&apos;s budget (<Money value={money(dayBudget)} /> now) from your RTO lines and the usual days. Change which lines count in a line&apos;s editor.</p>

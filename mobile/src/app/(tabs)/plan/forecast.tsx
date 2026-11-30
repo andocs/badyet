@@ -21,7 +21,7 @@ const PALETTE = ['#34D399', '#7FA8FF', '#F6C453', '#C4A0FF', '#5CD0E6', '#F28BC8
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const label = (m: string) => `${MON[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 const WHY = (r: string) =>
-  r.startsWith('priority') ? `Priority ${r.slice(9)}` : r === 'cap hit' ? 'Cap reached' : r === 'pool ran out' ? 'Pool ran out' : r === 'takes the rest' ? 'Takes the rest' : r === 'pinned' ? 'Pinned' : r === 'skipped' ? 'Skipped' : r === 'bonus savings' ? 'Bonus savings' : r === 'next step' ? 'Next step' : r === 'waits for other funds' ? 'Next step waits for other funds' : r;
+  r.startsWith('priority') ? `Priority ${r.slice(9)}` : r === 'cap hit' ? 'Cap reached' : r === 'pool ran out' ? 'Pool ran out' : r === 'takes the rest' ? 'Takes the rest' : r === 'pinned' ? 'Pinned' : r === 'skipped' ? 'Skipped' : r === 'bonus savings' ? 'Bonus savings' : r === 'budget line' ? 'From its budget line' : r === 'budget line, rest to shared savings' ? 'From its budget line; the rest went to shared savings' : r === 'next step' ? 'Next step' : r === 'waits for other funds' ? 'Next step waits for other funds' : r;
 
 function MonthSheet({ row, funds, onClose, onChange }: { row: ForecastRow; funds: FundMeta[]; onClose: () => void; onChange: () => void }) {
   const c = useTheme();
@@ -96,15 +96,12 @@ function build(d: FundsData, budget: string) {
   const start = d.budget.salary.thisMonth;
   const scheduled = forecastInput(d, start, 60);
   const input = onBudget(scheduled, d.budget.plans, budget);
-  // Where each budget would leave all your funds at the end, so they can be compared without switching.
-  const totals = budgetChoices(d.budget.plans).map((x) => ({ ...x, total: totalBalance(forecastRows(runProjection(onBudget(scheduled, d.budget.plans, x.key), { includeExpected: true }), new Set(), d.held)[59]!) }));
   const run = runProjection(input, { includeExpected: true });
   const hasExpected = run.some((m) => m.expected);
   const without = hasExpected ? runProjection(input, { includeExpected: false }) : null;
   return {
     rows: forecastRows(run, new Set(d.overrides.map((o) => o.month)), d.held),
     withoutTotal: without ? totalBalance(forecastRows(without, new Set(), d.held)[59]!) : null,
-    totals,
   };
 }
 
@@ -125,6 +122,7 @@ export default function Forecast() {
   const ready = !!data && hasStart && data.funds.length > 0;
   const built = ready ? build(data, budget) : null;
   const rows = built?.rows ?? [];
+  const choices = data ? budgetChoices(data.budget.plans) : [];
   const funds: FundMeta[] = data ? data.funds.map((f, i) => ({ id: f.id, name: f.name, color: data.colors.get(f.id) ?? PALETTE[i % PALETTE.length]!, resets: f.rule === 'reset' && f.id !== data.budget.salary.input.settings.savingsPlanFundId })) : [];
   const shownIds = vis ?? new Set(funds.map((f) => f.id));
   const shown = funds.filter((f) => shownIds.has(f.id));
@@ -175,6 +173,19 @@ export default function Forecast() {
                 Without your expected raises: {peso(money(built.withoutTotal), hide)} ({peso(money(built.withoutTotal - total), hide)}).
               </Text>
             ) : null}
+            {choices.length > 0 ? (
+              <View style={{ gap: 6, marginVertical: 6 }}>
+                <Text style={{ color: '#B9C9DD', fontFamily: fonts.bodyBold, fontSize: 12 }}>Budget</Text>
+                <View style={s.chips}>
+                  {choices.map((x) => (
+                    <Pressable key={x.key} onPress={() => setBudget(x.key)} accessibilityRole="button" accessibilityState={{ selected: budget === x.key }} style={[s.heroChip, budget === x.key && { backgroundColor: '#fff' }]}>
+                      <Text style={{ color: budget === x.key ? '#0b1524' : '#fff', fontFamily: fonts.bodyBold, fontSize: 13 }}>{x.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={{ color: '#d3efe6', fontFamily: fonts.body, fontSize: 12 }}>{choices.find((x) => x.key === budget)?.note}</Text>
+              </View>
+            ) : null}
             {funds.map((f) => (
               <View key={f.id} style={s.between}>
                 <Text style={{ color: '#B9C9DD', fontFamily: fonts.body, fontSize: 13 }}>{f.name}</Text>
@@ -182,24 +193,6 @@ export default function Forecast() {
               </View>
             ))}
           </LinearGradient>
-
-          {built && built.totals.length > 0 ? (
-            <Card>
-              <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Savings by budget</Text>
-              <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>All funds, {label(last.month)}. Tap one to show the forecast with it.</Text>
-              {built.totals.map((b, i) => (
-                <Pressable key={b.key} onPress={() => setBudget(b.key)} accessibilityRole="button" accessibilityState={{ selected: budget === b.key }}
-                  style={[s.between, { minHeight: 48, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: budget === b.key ? c.accent : c.line, backgroundColor: budget === b.key ? c.tint : 'transparent' }]}>
-                  <Text style={{ flex: 1, color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{b.label}</Text>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{peso(b.total, hide)}</Text>
-                    {i > 0 ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{b.total >= built.totals[0]!.total ? '+' : '−'}{peso(money(Math.abs(b.total - built.totals[0]!.total)), hide)} vs scheduled</Text> : null}
-                  </View>
-                </Pressable>
-              ))}
-              <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>“Every month” is a what-if: it uses that budget for all {rows.length} months. Your month overrides and bonuses stay.</Text>
-            </Card>
-          ) : null}
 
           {view === 'chart' ? (
             <Card>
@@ -358,6 +351,7 @@ const s = StyleSheet.create({
   hero: { borderRadius: 14, padding: 18, gap: 6 },
   heroLabel: { color: '#bfe9dc', fontSize: 12, letterSpacing: 0.8 },
   h2: { fontSize: 18 },
+  heroChip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
   seg: { flexDirection: 'row', borderRadius: 999, padding: 4 },
   segBtn: { flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },

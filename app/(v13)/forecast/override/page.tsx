@@ -5,7 +5,7 @@ import { forecastInput, forecastRows } from "@/lib/funds/forecast";
 import { loadFunds } from "@/lib/funds/load";
 import { cleanOrder, monthOrder } from "@/lib/engine/funds";
 import { monthRange } from "@/lib/engine/months";
-import { runProjection } from "@/lib/engine/projection";
+import { runProjection, fundLinks } from "@/lib/engine/projection";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Change a month · Bad(yet)" };
@@ -45,7 +45,8 @@ export default async function Override({ searchParams }: { searchParams: Promise
   const sim: Sim = {
     funds: d.funds,
     start: Object.fromEntries(d.funds.map((f) => [f.id, input.fundStart[f.id] ?? 0])),
-    months: rows.map((r) => ({ month: r.month, pool: r.pool, bonusSavings: r.bonusSavings, planCredit: planFundId ? (r.funds[planFundId]?.plan ?? 0) : 0 })),
+    lineOnly: [...fundLinks(input.lines, input.funds).lineOnly],
+    months: rows.map((r) => ({ month: r.month, pool: r.sharedPool, lineCredits: { ...r.lineCredits }, bonusSavings: r.bonusSavings, planCredit: planFundId ? (r.funds[planFundId]?.plan ?? 0) : 0 })),
     planFundId,
     overrides: d.overrides.map((o) => ({ month: o.month, order: o.order ?? null, pins: o.pins ?? {}, skips: o.skips ?? [], overflow: o.overflow ?? null })),
   };

@@ -4,6 +4,7 @@ import { setReimbursementMark } from "@/lib/budget/reimburse";
 import { revalidatePath } from "next/cache";
 import { requireAuthed } from "@/lib/auth/require";
 import { validateCategory, validateLine } from "@/lib/budget/line-input";
+import { applyFundChoice, canHaveFund, checkFundChoice, readFundChoice } from "@/lib/budget/fund-link";
 import { createPlan, deletePlan, planIdOf, updatePlan } from "@/lib/budget/plans-write";
 import type { FormState } from "@/lib/form-state";
 
@@ -31,12 +32,20 @@ export async function saveLine(input: unknown): Promise<FormState> {
   const v = validateLine(input);
   if (!v.ok) return { error: v.error };
   const l = v.value;
+  const asked = readFundChoice(input);
+  if (asked && "error" in asked) return { error: asked.error };
 
   const cat = await supabase.from("categories").select("id").eq("id", l.categoryId).is("archived_at", null).maybeSingle();
   if (!cat.data) return { error: "That category was not found." };
   if (l.accountId) {
     const acct = await supabase.from("accounts").select("id").eq("id", l.accountId).maybeSingle();
     if (!acct.data) return { error: "That account was not found." };
+  }
+  // Only a savings line can belong to a fund; any other loses a link it had. Checked first, so a bad choice saves nothing.
+  const fund = asked === undefined ? undefined : (await canHaveFund(supabase, l.categoryId, l.rule)) ? asked : { id: null };
+  if (fund) {
+    const ok = await checkFundChoice(supabase, fund);
+    if ("error" in ok) return { error: ok.error };
   }
   // A new line goes into the plan being viewed (null = the normal budget); an existing line keeps its plan.
   let planId = planIdOf(input);
@@ -86,7 +95,13 @@ export async function saveLine(input: unknown): Promise<FormState> {
     const pool = await supabase.from("pools").select("id").eq("budget_line_id", lineId).maybeSingle();
     if (!pool.data) await supabase.from("pools").insert({ name: "RTO contingency", budget_line_id: lineId });
   }
+  if (fund && lineId) {
+    const linked = await applyFundChoice(supabase, { id: lineId, name: l.name, categoryId: l.categoryId }, fund);
+    if ("error" in linked) return { error: linked.error };
+  }
   refresh();
+  revalidatePath("/funds");
+  revalidatePath("/forecast");
   return { ok: true };
 }
 

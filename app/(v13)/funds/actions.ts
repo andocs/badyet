@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { requireAuthed } from "@/lib/auth/require";
 import type { FormState } from "@/lib/form-state";
 import { validateFund, validateOverride } from "@/lib/funds/input";
+import { saveTopUp } from "@/lib/budget/fund-link";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -39,6 +40,10 @@ export async function saveFund(input: unknown): Promise<FormState> {
     const ins = await supabase.from("funds").insert({ ...values, priority: ((last.data?.priority as number | undefined) ?? 0) + 1 }).select("id").single();
     if (ins.error || !ins.data) return { error: "Could not save the fund. Try again." };
     fundId = ins.data.id as string;
+  }
+  if (fundId) {
+    const top = await saveTopUp(supabase, fundId, input);
+    if ("error" in top) return { error: top.error };
   }
   // "The payroll savings plan goes into this fund": only one fund can have it.
   const link = planLinkChoice(input);

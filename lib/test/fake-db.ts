@@ -29,6 +29,8 @@ export function fakeDb(tables: Record<string, Row[]>): SupabaseClient {
       gte: (k: string, v: string) => (filters.push((r) => String(r[k]) >= v), q),
       not: (k: string) => (filters.push((r) => (r[k] ?? null) !== null), q),
       order: () => q,
+      // Without wildcards this is a match that ignores case, which is all the app asks of it.
+      ilike: (k: string, v: string) => (filters.push((r) => String(r[k]).toLowerCase() === v.toLowerCase()), q),
       eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), q),
       is: (k: string, v: unknown) => (filters.push((r) => (r[k] ?? null) === v), q),
       in: (k: string, v: unknown[]) => (filters.push((r) => v.includes(r[k])), q),

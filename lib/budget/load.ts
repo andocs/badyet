@@ -12,6 +12,7 @@ import { todayManila } from "@/lib/plans/validate";
 import { loadSalary, type SalaryData } from "@/lib/salary/load";
 import type { CategoryRow, GroupRow, LineRow } from "./view";
 import type { PlanSpan } from "./plans";
+import { loadFundLinks } from "./fund-link";
 import { loadPlans } from "./plans-load";
 
 export interface PoolData {
@@ -85,7 +86,9 @@ export async function loadBudget(supabase: SupabaseClient): Promise<BudgetData> 
   ]);
 
   const { plans, planOf } = await loadPlans(supabase);
+  const { links } = await loadFundLinks(supabase);
   const lines: LineRow[] = rows<LineDb>(lineRes).map((l) => ({
+    fundId: links.get(l.id) ?? null,
     planId: planOf.get(l.id) ?? null,
     id: l.id,
     name: l.name,

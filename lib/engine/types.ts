@@ -154,6 +154,8 @@ export interface BudgetLine {
   isDraft?: boolean;
   /** Group of the line's category; lines in groups that feed savings fill the pool. */
   feedsSavings: boolean;
+  /** The savings fund this line belongs to: its amount goes straight there. */
+  fundId?: string | null;
   countsToDaily: boolean;
   kind: "normal" | "rto" | "rto_contingency";
   /** The budget plan the line belongs to; null or absent = the normal budget. */
@@ -169,6 +171,8 @@ export interface RaiseAllocation {
 }
 
 export interface Fund {
+  /** A fund fed by budget lines also takes shared savings by its rule. */
+  topUp?: boolean;
   id: string;
   name: string;
   /** 1 = first. */

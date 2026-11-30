@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { lineInBudget, normalContingency, settledDays } from "@/lib/budget/pools";
+import { lineInBudget, normalContingency, settledDays, linesOfBudget, eachLineOnce } from "@/lib/budget/pools";
 import { planFor } from "@/lib/budget/plans";
 import { poolFunding } from "@/lib/budget/pool-funding";
+import { loadFundCards } from "@/lib/funds/cards";
 import { cutoffText, monthFlag } from "@/lib/budget/view";
 import { buildBudgetScreen, monthLabel, TIGHT, type BudgetScreen } from "@/lib/budget/screen";
 import { loadBudget, type BudgetData } from "@/lib/budget/load";
@@ -31,6 +32,7 @@ export default async function Budget({ searchParams }: { searchParams: Promise<{
   if (!supabase) return <p className="v-main">Supabase is not configured.</p>;
   const sp = await searchParams;
   const data = await loadBudget(supabase);
+  const fundCards = await loadFundCards(supabase, data.today);
   const thisMonth = data.salary.thisMonth;
   const cmp = sp.cmp === "1";
   // ?p=<plan id> shows that plan's budget, ?p=normal the normal one; without it, the budget in force this cutoff.
@@ -87,6 +89,7 @@ export default async function Budget({ searchParams }: { searchParams: Promise<{
                 payroll={payrollOnLines(shown.pay, groups)}
                 moves={screen.moves}
                 reimbursements={screen.reimbursements}
+                funds={fundCards}
               />
               {topUpRaises.length > 0 ? (
                 <div className="v-note">Top-ups come from raises: <b>{topUpRaises.join(", ")}</b>. Change or remove the raise and they follow.</div>
@@ -236,7 +239,7 @@ function Side({ data, nowRun, cutoffKey }: { data: BudgetData; nowRun: Projectio
         dayBudget={dayBudget}
         contingency={amountOf(contLine?.id ?? null)}
         extraUsed={extra * dayBudget}
-        rtoLines={data.lines.filter((l) => l.kind === "rto").map((l) => ({ name: l.name, amount: amountOf(l.id) }))}
+        rtoLines={linesOfBudget(data.lines, inForce).filter((l) => l.kind === "rto").map((l) => ({ id: l.id, name: l.name, amount: amountOf(l.id) }))}
         contingencyName={contLine?.name ?? null}
         range={rangeLabel(data.period.start, data.period.end)}
         planned={days.filter((d) => d.office && d.usual).length}
@@ -247,7 +250,7 @@ function Side({ data, nowRun, cutoffKey }: { data: BudgetData; nowRun: Projectio
           id: p.id, name: p.name, balance, excess, perCutoff, keepUpTo: p.keepUpTo,
           log: [...p.entries].sort((a, b) => b.occurredOn.localeCompare(a.occurredOn)).slice(0, 4).map((e) => ({ when: shortDate(e.occurredOn), what: e.note ?? e.kind, amount: ["use", "to_wants", "over_from_excess"].includes(e.kind) ? -e.amount : e.amount })),
         }))}
-        lines={data.lines.filter((l) => l.rule !== "rest").map((l) => ({ id: l.id, name: l.name }))}
+        lines={eachLineOnce(data.lines).filter((l) => l.rule !== "rest").map((l) => ({ id: l.id, name: l.name }))}
       />
       <CategoriesCard categories={catView} groups={data.groups.map((g) => ({ id: g.id, name: g.name }))} />
       <div className="v-note"><b>Lines are rules.</b> Change take-home on the Salary page and every future month here moves with it. {cutoffText("both")} lines apply their amount to each cutoff.</div>

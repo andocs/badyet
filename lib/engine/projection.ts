@@ -67,6 +67,14 @@ export interface ProjectionMonth {
  * includeExpected false is the "without expected raises" view: expected events, allowances tied to them and their raise
  * top-ups are dropped.
  */
+/** Which savings lines pay which fund, and the funds fed only by their lines. */
+export function fundLinks(lines: ProjectionInput["lines"], funds: ProjectionInput["funds"]): { linked: Map<string, string>; lineOnly: Set<string> } {
+  const known = new Set(funds.filter((f) => !f.archived).map((f) => f.id));
+  const linked = new Map(lines.filter((l) => l.fundId && known.has(l.fundId) && l.feedsSavings && l.rule !== "rest" && !l.isDraft).map((l) => [l.id, l.fundId!]));
+  const topsUp = new Set(funds.filter((f) => f.topUp).map((f) => f.id));
+  return { linked, lineOnly: new Set([...linked.values()].filter((id) => !topsUp.has(id))) };
+}
+
 export function runProjection(input: ProjectionInput, opts: { includeExpected: boolean }): ProjectionMonth[] {
   const months = monthRange(input.start, input.months);
   const cache = new Map<YearMonth, MonthSalary>();
@@ -122,12 +130,27 @@ export function runProjection(input: ProjectionInput, opts: { includeExpected: b
       if (saved > 0) planCredits.set(m, { [planFund]: saved as Money });
     }
   }
+  // A savings line that belongs to a fund pays that fund itself; the rest of the savings is shared among the funds by their rules.
+  // A fund with a line in any budget is fed by lines (so a budget without its line gives it nothing), unless it also tops up.
+  const { linked, lineOnly } = fundLinks(input.lines, input.funds);
+  const savings = budgets.map((b) => {
+    const lineCredits: Record<string, Money> = {};
+    let direct = 0;
+    for (const row of b.lines) {
+      const fundId = linked.get(row.lineId);
+      if (!fundId || row.total <= 0) continue;
+      lineCredits[fundId] = ((lineCredits[fundId] ?? 0) + row.total) as Money;
+      direct += row.total;
+    }
+    return { pool: (b.savingsPool - direct) as Money, lineCredits };
+  });
   const fundMonths = allocateFunds(
     input.funds,
     input.fundStart,
-    months.map((m, i) => ({ month: m, pool: budgets[i]!.savingsPool, bonusSavings: credits.get(m), planCredits: planCredits.get(m) })),
+    months.map((m, i) => ({ month: m, pool: savings[i]!.pool, lineCredits: savings[i]!.lineCredits, bonusSavings: credits.get(m), planCredits: planCredits.get(m) })),
     input.overrides ?? [],
     planFund,
+    lineOnly,
   );
 
   return months.map((m, i) => {

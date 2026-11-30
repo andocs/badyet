@@ -2,6 +2,7 @@ import { monthOrder } from '@/lib/engine/funds';
 import { linkPlanFund, planLinkChoice } from '@/lib/pay/savings-plan';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { validateFund, validateOverride } from '@/lib/funds/input';
+import { saveTopUp } from '@/lib/budget/fund-link';
 
 export type Result = { ok: true } | { error: string };
 
@@ -30,6 +31,10 @@ export async function saveFund(supabase: SupabaseClient, input: unknown): Promis
     const ins = await supabase.from('funds').insert({ ...values, priority: ((last.data as { priority?: number } | null)?.priority ?? 0) + 1 }).select('id').single();
     if (ins.error || !ins.data) return { error: 'Could not save the fund. Try again.' };
     fundId = (ins.data as { id: string }).id;
+  }
+  if (fundId) {
+    const top = await saveTopUp(supabase, fundId, input);
+    if ('error' in top) return { error: top.error };
   }
   // "The payroll savings plan goes into this fund": only one fund can have it.
   const link = planLinkChoice(input);
