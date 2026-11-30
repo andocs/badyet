@@ -13,11 +13,16 @@ const input = { start: yearMonth("2027-01") } as ProjectionInput;
 describe("forecast by budget", () => {
   it("offers nothing with one budget", () => {
     expect(budgetChoices([])).toEqual([]);
-    expect(budgetChoices(plans).map((c) => c.key)).toEqual([SCHEDULED, NORMAL, "trip"]);
+    expect(budgetChoices(plans).map((c) => c.key)).toEqual([SCHEDULED, NORMAL]);
   });
-  it("forces one budget only when asked, and ignores a stale choice", () => {
+  it("keeps every plan to its own dates, and ignores a stale choice", () => {
+    const second = { ...plans[0]!, id: "move", name: "Move" };
+    const both = [...plans, second];
+    expect(budgetChoices(both).map((c) => c.label)).toEqual(["With all plans", "Normal budget only", "Only Trip", "Only Move"]);
+    expect(budgetChoices(plans)[0]).toMatchObject({ label: "With Trip", note: "Trip applies from the Mar 2027 1st cutoff to the Apr 2027 2nd cutoff. The normal budget covers the rest." });
     expect(onBudget(input, plans, NORMAL).forcePlan).toBeNull();
-    expect(onBudget(input, plans, "trip").forcePlan).toBe("trip");
+    expect(onBudget(input, both, "move").plans).toEqual([second]);
+    expect("forcePlan" in onBudget(input, both, "move")).toBe(false);
     expect("forcePlan" in onBudget(input, plans, SCHEDULED)).toBe(false);
     expect("forcePlan" in onBudget(input, plans, "deleted")).toBe(false);
   });

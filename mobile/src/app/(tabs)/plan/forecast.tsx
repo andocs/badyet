@@ -122,6 +122,7 @@ export default function Forecast() {
   const ready = !!data && hasStart && data.funds.length > 0;
   const built = ready ? build(data, budget) : null;
   const rows = built?.rows ?? [];
+  const choices = data ? budgetChoices(data.budget.plans) : [];
   const funds: FundMeta[] = data ? data.funds.map((f, i) => ({ id: f.id, name: f.name, color: data.colors.get(f.id) ?? PALETTE[i % PALETTE.length]!, resets: f.rule === 'reset' && f.id !== data.budget.salary.input.settings.savingsPlanFundId })) : [];
   const shownIds = vis ?? new Set(funds.map((f) => f.id));
   const shown = funds.filter((f) => shownIds.has(f.id));
@@ -172,6 +173,19 @@ export default function Forecast() {
                 Without your expected raises: {peso(money(built.withoutTotal), hide)} ({peso(money(built.withoutTotal - total), hide)}).
               </Text>
             ) : null}
+            {choices.length > 0 ? (
+              <View style={{ gap: 6, marginVertical: 6 }}>
+                <Text style={{ color: '#B9C9DD', fontFamily: fonts.bodyBold, fontSize: 12 }}>Budget</Text>
+                <View style={s.chips}>
+                  {choices.map((x) => (
+                    <Pressable key={x.key} onPress={() => setBudget(x.key)} accessibilityRole="button" accessibilityState={{ selected: budget === x.key }} style={[s.heroChip, budget === x.key && { backgroundColor: '#fff' }]}>
+                      <Text style={{ color: budget === x.key ? '#0b1524' : '#fff', fontFamily: fonts.bodyBold, fontSize: 13 }}>{x.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={{ color: '#d3efe6', fontFamily: fonts.body, fontSize: 12 }}>{choices.find((x) => x.key === budget)?.note}</Text>
+              </View>
+            ) : null}
             {funds.map((f) => (
               <View key={f.id} style={s.between}>
                 <Text style={{ color: '#B9C9DD', fontFamily: fonts.body, fontSize: 13 }}>{f.name}</Text>
@@ -179,17 +193,6 @@ export default function Forecast() {
               </View>
             ))}
           </LinearGradient>
-
-          {data && data.budget.plans.length > 0 ? (
-            <View style={{ gap: 6 }}>
-              <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 12 }}>Budget</Text>
-              <View style={s.chips}>
-                {budgetChoices(data.budget.plans).map((x) => (
-                  <Chip key={x.key} label={x.label} on={budget === x.key} onPress={() => setBudget(x.key)} />
-                ))}
-              </View>
-            </View>
-          ) : null}
 
           {view === 'chart' ? (
             <Card>
@@ -348,6 +351,7 @@ const s = StyleSheet.create({
   hero: { borderRadius: 14, padding: 18, gap: 6 },
   heroLabel: { color: '#bfe9dc', fontSize: 12, letterSpacing: 0.8 },
   h2: { fontSize: 18 },
+  heroChip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
   seg: { flexDirection: 'row', borderRadius: 999, padding: 4 },
   segBtn: { flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },

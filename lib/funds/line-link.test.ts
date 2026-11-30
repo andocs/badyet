@@ -4,6 +4,7 @@ import { p, noAssumptions, settings, startEvent } from "@/lib/engine/fixtures";
 import { allocateFunds } from "@/lib/engine/funds";
 import { runProjection, type ProjectionInput } from "@/lib/engine/projection";
 import type { BudgetLine, Fund } from "@/lib/engine/types";
+import { NORMAL, SCHEDULED, onBudget } from "./budget-choice";
 
 const line = (id: string, over: Partial<BudgetLine> = {}): BudgetLine => ({
   id, name: id, rule: "fixed", amount: p(1_000), cutoff: "both", feedsSavings: true, countsToDaily: false, kind: "normal", planId: null, ...over,
@@ -63,16 +64,34 @@ describe("bonus savings and a fund fed by its lines", () => {
   // A new fund with no cap, whose only line is in the second budget.
   const funds = [fund("emergency", 1, { target: p(5_000) }), fund("trip", 2)];
   const month = (m: string) => ({ month: yearMonth(m), pool: p(0), bonusSavings: p(20_000) });
-  const trip = (lineOnly: string[], first?: string) =>
-    allocateFunds(funds, {}, [month("2027-01")], first ? [{ month: yearMonth("2027-01"), order: null, pins: {}, skips: [], overflow: first }] : [], null, new Set(lineOnly))[0]!.funds.find((f) => f.fundId === "trip")!;
+  const trip = (lineOnly: string[], first?: string, lineCredit = 0) =>
+    allocateFunds(funds, {}, [{ ...month("2027-01"), lineCredits: lineCredit ? { trip: p(lineCredit) } : {} }], first ? [{ month: yearMonth("2027-01"), order: null, pins: {}, skips: [], overflow: first }] : [], null, new Set(lineOnly))[0]!.funds.find((f) => f.fundId === "trip")!;
 
   it("gives it none, so a budget without its line adds nothing", () => {
     expect(trip(["trip"]).bonus).toBe(0);
     expect(trip(["trip"]).balanceAfter).toBe(0);
   });
 
+  it("counts bonuses in a month the budget has its line", () => {
+    expect(trip(["trip"], undefined, 1_000).bonus).toBe(p(15_000));
+  });
+
   it("gives it bonus savings when it tops up, or when you put it first for a month", () => {
     expect(trip([]).bonus).toBe(p(15_000));
     expect(trip(["trip"], "trip").bonus).toBe(p(20_000));
+  });
+});
+
+describe("a plan keeps to its dates", () => {
+  const span = { id: "second", name: "Second", from: { month: yearMonth("2027-02"), cutoff: "first" as const }, to: { month: yearMonth("2027-02"), cutoff: "second" as const } };
+  const trip: ProjectionInput = { ...input(), months: 5, plans: [span], lines: [...input().lines, line("trip-2", { planId: "second", fundId: "trip" })], funds: [...input().funds, fund("trip", 4)] };
+  const months = (i: ProjectionInput) => runProjection(i, { includeExpected: false }).map((m) => m.funds.funds.find((f) => f.fundId === "trip")!.balanceAfter);
+
+  it("fills a plan-only fund during the plan and stops when it ends", () => {
+    expect(months(onBudget(trip, [span], SCHEDULED))).toEqual([0, p(2_000), p(2_000), p(2_000), p(2_000)]);
+  });
+
+  it("leaves it empty with the normal budget only", () => {
+    expect(months(onBudget(trip, [span], NORMAL))).toEqual([0, 0, 0, 0, 0]);
   });
 });

@@ -89,7 +89,7 @@ export function FundSheet({ fund, color, accounts, planFund, fed = [], onClose, 
           ))}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13, flex: 1 }}>
-              Also top up from shared savings. {topUp ? 'It gets its budget lines, then takes shared and bonus savings by how it fills.' : 'Off: its budget lines are all it gets, with no shared or bonus savings.'}
+              Also top up from shared savings. {topUp ? 'It gets its budget lines, then takes shared and bonus savings by how it fills, in every month.' : 'Off: it gets its budget lines, plus bonus savings in the months the budget in use has a line for it. No shared savings.'}
             </Text>
             <Switch value={topUp} onValueChange={setTopUp} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel="Also top up from shared savings" />
           </View>

@@ -33,8 +33,6 @@ export interface BudgetData {
   groups: GroupRow[];
   categories: CategoryRow[];
   lines: LineRow[];
-  /** Your savings funds, for linking a savings line to one. */
-  funds: { id: string; name: string }[];
   /** Budget plans over date ranges; a line's planId says which one it belongs to (null = the normal budget). */
   plans: PlanSpan[];
   accounts: { id: string; name: string }[];
@@ -89,7 +87,6 @@ export async function loadBudget(supabase: SupabaseClient): Promise<BudgetData> 
 
   const { plans, planOf } = await loadPlans(supabase);
   const { links } = await loadFundLinks(supabase);
-  const fundList = await supabase.from("funds").select("id, name").is("archived_at", null).order("priority");
   const lines: LineRow[] = rows<LineDb>(lineRes).map((l) => ({
     fundId: links.get(l.id) ?? null,
     planId: planOf.get(l.id) ?? null,
@@ -156,7 +153,6 @@ export async function loadBudget(supabase: SupabaseClient): Promise<BudgetData> 
     groups: groupRows,
     categories,
     lines,
-    funds: rows<{ id: string; name: string }>(fundList),
     plans,
     accounts: rows<{ id: string; name: string }>(accts),
     allocations: rows<RaiseAllocationRow>(alloc).map(raiseAllocationOf),

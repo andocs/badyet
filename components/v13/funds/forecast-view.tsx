@@ -19,7 +19,7 @@ const WHY = (r: string) => (r.startsWith("priority") ? `Priority ${r.slice(9)}` 
 /** 60 months of fund balances: a chart, a year ladder with month cards, and a month sheet that tells the story. */
 export interface PlanMeta { perMonth: number; fund: string | null; fundSet: boolean }
 
-export function ForecastView({ funds, rows: rowsIn, startTotal, withoutTotal, overrides: overridesIn, plan, budgets, budget }: { funds: FundMeta[]; rows: ForecastRow[]; startTotal: number; withoutTotal: number | null; overrides: { month: string; note: string; what: string }[]; plan: PlanMeta; /** The budgets the forecast can run on; empty with only one budget. */ budgets: { key: string; label: string }[]; budget: string }) {
+export function ForecastView({ funds, rows: rowsIn, startTotal, withoutTotal, overrides: overridesIn, plan, budgets, budget }: { funds: FundMeta[]; rows: ForecastRow[]; startTotal: number; withoutTotal: number | null; overrides: { month: string; note: string; what: string }[]; plan: PlanMeta; /** The budgets the forecast can count; empty with only one budget. */ budgets: { key: string; label: string; note: string }[]; budget: string }) {
   const router = useRouter();
   const [switching, startSwitch] = useTransition();
   const show = (key: string) => startSwitch(() => router.push(key === "scheduled" ? "/forecast" : `/forecast?b=${key}`, { scroll: false }));
@@ -64,12 +64,6 @@ export function ForecastView({ funds, rows: rowsIn, startTotal, withoutTotal, ov
     <div className="v-stack v-l">
       <div className="v-row v-sp v-wrap">
         <div><h1>Where I&apos;ll be</h1><div className="v-lbl">{rows.length} months from {label(rows[0]!.month)}. Tap a month for the story.</div></div>
-        {budgets.length > 0 ? (
-          <div className="v-pickrow">
-            <span className="v-lbl">{switching ? "Working it out…" : "Budget"}</span>
-            <Pick label="Budget" value={budget} options={budgets.map((b) => ({ value: b.key, label: b.label }))} disabled={switching} onChange={show} />
-          </div>
-        ) : null}
         <div className="v-seg" role="group" aria-label="View">
           <button type="button" aria-pressed={view === "c"} onClick={() => setView("c")}>Chart</button>
           <button type="button" aria-pressed={view === "y"} onClick={() => setView("y")}>Year by year</button>
@@ -84,8 +78,17 @@ export function ForecastView({ funds, rows: rowsIn, startTotal, withoutTotal, ov
             <div className="v-muted">up <Money value={money(total - startTotal)} /> from <Money value={money(startTotal)} /> today</div>
             {withoutTotal !== null && Math.abs(total - withoutTotal) > 50 ? <div className="v-sm" style={{ marginTop: 4 }}>Without your expected raises: <Money value={money(withoutTotal)} /> (<Money value={money(withoutTotal - total)} signed />).</div> : null}
           </div>
-          <span className="v-pip" aria-hidden="true" />
+          <div className="v-heroside">
+            {budgets.length > 0 ? (
+              <div className="v-pickrow v-heropick">
+                <span className="v-xs">{switching ? "Working it out…" : "Budget"}</span>
+                <Pick label="Budget" value={budget} options={budgets.map((b) => ({ value: b.key, label: b.label }))} disabled={switching} onChange={show} />
+              </div>
+            ) : null}
+            <span className="v-pip" aria-hidden="true" />
+          </div>
         </div>
+        {budgets.length > 0 ? <div className="v-xs v-muted" style={{ marginTop: 6 }}>{budgets.find((b) => b.key === budget)?.note}</div> : null}
         <div className="v-fx">{funds.map((f) => <div key={f.id}><span className="v-xs" style={{ color: "#B9C9DD" }}>{f.name}</span><b><Money value={last.funds[f.id]?.balance ?? money(0)} /></b></div>)}</div>
       </section>
 

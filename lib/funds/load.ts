@@ -45,7 +45,7 @@ export const fundOf = (f: FundDb): Fund => ({
 });
 
 /** The balance of every account now (the latest anchor plus confirmed transactions after it). */
-async function loadAccountBalances(supabase: SupabaseClient): Promise<Record<string, Money>> {
+export async function loadAccountBalances(supabase: SupabaseClient): Promise<Record<string, Money>> {
   const [accts, anchors] = await Promise.all([supabase.from("accounts").select("id").is("archived_at", null), supabase.from("balance_anchors").select("account_id, as_of, amount")]);
   const anchorRows = rows<{ account_id: string; as_of: string; amount: number }>(anchors);
   const earliest = anchorRows.map((a) => a.as_of).sort()[0];
