@@ -65,13 +65,17 @@ export function decodeBase64Url(data: string): string {
   return out;
 }
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', peso: '₱' };
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', peso: '₱', zwnj: '', zwj: '', shy: '' };
+/** Characters that take no room on screen. Emails are full of them, and they break words and amounts apart. */
+const INVISIBLE = /[\u00ad\u034f\u200b-\u200f\u2060\ufeff]/g;
 
 /**
  * HTML to plain lines. A table row becomes one line with its cells separated by a tab, so "Label<TAB>Value" is easy to read back.
  */
 export function htmlToLines(html: string): string {
   return html
+    // Comments first: they can hold tags, whose ">" would otherwise leave half a comment in the text.
+    .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(style|script)[\s\S]*?<\/\1>/gi, '')
     .replace(/<\/t[dh]>/gi, '\t')
     .replace(/<(br\s*\/?|\/tr|\/p|\/div|\/li|\/h\d|\/table)>/gi, '\n')
@@ -80,6 +84,7 @@ export function htmlToLines(html: string): string {
       if (e[0] === '#') return String.fromCodePoint(e[1]!.toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
       return ENTITIES[e.toLowerCase()] ?? m;
     })
+    .replace(INVISIBLE, '')
     .split('\n')
     .map((l) => l.replace(/[  ]+/g, ' ').replace(/ ?\t ?/g, '\t').replace(/\t+/g, '\t').replace(/^\t|\t$/g, '').trim())
     .filter(Boolean)
@@ -187,7 +192,7 @@ function grab(_subject: string, text: string): Parsed | null {
   const total = new RegExp(String.raw`TOTAL\s*\(INCL\.?\s*TAX\)\s*[:\t ]*\s*${PESO}`, 'i').exec(text) ?? new RegExp(String.raw`\bTOTAL\b[:\t \n]*${PESO}`, 'i').exec(text);
   const amount = centavos(total?.[1]);
   const booking = field(text, 'Booking code');
-  if (amount === null || !booking) return null;
+  if (amount === null || !booking) return grabRide(text);
   const method = field(text, 'Payment Method') ?? '';
   if (/\bcash\b/i.test(method)) return null;
   const merchant = field(text, 'Pick up location') ?? field(text, 'Pick-up location');
@@ -195,6 +200,18 @@ function grab(_subject: string, text: string): Parsed | null {
     source: 'grab', direction: 'out', amount, counterparty: trim80(merchant) ?? 'Grab',
     accountHint: /(\d{4})\s*$/.exec(method)?.[1] ?? null, ref: booking,
   });
+}
+
+/**
+ * Grab ride receipt: "Booking ID: A-…", "Total Paid ₱…" and "Paid by  Visa 1234". The words may arrive with no space between them,
+ * since the email's layout, not its text, is what spaces them on screen. Cash rides are not yours to count.
+ */
+function grabRide(text: string): Parsed | null {
+  const amount = centavos(/Total\s*Paid\s*(?:₱|PHP)\s*([\d,]+(?:\.\d{1,2})?)/i.exec(text)?.[1]);
+  const booking = /Booking\s*ID\s*:?\s*([A-Z]-[A-Z0-9]{6,24})(?![a-z])/.exec(text)?.[1];
+  if (amount === null || !booking || /Paid\s*by\s*Cash/i.test(text)) return null;
+  const card = /Paid\s*by\s*(?:Visa|Master\s?card|Amex|JCB)[\s•·*.Xx]*(\d{4})(?!\d)/i.exec(text)?.[1] ?? null;
+  return make({ source: 'grab', direction: 'out', amount, counterparty: 'Grab', accountHint: card, ref: booking });
 }
 
 /** foodpanda order email: Order Total, Store, Order number. The email does not say how it was paid, so the source's usual account is used. */

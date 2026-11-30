@@ -18,6 +18,7 @@ export function GmailCard() {
   const [problem, setProblem] = useState<string | null>(null);
   const [report, setReport] = useState<MailRow[] | null>(null);
   const [looking, setLooking] = useState(false);
+  const [shown, setShown] = useState<string | null>(null);
 
   async function why() {
     setLooking(true);
@@ -98,6 +99,12 @@ export function GmailCard() {
                   <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 13 }} selectable>{r.subject || '(no subject)'}</Text>
                   <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }} selectable>{r.from} · {new Date(r.at).toLocaleString()}</Text>
                   <Text style={{ color: r.fine ? c.accentText : c.gold, fontFamily: fonts.body, fontSize: 13 }} selectable>{r.verdict}</Text>
+                  {r.text ? (
+                    <Pressable onPress={() => setShown(shown === r.id ? null : r.id)} accessibilityRole="button" accessibilityState={{ expanded: shown === r.id }} style={{ minHeight: 40, justifyContent: 'center' }}>
+                      <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 13 }}>{shown === r.id ? 'Hide the text' : 'Show the text the app read'}</Text>
+                    </Pressable>
+                  ) : null}
+                  {shown === r.id ? <Text style={{ color: c.ink, backgroundColor: c.soft, fontFamily: fonts.body, fontSize: 12, padding: 8, borderRadius: 8 }} selectable>{r.text}</Text> : null}
                 </View>
               ))}
               {btn('Disconnect', disconnect)}

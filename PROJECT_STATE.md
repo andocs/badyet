@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-74 published: confirm emails; trace notifications
-- **Gate:** none
-- **Next action:** Confirm other-sender emails now appear (email report if not); read app_diagnostics history for when notification delivery stopped; consider native requestRebind on app start (needs new APK)
-- **User to-do now:** Reopen the app (no force-stop needed), tap Check now, check duplicates; send notification history query result
+- **Active slice / milestone:** rev-75 grab receipt
+- **Gate:** waiting
+- **Next action:** Publish rev/75, check the Grab email; if unread use Show the text the app read
+- **User to-do now:** Approve rev-75 publish
 
 ## 3. Execution log
 
@@ -50,6 +50,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 22:37 | rev-73 | Published: merged to main (Vercel success) and OTA to preview | 1090eda
 - 2026-11-30 22:45 | rev-74 | Reproduced: tester reads with notification readers + pasted text; live email read only email readers/patterns on layout lines. Live email now falls back to notification wording per line/sentence/flat; one more re-read (keeps recent). Notification path code identical to rev-65; Gmail app alerts reach app (22:00 queue n=2). 737 web / 200 phone; Vercel success; not published | 6419840
 - 2026-11-30 22:47 | rev-74 | Published: merged to main (Vercel success) and OTA to preview | 74fd4be
+- 2026-11-30 22:54 | rev-75 | Grab ride receipt: user's patterns match pasted text; built-in ride reader added (tolerant of glued words/masked card), htmlToLines strips comments and invisible chars, {any} needs one space, email report shows text read; real HTML not seen; 746 web / 200 phone; Vercel success; not published | 877c826
 
 ## 4. Open questions
 
