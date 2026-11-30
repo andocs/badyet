@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-74 email reads like tester
-- **Gate:** waiting
-- **Next action:** Publish rev/74, re-read; then use app_diagnostics history to see when notification delivery stopped
-- **User to-do now:** Approve rev-74 publish
+- **Active slice / milestone:** rev-74 published: confirm emails; trace notifications
+- **Gate:** none
+- **Next action:** Confirm other-sender emails now appear (email report if not); read app_diagnostics history for when notification delivery stopped; consider native requestRebind on app start (needs new APK)
+- **User to-do now:** Reopen the app (no force-stop needed), tap Check now, check duplicates; send notification history query result
 
 ## 3. Execution log
 
@@ -49,6 +49,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 22:32 | rev-73 | Self-sent emails now read (user confirmed); other senders still not, cause unknown. No gmail-mail rows: log upload kept only newest 200 and skipped the rest (fixed). Added read-only on-phone email report; 200 phone tests; Vercel success; not published | adfe5b3
 - 2026-11-30 22:37 | rev-73 | Published: merged to main (Vercel success) and OTA to preview | 1090eda
 - 2026-11-30 22:45 | rev-74 | Reproduced: tester reads with notification readers + pasted text; live email read only email readers/patterns on layout lines. Live email now falls back to notification wording per line/sentence/flat; one more re-read (keeps recent). Notification path code identical to rev-65; Gmail app alerts reach app (22:00 queue n=2). 737 web / 200 phone; Vercel success; not published | 6419840
+- 2026-11-30 22:47 | rev-74 | Published: merged to main (Vercel success) and OTA to preview | 74fd4be
 
 ## 4. Open questions
 
@@ -90,7 +91,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,879,226 | 1,244,870,625 | 4,820,814 |  |
+| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,914,842 | 1,252,810,055 | 4,836,233 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -177,6 +178,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 71 restore capture | 0 | 0 | 0 | 789,553 | 28,692,207 | 106,930 |  |
 | Rev 72 mail reasons | 0 | 0 | 0 | 805,208 | 31,854,241 | 116,479 |  |
 | Rev 73 email report | 0 | 0 | 0 | 863,029 | 40,647,842 | 140,529 |  |
+| Rev 74 email reading | 0 | 0 | 0 | 898,645 | 48,587,272 | 155,948 |  |
 
 <!-- END SUMMARY -->
 
