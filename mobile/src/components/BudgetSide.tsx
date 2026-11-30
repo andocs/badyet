@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { planFor } from '@/lib/budget/plans';
+import { poolFunding } from '@/lib/budget/pool-funding';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BudgetData } from '@/lib/budget/load';
 import { lineInBudget, poolBalanceNow, poolExcess, settledDays } from '@/lib/budget/pools';
@@ -7,7 +8,7 @@ import type { IsoDate } from '@/lib/domain/dates';
 import { cutoffOfficeDays, settleRows } from '@/lib/budget/rto';
 import { money, parsePesos, type Money } from '@/lib/domain/money';
 import { rtoDayBudget } from '@/lib/engine/budget';
-import { cutoffSettingsFromPaydays, usualOfficeDays } from '@/lib/engine/months';
+import { usualOfficeDays } from '@/lib/engine/months';
 import type { ProjectionMonth } from '@/lib/engine/projection';
 import { shortDate, weekdayName } from '@/lib/now/format';
 import { Amount, Card, Chip } from '~/components/ui';
@@ -54,7 +55,6 @@ export function BudgetSide({ data, nowRun, onChanged }: { data: BudgetData; nowR
   const [problem, setProblem] = useState<string | null>(null);
 
   const cutoffKey = data.period.which === 1 ? 'first' : 'second';
-  const settings = cutoffSettingsFromPaydays(data.paydays.first, data.paydays.second);
   const period = { start: data.period.start, end: data.period.end };
   // The budget in force this cutoff: its copy of a line is what funds that line's pool now.
   const inForce = planFor(data.plans, data.period.month, cutoffKey);
@@ -64,9 +64,10 @@ export function BudgetSide({ data, nowRun, onChanged }: { data: BudgetData; nowR
   const usualCount = usualOfficeDays(period, data.officeDays);
   const dayBudget = rtoDayBudget(nowRun.budget.rtoTotal[cutoffKey], usualCount);
 
+  const funding = poolFunding(data);
   const pools = data.pools.map((p) => {
     const perCutoff = money(amountOf(lineNow(p.lineId)));
-    const balance = poolBalanceNow({ createdOn: p.createdOn, today: data.today, settings, perCutoff, entries: p.entries });
+    const balance = poolBalanceNow({ funded: funding.funded(p.lineId, p.createdOn), entries: p.entries });
     return { p, perCutoff, balance, excess: poolExcess(balance, p.keepUpTo) };
   });
   const settled: ReadonlyMap<string, string> = settledDays(data.pools);

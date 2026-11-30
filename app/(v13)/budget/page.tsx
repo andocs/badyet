@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { lineInBudget, normalContingency, settledDays } from "@/lib/budget/pools";
 import { planFor } from "@/lib/budget/plans";
+import { poolFunding } from "@/lib/budget/pool-funding";
 import { cutoffText, monthFlag } from "@/lib/budget/view";
 import { buildBudgetScreen, monthLabel, TIGHT, type BudgetScreen } from "@/lib/budget/screen";
 import { loadBudget, type BudgetData } from "@/lib/budget/load";
@@ -9,7 +10,7 @@ import { cutoffOfficeDays, settleRows } from "@/lib/budget/rto";
 import type { YearMonth } from "@/lib/domain/dates";
 import { formatPesos, money, sum, type Money as MoneyValue } from "@/lib/domain/money";
 import { rtoDayBudget } from "@/lib/engine/budget";
-import { cutoffSettingsFromPaydays, usualOfficeDays } from "@/lib/engine/months";
+import { usualOfficeDays } from "@/lib/engine/months";
 import type { ProjectionMonth } from "@/lib/engine/projection";
 import { shortDate, rangeLabel } from "@/lib/now/format";
 import { createClient } from "@/lib/supabase/server";
@@ -197,7 +198,6 @@ function FutureYears({ year, thisYear, month, run, without, cmp, link, groupsLis
 }
 
 function Side({ data, nowRun, cutoffKey }: { data: BudgetData; nowRun: ProjectionMonth; cutoffKey: "first" | "second" }) {
-  const settings = cutoffSettingsFromPaydays(data.paydays.first, data.paydays.second);
   const period = { start: data.period.start, end: data.period.end };
   const normalCont = normalContingency(data.lines);
   // The budget in force this cutoff: its copy of a line is what funds that line's pool now.
@@ -210,9 +210,10 @@ function Side({ data, nowRun, cutoffKey }: { data: BudgetData; nowRun: Projectio
   const dayBudget = rtoDayBudget(nowRun.budget.rtoTotal[cutoffKey], usualCount);
   const extra = days.filter((d) => d.extra).length;
 
+  const funding = poolFunding(data);
   const pools = data.pools.map((p) => {
     const perCutoff = money(amountOf(lineNow(p.lineId)));
-    const balance = poolBalanceNow({ createdOn: p.createdOn, today: data.today, settings, perCutoff, entries: p.entries });
+    const balance = poolBalanceNow({ funded: funding.funded(p.lineId, p.createdOn), entries: p.entries });
     return { p, perCutoff, balance, excess: poolExcess(balance, p.keepUpTo) };
   });
   const cont = normalCont ? pools.find((x) => x.p.lineId === normalCont.id) : undefined;

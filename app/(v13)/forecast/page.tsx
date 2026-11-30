@@ -3,6 +3,7 @@ import { ForecastView, type FundMeta } from "@/components/v13/funds/forecast-vie
 import { forecastInput, forecastRows, totalBalance } from "@/lib/funds/forecast";
 import { loadFunds } from "@/lib/funds/load";
 import { runProjection } from "@/lib/engine/projection";
+import { budgetChoices, onBudget, SCHEDULED } from "@/lib/funds/budget-choice";
 import { money, sum } from "@/lib/domain/money";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,7 +12,7 @@ export const metadata = { title: "Forecast · Bad(yet)" };
 const PALETTE = ["#34D399", "#7FA8FF", "#F6C453", "#C4A0FF", "#5CD0E6", "#F28BC8"];
 const BLURB = { steps: "Fills in steps", cap: "Fills to cap", reset: "Resets each year", fixed: "Fixed monthly" } as const;
 
-export default async function Forecast() {
+export default async function Forecast({ searchParams }: PageProps<"/forecast">) {
   const supabase = await createClient();
   if (!supabase) return <p className="v-main">Supabase is not configured.</p>;
   const d = await loadFunds(supabase);
@@ -31,7 +32,13 @@ export default async function Forecast() {
   }
 
   const start = d.budget.salary.thisMonth;
-  const input = forecastInput(d, start, 60);
+  const scheduled = forecastInput(d, start, 60);
+  const choices = budgetChoices(d.budget.plans);
+  const asked = (await searchParams).b;
+  const chosen = choices.find((c) => c.key === asked)?.key ?? SCHEDULED;
+  const input = onBudget(scheduled, d.budget.plans, chosen);
+  // Where each budget would leave all your funds at the end, so they can be compared without switching.
+  const totals = choices.map((c) => ({ ...c, total: totalBalance(forecastRows(runProjection(onBudget(scheduled, d.budget.plans, c.key), { includeExpected: true }), new Set(), d.held)[59]!) }));
   const run = runProjection(input, { includeExpected: true });
   const hasExpected = run.some((m) => m.expected);
   const without = hasExpected ? runProjection(input, { includeExpected: false }) : null;
@@ -64,6 +71,8 @@ export default async function Forecast() {
     <main className="v-main">
       <ForecastView
         plan={plan}
+        budgets={totals}
+        budget={chosen}
         funds={funds}
         rows={rows}
         startTotal={sum(d.funds.map((f) => d.fundStart[f.id] ?? money(0)))}
