@@ -1,4 +1,5 @@
 import * as Crypto from 'expo-crypto';
+import { canSplit, mergeTransfers } from '@/lib/inbox/transfer-rows';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { isoDate } from '@/lib/domain/dates';
@@ -428,10 +429,10 @@ export default function Inbox() {
         ) : (
           <Card>
             <Label>Recent</Label>
-            {txns.map((t) => (
-              <Pressable key={t.id} onPress={() => setEditing(t)} accessibilityRole="button" accessibilityLabel={`Edit ${t.who}`} style={[s.row, { minHeight: 52 }]}>
+            {mergeTransfers(txns).map(({ t, into }) => (
+              <Pressable key={t.id} onPress={() => setEditing(t)} accessibilityRole="button" accessibilityLabel={into ? `Edit the transfer from ${t.account} to ${into.account}` : `Edit ${t.who}`} style={[s.row, { minHeight: 52 }]}>
                 <View style={{ flex: 1 }}>
-                  <Body>{t.who}</Body>
+                  <Body>{into ? `${t.account} → ${into.account}` : t.who}</Body>
                   <Text
                     style={{
                       color: c.muted,
@@ -439,17 +440,18 @@ export default function Inbox() {
                       fontSize: 13,
                     }}
                   >
-                    {t.account} · {when(t.occurredAt, today)}
+                    {into ? 'Transfer' : t.account} · {when(t.occurredAt, today)}
                     {data.refunds.refunded.includes(t.id) && t.status === 'confirmed' ? ' · refunded' : ''}
                     {data.refunds.links[t.id]?.auto ? ' · filed automatically' : ''}
-                    {t.status === 'pending' ? ' · to check' : refundLabel(t, data.refunds) ? ` · ${refundLabel(t, data.refunds)}` : t.loanTag ? ` · ${t.loanTag}` : t.otherOwner ? ` · to ${t.otherOwner} (others)` : t.categoryName ? ` · ${t.categoryName}` : ''}
+                    {into && !t.loanTag ? (t.otherOwner ? ` · to ${t.otherOwner} (others)` : '') : t.status === 'pending' ? ' · to check' : refundLabel(t, data.refunds) ? ` · ${refundLabel(t, data.refunds)}` : t.loanTag ? ` · ${t.loanTag}` : t.otherOwner ? ` · to ${t.otherOwner} (others)` : t.categoryName ? ` · ${t.categoryName}` : ''}
                   </Text>
                 </View>
+                {/* Money moved between your own accounts is neither in nor out. */}
                 <Amount
-                  value={money(t.amount)}
-                  signed
+                  value={money(into ? Math.abs(t.amount) : t.amount)}
+                  signed={!into}
                   style={{
-                    color: t.status === 'pending' ? c.gold : t.amount > 0 ? c.accentText : c.ink,
+                    color: t.status === 'pending' ? c.gold : !into && t.amount > 0 ? c.accentText : c.ink,
                   }}
                 />
               </Pressable>
@@ -460,6 +462,7 @@ export default function Inbox() {
       {editing && data ? (
         <InboxEditSheet
           t={editing}
+          otherSide={canSplit(editing, txns) ? (txns.find((x) => x.id === editing.peerId) ?? null) : null}
           accounts={data.accounts}
           categories={data.categories}
           lending={data.lending}

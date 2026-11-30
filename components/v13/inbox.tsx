@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { confirmAsRefund, confirmTransaction, ignoreTransaction, notARefund } from "@/app/(v13)/inbox/actions";
+import { Fragment, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { confirmAsRefund, confirmTransaction, ignoreTransaction, notARefund, splitPair } from "@/app/(v13)/inbox/actions";
+import { canSplit, mergeTransfers } from "@/lib/inbox/transfer-rows";
+import { useConfirm, useToast } from "./feedback";
 import type { RefundData } from "@/lib/refunds/data";
 import { AUTO_NOTE, isRefundRow, needsCategory, NO_PURCHASE, purchaseOptions, refundEffect, refundFor, refundLabel } from "@/lib/refunds/forms";
 import { likelyRefund, type RefundItem } from "@/lib/refunds/match";
@@ -37,6 +39,8 @@ export interface InboxTxn {
   status: "pending" | "confirmed";
   categoryId: string | null;
   categoryName: string | null;
+  /** For a transfer: the other side's item. */
+  peerId: string | null;
   /** Where a suggested category came from. */
   guess: "rule" | "history" | null;
   dedupe: string | null;
@@ -169,6 +173,19 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     return { categoryId, run: () => confirmTransaction({ id: t.id, categoryId, rule: ruleOn(t), note, billId: billPicks[t.id] || null, asTransfer, otherAccountId }) };
   };
 
+
+  const ask = useConfirm();
+  const toast = useToast();
+  async function split(t: InboxTxn) {
+    closeDetail();
+    if (!(await ask({ title: "Split into two transactions?", message: "Use this when these are not one move between your accounts. They go back to To check, and count in your balances again once you confirm them.", confirmLabel: "Split" }))) return;
+    setError(null);
+    startTransition(async () => {
+      const r = await splitPair(t.id);
+      if (r.error) setError(r.error);
+      else toast(r.removed ? "Split. The side the app had added itself is removed; the other is in To check." : "Split. Both are in To check.");
+    });
+  }
 
   function openDetail(id: string) {
     setEditing(false);
@@ -414,18 +431,19 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
                 <p className="v-muted" style={{ margin: 0 }}>Nothing yet. Spending you add with + shows up here.</p>
               ) : (
                 <ul className="v-list" style={{ margin: 0 }}>
-                  {txns.map((t) => (
+                  {mergeTransfers(txns).map(({ t, into }) => (
                     <li key={t.id} style={{ padding: 0 }}>
-                      <button type="button" className="v-arow" onClick={() => openDetail(t.id)} aria-label={`${t.who}, ${t.amount / 100} pesos${t.status === "pending" ? ", pending" : ""}. Open details`}>
+                      <button type="button" className="v-arow" onClick={() => openDetail(t.id)} aria-label={`${into ? `Transfer from ${t.account} to ${into.account}` : t.who}, ${(into ? Math.abs(t.amount) : t.amount) / 100} pesos${t.status === "pending" ? ", pending" : ""}. Open details`}>
                         {avatar(t)}
                         <span className="v-grow">
-                          <b>{t.who}</b>
-                          <span className="v-xs v-muted" style={{ display: "block" }}>{refundLabel(t, refunds) ?? t.loanTag ?? (t.otherOwner && t.status === "confirmed" ? `To ${t.otherOwner} (others)` : t.kind === "transfer" ? "Transfer" : (t.categoryName ?? "No category"))} · {t.account}{refunds.refunded.includes(t.id) ? " · refunded" : ""}</span>
+                          <b>{into ? `${t.account} → ${into.account}` : t.who}</b>
+                          <span className="v-xs v-muted" style={{ display: "block" }}>{refundLabel(t, refunds) ?? t.loanTag ?? (t.otherOwner && t.status === "confirmed" ? `To ${t.otherOwner} (others)` : t.kind === "transfer" ? "Transfer" : (t.categoryName ?? "No category"))}{into ? "" : ` · ${t.account}`}{refunds.refunded.includes(t.id) ? " · refunded" : ""}</span>
                           <span className="v-xs v-muted" style={{ display: "block" }}>{when(t.occurredAt, today)}</span>
                           {refunds.links[t.id]?.auto ? <span className="v-pill v-ok">Filed automatically</span> : null}
                         </span>
                         <span className="v-ar">
-                          <b className={t.amount > 0 ? "v-pos" : ""}><Money value={money(t.amount)} signed /></b>
+                          {/* Money moved between your own accounts is neither in nor out. */}
+                          {into ? <b><Money value={money(Math.abs(t.amount))} /></b> : <b className={t.amount > 0 ? "v-pos" : ""}><Money value={money(t.amount)} signed /></b>}
                           {t.status === "pending" ? <span className="v-pend">pending</span> : null}
                         </span>
                         <V13Icon name="chev" />
@@ -463,6 +481,9 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
             <dl className="v-kv">
               <dt>Account</dt><dd>{open.account}{open.peerAccount ? ` ↔ ${open.peerAccount}` : ""}</dd>
               <dt>When</dt><dd>{when(open.occurredAt, today)}</dd>
+              {canSplit(open, txns) ? txns.filter((x) => x.id === open.peerId).map((x) => [open, x].sort((a, b) => a.amount - b.amount).map((side) => (
+                <Fragment key={side.id}><dt>{side.amount < 0 ? "Money out" : "Money in"}</dt><dd>{side.account} · {side.who} · {when(side.occurredAt, today)}</dd></Fragment>
+              ))) : null}
               <dt>Source</dt><dd>{open.source}</dd>
               <dt>Category</dt><dd>{open.loanTag ? `Lending · ${open.loanTag}` : open.kind === "transfer" ? "None (transfer)" : (categories.find((c) => c.id === pick(open))?.name ?? "Not set")}</dd>
               {open.otherOwner ? <><dt>Others</dt><dd>{open.otherOwner}</dd></> : null}
@@ -493,6 +514,12 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
                   <input value={notes[open.id] ?? open.note ?? ""} maxLength={200} placeholder="Add a note (optional)" onChange={(e) => setNotes((n) => ({ ...n, [open.id]: e.target.value }))} />
                 </label>
               </>
+            ) : null}
+            {canSplit(open, txns) ? (
+              <div className="v-stack" style={{ gap: 6 }}>
+                <div className="v-xs v-muted">Both sides are shown as one transfer. If they are really two different transactions, split them.</div>
+                <div><button type="button" className="v-btn v-sm" onClick={() => void split(open)}>Split into two transactions</button></div>
+              </div>
             ) : null}
             {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
             <div className="v-row v-wrap" style={{ gap: 10 }}>

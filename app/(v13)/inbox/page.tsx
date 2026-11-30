@@ -99,6 +99,7 @@ export default async function Inbox() {
         account: accountName.get(r.account_id) ?? "Account",
         accountId: r.account_id,
         peerAccount: peer ? (accountName.get(peer.account_id) ?? null) : null,
+        peerId: r.transfer_peer_id,
         occurredAt: r.occurred_at,
         source: SOURCE[r.source] ?? r.source,
         kind: r.kind,

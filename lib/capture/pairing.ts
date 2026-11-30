@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ensureTransferCategory } from './transfer-category';
 import { findTransferPairs, type PairCandidate } from './pair';
+import { splitIds } from '@/lib/inbox/split-transfer';
 import type { AccountLite } from './row';
 import type { Money } from '@/lib/domain/money';
 import { duplicatedBy, type RecordedTransfer } from '@/lib/bills/reconcile';
@@ -41,7 +42,12 @@ export async function pairRecent(supabase: SupabaseClient, now: number = Date.no
   if (acc.error || tx.error) return 0;
   const rows = (tx.data ?? []) as { id: string; account_id: string; amount: number; occurred_at: string; merchant: string | null }[];
   const candidates: PairCandidate[] = rows.map((r) => ({ id: r.id, accountId: r.account_id, amount: r.amount, at: Date.parse(r.occurred_at), counterparty: r.merchant }));
-  const pairs = findTransferPairs(candidates, (acc.data ?? []) as AccountLite[]);
+  let pairs = findTransferPairs(candidates, (acc.data ?? []) as AccountLite[]);
+  // What you split apart is never joined again. Asked only when there is something to join.
+  if (pairs.length > 0) {
+    const split = await splitIds(supabase, since);
+    if (split.size > 0) pairs = findTransferPairs(candidates.filter((x) => !split.has(x.id)), (acc.data ?? []) as AccountLite[]);
+  }
 
   if (pairs.length === 0) return 0;
 

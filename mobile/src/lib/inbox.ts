@@ -18,6 +18,8 @@ export interface InboxTxn {
   accountId: string;
   /** For a transfer: the other account. */
   peerAccount: string | null;
+  /** For a transfer: the other side's item. */
+  peerId?: string | null;
   occurredAt: string;
   source: string;
   kind: 'expense' | 'income' | 'transfer';
@@ -115,6 +117,7 @@ export function buildInbox(
         account: accountName.get(r.account_id) ?? 'Account',
         accountId: r.account_id,
         peerAccount: peer ? (accountName.get(peer.account_id) ?? null) : null,
+        peerId: r.transfer_peer_id,
         occurredAt: r.occurred_at,
         source: SOURCE[r.source] ?? r.source,
         kind: r.kind,
