@@ -11,8 +11,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** capture: why emails are rejected
 - **Gate:** waiting
-- **Next action:** Publish rev/72-mail-why, read gmail-mail lines, then fix the verification or wording rule from real results and re-read; separately confirm the notification listener after a phone restart
-- **User to-do now:** Approve rev-72 publish; restart the phone and do the self-email test
+- **Next action:** Publish rev/72-mail-why, read gmail-mail lines, then fix reading rules; restart phone and self-email test for notifications
+- **User to-do now:** Approve rev-72 publish
 
 ## 3. Execution log
 
@@ -58,6 +58,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 21:46 | rev-71 | Server's last captured item 10:44 Manila, before the rev-67..69 OTA (~11:16). Restored capture files to rev-66 (rev-67 email timing removed); one-time email re-read after 10:44; capture logs; 730 web / 195 phone tests; Vercel success; root cause in rev-67 not identified | 99d1073
 - 2026-11-30 21:48 | rev-71 | Published: merged to main (Vercel success) and OTA to preview | 0028994
 - 2026-11-30 21:52 | rev-72 | After rev-71 re-read: 13 matched, 13 ignored, 3 unverified (rev-64 sender check rejects them). No queue lines (notifications still not arriving). Built per-email reason log, not published; Vercel success | 7c14803
+- 2026-11-30 21:56 | rev-72 | User's screenshot: 3 self-sent emails match the 3 unverified. rev-64 refused mail sent from your own account (no Authentication-Results). Fix: trust SENT label with no inbound headers; per-email reason log; one more re-read. Grab ride receipt wording likely unsupported (Booking ID / Total Paid); no built-in Maya email reader. Notifications still not arriving. Vercel success | 98dcf6b
 
 ## 4. Open questions
 
