@@ -2,7 +2,7 @@ import { centavos, parseWithPatterns, type Parsed } from './parsers';
 import { transactionTime } from './email-time';
 import type { CapturePattern } from './patterns';
 import { ruleSource, SOURCE_INFO, SOURCES, type CaptureRule, type SourceConfig, type SourceKey } from './sources';
-import { authenticSender, senderAddress } from './sender';
+import { authenticSender, senderAddress, sentByYou } from './sender';
 
 // ---- Reading a Gmail API message -------------------------------------------------------------------------------
 
@@ -16,12 +16,14 @@ export interface GmailMessage {
   id: string;
   /** Milliseconds since 1970, as a string. */
   internalDate?: string;
+  /** Gmail's own labels, such as SENT. */
+  labelIds?: string[];
   payload?: GmailPart;
 }
 
 /** What the rest of the code needs from an email. `text` is only read, never stored. */
 export interface Email {
-  /** Gmail verified that it comes from the domain in `from` (see sender.ts). */
+  /** Gmail verified that it comes from the domain in `from`, or you sent it yourself (see sender.ts). */
   authentic: boolean;
   id: string;
   from: string;
@@ -103,7 +105,7 @@ export function readEmail(m: GmailMessage): Email | null {
   const plain = findBody(m.payload, 'text/plain');
   const text = html ? htmlToLines(html) : plain ? plain.replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean).join('\n') : '';
   if (!text) return null;
-  return { id: m.id, from: header(m.payload, 'from'), subject: header(m.payload, 'subject'), postTime: Number(m.internalDate) || 0, text, authentic: authenticSender(m.payload.headers) };
+  return { id: m.id, from: header(m.payload, 'from'), subject: header(m.payload, 'subject'), postTime: Number(m.internalDate) || 0, text, authentic: authenticSender(m.payload.headers) || sentByYou(m.labelIds, m.payload.headers) };
 }
 
 // ---- Which source sent it --------------------------------------------------------------------------------------

@@ -13,6 +13,7 @@ import { getMessage, GmailAuthError, listMessageIds } from './gmail';
 import { dropGmailToken, gmailToken } from './googleAuth';
 import { runGmail, type GmailResult } from './gmailRun';
 import { outbox } from './outboxStore';
+import { describeMail } from './mailLog';
 import { diag } from './diag';
 import { uploadDiag } from './diagUpload';
 import { withLimit } from './http';
@@ -40,7 +41,7 @@ const GMAIL_EVERY_MS = 5 * 60_000;
  * One-time repair for 30 Nov 2026: nothing captured after the last item the server saved (10:44 Manila time) came through, so the
  * emails of the last 3 days are looked at again. Only ones newer than that are read, so nothing already saved is added twice.
  */
-const REREAD_KEY = 'gmail_reread_20261130';
+const REREAD_KEY = 'gmail_reread_20261130_b';
 const LAST_SAVED_AT = Date.parse('2026-11-30T02:44:36Z');
 const skipSaved = <M extends { internalDate?: string }>(m: M): M => (Number(m.internalDate) > 0 && Number(m.internalDate) <= LAST_SAVED_AT ? { ...m, payload: undefined } : m);
 
@@ -261,7 +262,16 @@ async function checkGmail(): Promise<void> {
         diag('gmail-list', { matched: ids.length, alreadyRead: ids.filter((id) => read1.has(id)).length });
         return ids;
       },
-      get: async (t, id) => skipSaved(await getMessage(t, id)),
+      get: async (t, id) => {
+        const m = await getMessage(t, id);
+        const kept = skipSaved(m);
+        try {
+          diag('gmail-mail', describeMail(m, read<RunContext | null>(CTX_KEY, null), kept !== m));
+        } catch {
+          // The log line is never worth losing an email over.
+        }
+        return kept;
+      },
       readSeen: () => read<string[]>(SEEN_KEY, []),
       writeSeen: (ids) => write(SEEN_KEY, ids),
       readHeld: captureDeps.readHeld,

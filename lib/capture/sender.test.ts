@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sourceForEmail } from './email';
-import { authenticSender, senderAddress } from './sender';
+import { authenticSender, senderAddress, sentByYou } from './sender';
+import { readEmail } from './email';
 import { defaultConfig, SOURCE_INFO } from './sources';
 
 const bank = 'bank.example';
@@ -36,6 +37,28 @@ describe('senderAddress', () => {
     expect(sourceForEmail(`Grab <no-reply@${grab}>`, configs)).toBe('grab');
     expect(sourceForEmail(`"Grab <no-reply@${grab}>" <mallory@evil.example>`, configs)).toBeNull();
     expect(sourceForEmail(`<no-reply@${grab}> <mallory@evil.example>`, configs)).toBeNull();
+  });
+});
+
+describe('mail you sent yourself', () => {
+  const own = [{ name: 'From', value: 'Sample Person <me@mail.example>' }, { name: 'To', value: 'me@mail.example' }];
+
+  it('is trusted when Gmail filed it as sent by you and nothing says it came in from outside', () => {
+    expect(sentByYou(['SENT', 'INBOX'], own)).toBe(true);
+    const read = readEmail({ id: 'm', labelIds: ['SENT'], payload: { mimeType: 'text/plain', headers: own, body: { data: Buffer.from('You paid PHP1.00').toString('base64') } } });
+    expect(read!.authentic).toBe(true);
+  });
+
+  it('is refused for mail from outside that only claims to be from you', () => {
+    expect(sentByYou(['INBOX'], own)).toBe(false);
+    expect(sentByYou(undefined, own)).toBe(false);
+    for (const name of ['Authentication-Results', 'ARC-Authentication-Results', 'Received-SPF']) expect(sentByYou(['SENT'], [...own, { name, value: 'mx.google.com; spf=fail' }])).toBe(false);
+  });
+
+  it('is refused when who it is from cannot be told for certain', () => {
+    expect(sentByYou(['SENT'], [...own, { name: 'From', value: 'other@mail.example' }])).toBe(false);
+    expect(sentByYou(['SENT'], [{ name: 'From', value: 'a@mail.example <b@mail.example> <c@mail.example>' }])).toBe(false);
+    expect(sentByYou(['SENT'], [])).toBe(false);
   });
 });
 
