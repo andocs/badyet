@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-65 office-day settle with a second budget
-- **Gate:** waiting
-- **Next action:** Approve rev-65; decide how savings budget lines link to funds
-- **User to-do now:** Force-close and reopen the phone app twice; Check Gmail now; turn off Email sign-in in Supabase; turn on two-step sign-in; APK later
+- **Active slice / milestone:** rev-66 link savings lines to funds (mockups)
+- **Gate:** none
+- **Next action:** Mockups for Goes into fund
+- **User to-do now:** Force-close and reopen the phone app twice to get the rev-65 update
 
 ## 3. Execution log
 
@@ -55,6 +55,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-29 10:42 | rev-64 | Approved (no APK yet); merged; OTA published d6b5e163; Dependabot: 10 fixed, 1 moderate open (Expo build tool) | eb6ff64
 - 2026-11-30 09:17 | rev-65 | Fix: settle prompt returned with a second budget (page read the plan copy of the contingency line); pool funding follows the budget in force. Checks PASS 688/189 | 2f79901
 - 2026-11-30 09:24 | rev-65 | Added: pool history per cutoff, forecast per budget with comparison, optional cap on fixed funds (no cap = no bonus savings). Checks PASS 694/189. Asked: link savings budget lines to funds (not linked today) | 65b8a7c
+- 2026-11-30 09:31 | rev-65 | Approved; merged; OTA published 0da2b0a2 | e90e958
 
 ## 4. Open questions
 
