@@ -74,3 +74,20 @@ export function authenticSender(headers: readonly MailHeader[] | undefined): boo
   if (dmarc.length > 0) return dmarc.every((c) => passes(c, 'dmarc', ['header.from']));
   return of('dkim').some((c) => passes(c, 'dkim', ['header.d', 'header.i'])) || of('spf').some((c) => passes(c, 'spf', ['smtp.mailfrom']));
 }
+
+/** Headers Gmail or any other receiving server puts on mail that came in from outside. */
+const CAME_IN = new Set(['authentication-results', 'arc-authentication-results', 'received-spf']);
+
+/**
+ * Mail you sent from this same Gmail account, such as a text message an app on your phone emails to you. It never arrives from
+ * outside, so Gmail adds no verification result to it. Two things must both hold: Gmail filed it as sent by this account (a label
+ * only Gmail gives, which no sender can set), and it carries no sign of having come in from outside. A forged email that claims to
+ * be from you is delivered from outside, so it has those signs and is refused.
+ */
+export function sentByYou(labelIds: readonly string[] | undefined, headers: readonly MailHeader[] | undefined): boolean {
+  if (!labelIds?.includes('SENT')) return false;
+  const all = headers ?? [];
+  if (all.some((h) => CAME_IN.has(h.name.toLowerCase()))) return false;
+  const froms = all.filter((h) => h.name.toLowerCase() === 'from');
+  return froms.length === 1 && senderAddress(froms[0]!.value) !== null;
+}

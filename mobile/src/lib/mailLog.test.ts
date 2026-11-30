@@ -17,7 +17,7 @@ describe('the email log line', () => {
   });
   it('says why an email did not count, without its address, subject or text', () => {
     const line = describeMail(mail('Bank <alerts.jane@bpi.com.ph>', 'mx.google.com; dkim=fail header.i=@bpi.com.ph'), ctx, false);
-    expect(line).toEqual({ result: 'not-verified', from: 'bpi.com.ph', server: 'mx.google.com', checks: 'dkim=fail bpi.com.ph' });
+    expect(line).toEqual({ result: 'not-verified', from: 'bpi.com.ph', sent: false, server: 'mx.google.com', checks: 'dkim=fail bpi.com.ph' });
     expect(JSON.stringify(line)).not.toMatch(/jane|Private|1,234/);
     expect(describeMail(mail('x@nowhere.example', ''), ctx, false)).toEqual({ result: 'unknown-sender', from: 'nowhere.example' });
     expect(describeMail(mail('x@bpi.com.ph', 'mx.google.com; dmarc=pass header.from=bpi.com.ph'), ctx, false)).toEqual({ result: 'wording-not-recognised', from: 'bpi.com.ph' });

@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-71 published: confirm capture works
-- **Gate:** none
-- **Next action:** Read the user's log after the update: gmail-list matched/alreadyRead, gmail-done found, queue; if capture works, find the rev-67 fault before reintroducing email timing
-- **User to-do now:** Reopen the phone app twice, tap Check now, send the log; check Add tab for waiting to sync
+- **Active slice / milestone:** capture: why emails are rejected
+- **Gate:** waiting
+- **Next action:** Publish rev/72-mail-why, read gmail-mail lines, then fix the verification or wording rule from real results and re-read; separately confirm the notification listener after a phone restart
+- **User to-do now:** Approve rev-72 publish; restart the phone and do the self-email test
 
 ## 3. Execution log
 
@@ -57,6 +57,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 21:35 | rev-70 | Published: merged to main (Vercel success), OTA group e626d166; capture cause still open | a2ba5e5
 - 2026-11-30 21:46 | rev-71 | Server's last captured item 10:44 Manila, before the rev-67..69 OTA (~11:16). Restored capture files to rev-66 (rev-67 email timing removed); one-time email re-read after 10:44; capture logs; 730 web / 195 phone tests; Vercel success; root cause in rev-67 not identified | 99d1073
 - 2026-11-30 21:48 | rev-71 | Published: merged to main (Vercel success) and OTA to preview | 0028994
+- 2026-11-30 21:52 | rev-72 | After rev-71 re-read: 13 matched, 13 ignored, 3 unverified (rev-64 sender check rejects them). No queue lines (notifications still not arriving). Built per-email reason log, not published; Vercel success | 7c14803
 
 ## 4. Open questions
 
@@ -98,7 +99,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,805,750 | 1,232,914,990 | 4,787,215 |  |
+| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,821,405 | 1,236,077,024 | 4,796,764 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -183,6 +184,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 69 merged transfers | 0 | 0 | 0 | 191,368 | 13,587,270 | 58,441 |  |
 | Rev 70 capture diagnostics | 0 | 0 | 0 | 752,119 | 22,023,827 | 83,928 |  |
 | Rev 71 restore capture | 0 | 0 | 0 | 789,553 | 28,692,207 | 106,930 |  |
+| Rev 72 mail reasons | 0 | 0 | 0 | 805,208 | 31,854,241 | 116,479 |  |
 
 <!-- END SUMMARY -->
 

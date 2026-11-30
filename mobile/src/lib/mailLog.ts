@@ -23,7 +23,7 @@ export function authSummary(headers: readonly { name: string; value: string }[] 
 
 export type MailOutcome = 'older-than-last-saved' | 'no-text' | 'unknown-sender' | 'not-verified' | 'wording-not-recognised' | 'recognised';
 
-export function describeMail(m: GmailMessage, ctx: RunContext | null, older: boolean): { result: MailOutcome; from: string; server?: string; checks?: string } {
+export function describeMail(m: GmailMessage, ctx: RunContext | null, older: boolean): { result: MailOutcome; from: string; sent?: boolean; server?: string; checks?: string } {
   const headers = m.payload?.headers;
   const fromHeader = headers?.find((h) => h.name.toLowerCase() === 'from')?.value ?? '';
   const address = senderAddress(fromHeader);
@@ -33,6 +33,6 @@ export function describeMail(m: GmailMessage, ctx: RunContext | null, older: boo
   if (!email) return { result: 'no-text', from };
   const source = ctx ? sourceForEmail(email.from, ctx.configs, ctx.rules) : null;
   if (!ctx || !source) return { result: 'unknown-sender', from };
-  if (!email.authentic) return { result: 'not-verified', from, ...authSummary(headers) };
+  if (!email.authentic) return { result: 'not-verified', from, sent: m.labelIds?.includes('SENT') === true, ...authSummary(headers) };
   return { result: canParseEmail(source, ctx.patterns) && parseEmail(source, email, ctx.patterns) ? 'recognised' : 'wording-not-recognised', from };
 }
