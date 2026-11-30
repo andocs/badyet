@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { yearMonth } from "@/lib/domain/dates";
 import { p, noAssumptions, settings, startEvent } from "@/lib/engine/fixtures";
+import { allocateFunds } from "@/lib/engine/funds";
 import { runProjection, type ProjectionInput } from "@/lib/engine/projection";
 import type { BudgetLine, Fund } from "@/lib/engine/types";
 
@@ -54,5 +55,24 @@ describe("savings lines linked to funds", () => {
   it("sends a skipped fund's line to shared savings that month", () => {
     const skipped = { ...input(), forcePlan: null, overrides: [{ month: yearMonth("2027-01"), order: null, pins: {}, skips: ["travel"], overflow: null }] };
     expect(balance(skipped, "travel")).toBe(p(2_000));
+  });
+});
+
+
+describe("bonus savings and a fund fed by its lines", () => {
+  // A new fund with no cap, whose only line is in the second budget.
+  const funds = [fund("emergency", 1, { target: p(5_000) }), fund("trip", 2)];
+  const month = (m: string) => ({ month: yearMonth(m), pool: p(0), bonusSavings: p(20_000) });
+  const trip = (lineOnly: string[], first?: string) =>
+    allocateFunds(funds, {}, [month("2027-01")], first ? [{ month: yearMonth("2027-01"), order: null, pins: {}, skips: [], overflow: first }] : [], null, new Set(lineOnly))[0]!.funds.find((f) => f.fundId === "trip")!;
+
+  it("gives it none, so a budget without its line adds nothing", () => {
+    expect(trip(["trip"]).bonus).toBe(0);
+    expect(trip(["trip"]).balanceAfter).toBe(0);
+  });
+
+  it("gives it bonus savings when it tops up, or when you put it first for a month", () => {
+    expect(trip([]).bonus).toBe(p(15_000));
+    expect(trip(["trip"], "trip").bonus).toBe(p(20_000));
   });
 });

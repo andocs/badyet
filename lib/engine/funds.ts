@@ -166,7 +166,7 @@ export function allocateFunds(
    * bonus savings), never resets, and never makes a step fund wait.
    */
   planFundId: string | null = null,
-  /** Funds fed only by their budget lines: they take nothing from the shared pool. */
+  /** Funds fed only by their budget lines: they take nothing from the shared pool or from bonus savings. */
   lineOnly: ReadonlySet<string> = new Set(),
 ): FundMonth[] {
   const funds = defaultOrder(fundsIn.filter((f) => !f.archived));
@@ -229,8 +229,9 @@ export function allocateFunds(
     let waiting = m.bonusSavings ?? ZERO;
     if (o?.overflow !== "none") {
       const first = general.find((f) => f.id === o?.overflow);
-      // A fixed monthly fund with no cap takes its monthly amount and nothing more, or it would swallow all the bonus savings.
-      const queue = (first ? [first, ...order.filter((x) => x !== first)] : order).filter((f) => !skips.has(f.id) && !(f.rule === "fixed" && !hasTarget(f) && f !== first));
+      // A fixed monthly fund with no cap takes its monthly amount and nothing more, or it would swallow all the bonus savings. A fund fed
+      // by its budget lines takes none either, or a budget without its line would still fill it. Putting either first overrides this.
+      const queue = (first ? [first, ...order.filter((x) => x !== first)] : order).filter((f) => !skips.has(f.id) && (f === first || (!lineOnly.has(f.id) && !(f.rule === "fixed" && !hasTarget(f)))));
       const pour = (f: Fund, upTo: Money | null) => {
         const taken = upTo === null ? waiting : min(waiting, upTo);
         if (taken <= 0) return;

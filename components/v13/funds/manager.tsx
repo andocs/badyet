@@ -219,7 +219,7 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
               <div className="v-row v-sp" style={{ gap: 12 }}>
                 <div>
                   <b>Also top up from shared savings</b>
-                  <div className="v-xs v-muted">{d.topUp ? "It gets its budget lines, then takes shared savings by the fill rule below." : "Off: its budget lines (and bonus savings) are all it gets. The cap below still applies."}</div>
+                  <div className="v-xs v-muted">{d.topUp ? "It gets its budget lines, then takes shared and bonus savings by the fill rule below." : "Off: its budget lines are all it gets, with no shared or bonus savings. The cap below still applies."}</div>
                 </div>
                 <button type="button" className="v-sw" role="switch" aria-checked={d.topUp} aria-label="Also top up from shared savings" onClick={() => set({ topUp: !d.topUp })} />
               </div>

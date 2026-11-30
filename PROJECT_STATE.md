@@ -11,8 +11,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-66 link savings lines to funds
 - **Gate:** waiting
-- **Next action:** Run migration 20261231000100_line_funds.sql, then approve to merge rev/66-fund-link and publish the OTA
-- **User to-do now:** Run supabase/migrations/20261231000100_line_funds.sql in Supabase before rev-66 is merged
+- **Next action:** Approve rev-66 to merge rev/66-fund-link and publish the OTA (migration already run)
+- **User to-do now:** Check the Budget page on the rev-66 preview or approve the publish
 
 ## 3. Execution log
 
@@ -58,6 +58,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 09:31 | rev-65 | Approved; merged; OTA published 0da2b0a2 | e90e958
 - 2026-11-30 09:31 | rev-66 | Mockups: Goes into fund (web 4 screens, phone 4 frames) | a7dddea
 - 2026-11-30 09:46 | rev-66 | Savings lines link to funds (pick or create at line creation, web+phone); linked funds get their line amounts, top-up off by default; forecast follows each budget; comparison card replaced by a Budget picker; 707 web / 189 phone tests; Vercel success | 7fbf724
+- 2026-11-30 09:51 | rev-66 | Gate feedback: migration run; fixed repeated RTO lines on Budget with a second budget (duplicate key); Vercel success | d5532de
 
 ## 4. Open questions
 
