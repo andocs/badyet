@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-67 to 69 published
-- **Gate:** none
-- **Next action:** Wait for the user's next request; if the phone still times out, read the new logs (http-refused says why a request was rejected)
-- **User to-do now:** Force-close and reopen the phone app twice to get the update; check load speed, email timing and the merged transfer rows
+- **Active slice / milestone:** rev-70 capture diagnostics
+- **Gate:** waiting
+- **Next action:** User checks Gmail status + notification access; then publish rev/70 logging or roll the phone back to rev-66 update
+- **User to-do now:** Run supabase/migrations/20261231000000_refunds.sql; check Gmail card; toggle notification access off and on
 
 ## 3. Execution log
 
@@ -52,6 +52,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 11:02 | rev-68 | Load timeouts: loaders waited through up to 11 sequential request rounds (3 added by rev-66); now 1-3, guarded by lib/test/load-rounds.test.ts; 25s limit, no restart while requests move; 4xx reason logged; two 400s on transactions still unexplained; 723 web / 199 phone tests; Vercel success | 9f58be6
 - 2026-11-30 11:08 | rev-69 | Confirmed transfers show as one row (web+phone); Split into two sends both to To check (app-made side removed), pair_skip stops re-matching; needs migration 20261231000200_pair_skip.sql; 730 web / 199 phone tests; Vercel success | 5afd2da
 - 2026-11-30 11:18 | rev-69 | Published rev-67 to 69: merged to main (Vercel success), OTA group 2c5e1c9a on runtime 1.1.0; migration run by user; merged rev branches deleted (local and remote) | 12a3bd4
+- 2026-11-30 21:20 | rev-70 | Report: no notifications/emails read after rev-67..69. Log shows empty queue; refunds migration (rev-63) never applied (42703 refund_of). Added capture diagnostics on rev/70, not published | 6396f9e
 
 ## 4. Open questions
 
