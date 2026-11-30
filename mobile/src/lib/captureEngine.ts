@@ -1,4 +1,4 @@
-import { drainQueue } from '@modules/notification-listener';
+import { drainQueue, isAccessGranted } from '@modules/notification-listener';
 import * as Crypto from 'expo-crypto';
 import 'expo-sqlite/localStorage/install';
 import { useSyncExternalStore } from 'react';
@@ -211,7 +211,12 @@ export async function resolveHeld(args: {
 
 const captureDeps: RunDeps = {
   loadContext,
-  drain: drainQueue,
+  drain: () => {
+    const queued = drainQueue();
+    // How many alerts were waiting, never what they said.
+    if (queued.length > 0) diag('queue', { n: queued.length, gmailApp: queued.filter((q) => q.package === 'com.google.android.gm').length });
+    return queued;
+  },
   readHeld: () => read<Held[]>(HELD_KEY, []),
   writeHeld: (h) => write(HELD_KEY, h),
   enqueue: async (row) => {
@@ -315,6 +320,22 @@ async function fileWaiting(opts: { source: RunSource; send: () => Promise<void> 
   return s;
 }
 
+/** Whether Android lets the app read notifications, for the log. */
+function notificationAccess(): string {
+  try {
+    return isAccessGranted() ? 'on' : 'off';
+  } catch {
+    return 'unknown';
+  }
+}
+
+/** What the last Gmail check came to, for the log: counts and the reason it stopped, never anything from an email. */
+function gmailOutcome(g: CaptureStatus['gmail']): Record<string, string | number | boolean> {
+  if (!g) return { status: 'none' };
+  if (g.status === 'ok') return { status: g.status, checked: g.checked, found: g.found, ignored: g.ignored, skipped: g.skipped, unverified: g.unverified ?? 0 };
+  return g.status === 'error' ? { status: g.status, why: g.message.slice(0, 80) } : { status: g.status };
+}
+
 let running = false;
 let runningSince = 0;
 /** A cycle that has not finished in this long is stuck on something that never answered; the next call may start fresh. */
@@ -339,7 +360,7 @@ export async function requestCapture(opts: { forceGmail: boolean; source: RunSou
   }
   running = true;
   runningSince = Date.now();
-  diag('capture-start', { src: opts.source });
+  diag('capture-start', { src: opts.source, access: notificationAccess() });
   let added = 0;
   // What the last pass did with what it read, so the log can tell a held capture from an ignored or skipped one.
   let last: { held: number; skipped: number; ignored: number } | null = null;
@@ -373,7 +394,7 @@ export async function requestCapture(opts: { forceGmail: boolean; source: RunSou
         // A slow check carries on filing; one more pass when it ends matches what it filed late.
         if (!finished) void check.then(() => requestCapture({ forceGmail: false, source: opts.source, send: opts.send }));
         const g = status.gmail;
-        diag('gmail-done', { ms: Date.now() - gAt, unverified: g?.status === 'ok' ? (g.unverified ?? 0) : 0 });
+        diag('gmail-done', { ms: Date.now() - gAt, ...gmailOutcome(g) });
       }
       await file();
       added += pass.added;
