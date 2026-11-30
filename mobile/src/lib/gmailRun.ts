@@ -1,6 +1,6 @@
 import { decide } from '@/lib/capture/decide';
 import { senderAddress } from '@/lib/capture/sender';
-import { canParseEmail, gmailQuery, parseEmail, readEmail, sourceForEmail, type GmailMessage } from '@/lib/capture/email';
+import { gmailQuery, parseEmail, readEmail, sourceForEmail, type GmailMessage } from '@/lib/capture/email';
 import { isRepeat, remember, type Recent } from '@/lib/capture/recent';
 import { dedupeKey } from '@/lib/capture/row';
 import type { Held, RunContext } from './captureRun';
@@ -65,7 +65,7 @@ export async function runGmail(d: GmailDeps): Promise<GmailResult> {
     if (address) senders[address] = (senders[address] ?? 0) + 1;
     const source = email && address ? sourceForEmail(email.from, ctx.configs, ctx.rules) : null;
     const cfg = source ? ctx.configs.find((c) => c.source === source) : undefined;
-    if (!email || !source || !cfg || !canParseEmail(source, ctx.patterns)) {
+    if (!email || !source || !cfg) {
       out.ignored += 1;
       seen.add(id);
       continue;

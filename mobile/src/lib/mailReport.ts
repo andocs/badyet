@@ -1,5 +1,5 @@
 import { decide } from '@/lib/capture/decide';
-import { canParseEmail, gmailQuery, parseEmail, readEmail, sourceForEmail, type GmailMessage } from '@/lib/capture/email';
+import { gmailQuery, parseEmail, readEmail, sourceForEmail, type GmailMessage } from '@/lib/capture/email';
 import { dedupeKey } from '@/lib/capture/row';
 import { senderAddress } from '@/lib/capture/sender';
 import { formatPesos, money } from '@/lib/domain/money';
@@ -44,7 +44,7 @@ async function judge(m: GmailMessage, ctx: RunContext, d: ReportDeps): Promise<{
     const a = authSummary(m.payload?.headers);
     return no(`Refused: Gmail did not verify the sender. Checked by ${a.server}${a.checks ? `: ${a.checks}` : ''}.`);
   }
-  const parsed = canParseEmail(source, ctx.patterns) ? parseEmail(source, email, ctx.patterns) : null;
+  const parsed = parseEmail(source, email, ctx.patterns);
   if (!parsed) return no(`Sender accepted (${source}), but the amount could not be read from this wording. It needs a message pattern or a new reader; rules only decide how it is filed.`);
   const cfg = ctx.configs.find((c) => c.source === source);
   const address = senderAddress(email.from)!;
