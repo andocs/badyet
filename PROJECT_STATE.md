@@ -9,13 +9,14 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-66 line sheets + forecast fixes
-- **Gate:** waiting
-- **Next action:** Check the preview, then approve to merge rev/66-fund-link and publish the OTA (migration already run)
-- **User to-do now:** Try the new add-line sheets and the Forecast picker on the preview or local run
+- **Active slice / milestone:** rev-66 published
+- **Gate:** none
+- **Next action:** Wait for the user's next request
+- **User to-do now:** Force-close and reopen the phone app twice to get the rev-66 update; edit each savings line to pick its fund
 
 ## 3. Execution log
 
+- earlier: 15 events (2026-11-26 to 2026-11-29) covering rev-59, cleanup, rev-60, rev-61, rev-62, rev-63
 - earlier: 15 events (2026-11-26 to 2026-11-26) covering rev-52, rev-53, rev-54, rev-47..54, rev-55, rev-56, rev-56..57, rev-58, cleanup, rev-59
 - earlier: 15 events (2026-11-25 to 2026-11-26) covering rev-45, budget hero, rev-46, rev-47, rev-48, rev-49, rev-50, rev-51
 - earlier: 15 events (2026-11-25 to 2026-11-25) covering apk, rev-39, rev-40, rev-41, rev-42, rev-43, rev-45, rev-44
@@ -36,21 +37,6 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering slice-6, slice-7, slice-8, slice-9, phase3, rev-1, rev-2, rev-3, rev-4
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering phase1, slice-1, slice-2, slice-3, slice-4, slice-5
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering Phase 1, Phase 1 / Gate 1, phase1
-- 2026-11-26 21:01 | rev-59 | Mockup updated: other-side source choice, won't-pair result, demo switch out of step 5. Awaiting approval. | -
-- 2026-11-26 21:17 | rev-59 | Built unified Rules editor (web + phone), one-account fix, repeat-entry safeguard, Inbox Other account, sample and other-side tests. Checks, builds, Vercel PASS. Not tried on a signed-in page or a phone. No migration. | 64572ee
-- 2026-11-26 21:22 | rev-59 | Approved. Merged to main (88b0bf8); OTA published (group 87e576dd). No migration. | 88b0bf8
-- 2026-11-26 21:24 | cleanup | Deleted merged rev/59 branches, local and on GitHub; only main remains. | -
-- 2026-11-27 09:16 | rev-60 | Lending mockups (web 5 screens, phone 5 frames), design check clean | aa2e224
-- 2026-11-27 09:31 | rev-60 | Lending and Others built on web and phone; web 621 tests, phone 185, build and Android bundle pass | d259693
-- 2026-11-27 09:38 | rev-60 | Approved; migration applied (user); merged to main; OTA published fc2d446b | 78e8f1f
-- 2026-11-27 10:00 | rev-61 | Form control standard: ~45 browser dropdowns and all date fields replaced (web), phone dates and months picked; standard written under Decisions + test. Checks PASS | 00331f9
-- 2026-11-27 10:15 | rev-61 | Approved; merged to main; OTA published 8d183eea | 2657270
-- 2026-11-27 10:27 | rev-62 | Loan items editable from All activity (web+phone), loan kept in step; Take it from shows full Wants total incl RTO. Checks PASS (639/185) | d61c12e
-- 2026-11-27 10:35 | rev-62 | Approved; merged to main; OTA published 8f1072f7; rev/60-62 branches deleted | b4ceca2
-- 2026-11-29 10:01 | rev-63 | Duplicate fixes built (not merged): cross-app notification repeat within 3 min, memory = window, Rules preview applies duplicate rule. Checks PASS 650/185. Refunds decided: lower spending in cutoff of arrival; auto-file clear matches | d6b4b14
-- 2026-11-29 10:03 | rev-63 | Refund and rule-account mockups (web 4 screens, phone 4 frames), design check clean | febad60
-- 2026-11-29 10:15 | rev-63 | Refunds (web+phone), hold+reversal cancels, auto-file clear match, rule accounts + Refund kind, Grab receipt test data replaced. Checks PASS web 663, phone 185, build, bundle | cb1d317
-- 2026-11-29 10:25 | rev-63 | Approved; migration applied (user); merged to main; OTA published 80f4a4fb | 72cac57
 - 2026-11-29 10:39 | rev-64 | Security fixes built locally. Checks PASS (web 685, phone 189, build, bundle). Dependabot alerts on; main protected against force push and deletion. | -
 - 2026-11-29 10:42 | rev-64 | Approved (no APK yet); merged; OTA published d6b5e163; Dependabot: 10 fixed, 1 moderate open (Expo build tool) | eb6ff64
 - 2026-11-30 09:17 | rev-65 | Fix: settle prompt returned with a second budget (page read the plan copy of the contingency line); pool funding follows the budget in force. Checks PASS 688/189 | 2f79901
@@ -61,6 +47,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 09:51 | rev-66 | Gate feedback: migration run; fixed repeated RTO lines on Budget with a second budget (duplicate key); Vercel success | d5532de
 - 2026-11-30 10:04 | rev-66 | Fixed: line-fed funds no longer take bonus savings (a fund only in the second budget was filled under the normal one). Mockups: per-group add-line sheet + forecast dropdown placement (A hero, B chart); Vercel success | 7d7c525
 - 2026-11-30 10:20 | rev-66 | Built approved add-line sheets (one per group, separate 1st/2nd amounts, web+phone); forecast picker in hero with Pip kept, chart unchanged; plan choices keep to plan dates; line-fed funds count bonuses in months with a line; Pip smile centred; 718 web / 189 phone tests; Vercel success | 0b2e1f2
+- 2026-11-30 10:24 | rev-66 | Approved and published: merged to main (Vercel success), OTA group d3234295 on runtime 1.1.0 | 86e69ca
 
 ## 4. Open questions
 
