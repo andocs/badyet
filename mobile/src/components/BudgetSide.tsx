@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { planFor } from '@/lib/budget/plans';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BudgetData } from '@/lib/budget/load';
-import { poolBalanceNow, poolExcess } from '@/lib/budget/pools';
+import { lineInBudget, poolBalanceNow, poolExcess, settledDays } from '@/lib/budget/pools';
 import type { IsoDate } from '@/lib/domain/dates';
 import { cutoffOfficeDays, settleRows } from '@/lib/budget/rto';
 import { money, parsePesos, type Money } from '@/lib/domain/money';
@@ -19,7 +20,6 @@ import { fonts, useTheme } from '~/lib/theme';
 
 type Result = { ok: true } | { error: string };
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const SETTLED_KIND: Record<string, string> = { settle_to_pool: 'pool', settle_to_wants: 'Wants', settle_to_savings: 'savings', over_from_wants: 'Wants', over_from_excess: 'pool excess' };
 const COLORS = ['#34d399', '#7fa8ff', '#f6c453', '#c4a0ff', '#5cd0e6', '#f28bc8', '#ff8a8a', '#93a5bd'];
 
 type Open =
@@ -56,20 +56,20 @@ export function BudgetSide({ data, nowRun, onChanged }: { data: BudgetData; nowR
   const cutoffKey = data.period.which === 1 ? 'first' : 'second';
   const settings = cutoffSettingsFromPaydays(data.paydays.first, data.paydays.second);
   const period = { start: data.period.start, end: data.period.end };
-  const contLine = data.lines.find((l) => l.kind === 'rto_contingency') ?? null;
+  // The budget in force this cutoff: its copy of a line is what funds that line's pool now.
+  const inForce = planFor(data.plans, data.period.month, cutoffKey);
+  const lineNow = (id: string | null) => lineInBudget(data.lines, id, inForce)?.id ?? id;
   const amountOf = (id: string | null) => (id ? (nowRun.budget.lines.find((l) => l.lineId === id)?.[cutoffKey] ?? 0) : 0);
   const days = cutoffOfficeDays(period, data.officeDays, data.overrides);
   const usualCount = usualOfficeDays(period, data.officeDays);
   const dayBudget = rtoDayBudget(nowRun.budget.rtoTotal[cutoffKey], usualCount);
 
   const pools = data.pools.map((p) => {
-    const perCutoff = money(amountOf(p.lineId));
+    const perCutoff = money(amountOf(lineNow(p.lineId)));
     const balance = poolBalanceNow({ createdOn: p.createdOn, today: data.today, settings, perCutoff, entries: p.entries });
     return { p, perCutoff, balance, excess: poolExcess(balance, p.keepUpTo) };
   });
-  const cont = contLine ? pools.find((x) => x.p.lineId === contLine.id) : undefined;
-  const settled = new Map<string, string>();
-  for (const e of cont?.p.entries ?? []) if (SETTLED_KIND[e.kind]) settled.set(e.occurredOn, SETTLED_KIND[e.kind]!);
+  const settled: ReadonlyMap<string, string> = settledDays(data.pools);
   const rows = settleRows({ days, spendByDay: data.spendByDay, dayBudget, settledDays: new Set(settled.keys()), today: data.today });
   const catView = data.categories.map((x) => ({ ...x, lines: data.lines.filter((l) => l.categoryId === x.id).length }));
 

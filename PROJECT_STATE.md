@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-64 security fixes (done)
+- **Active slice / milestone:** rev-65 office-day settle with a second budget
 - **Gate:** none
-- **Next action:** Check Gmail on the phone: real bank emails must still be read; build a new APK later to turn Android backup off
+- **Next action:** Fix settle prompt and pool funding when a second budget exists
 - **User to-do now:** Force-close and reopen the phone app twice; Check Gmail now; turn off Email sign-in in Supabase; turn on two-step sign-in; APK later
 
 ## 3. Execution log
@@ -211,6 +211,8 @@ Never use the browser's or a typed stand-in where one of these exists. lib/ui-st
 ## Run & verify guide (detected by Scout, kept current)
 
 Mobile (planned): cd mobile; npm install; npx expo start (dev client); npm test (vitest/jest for parsers and queue); eas build -p android --profile preview (APK). Env: EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY. Web unchanged: npm run dev, test, lint, build.
+
+Web tests (Windows): start from `cd "D:/projects/badyet"` with a capital D. With a lower-case drive letter, Vitest 4 loads twice and every file fails with "Cannot read properties of undefined (reading 'config')".
 
 ## Slice handoffs (what the user does after each slice)
 

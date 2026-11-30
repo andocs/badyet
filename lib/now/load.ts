@@ -1,4 +1,5 @@
 import { loadReimbursements, reimbursementOverrides } from "@/lib/budget/reimburse";
+import { settledDays } from "@/lib/budget/pools";
 import { loadLending } from "@/lib/lending/load";
 import { cutoffDraws, draws, dueLoans, type Loan } from "@/lib/lending/model";
 import { monthEditsOf } from "@/lib/pay/month-edits";
@@ -224,7 +225,7 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
     days,
     spendByDay,
     dayBudget,
-    settledDays: new Set(poolEntries.filter((e) => ["settle_to_pool", "settle_to_wants", "settle_to_savings", "over_from_wants", "over_from_excess"].includes(e.kind)).map((e) => e.occurred_on)),
+    settledDays: new Set<string>(settledDays([{ entries: poolEntries.map((e) => ({ kind: e.kind, occurredOn: e.occurred_on as IsoDate })) }]).keys()),
     today,
   }).filter((r) => !r.settled).length;
 

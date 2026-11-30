@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { lineInBudget, normalContingency, settledDays } from "@/lib/budget/pools";
+import { planFor } from "@/lib/budget/plans";
 import { cutoffText, monthFlag } from "@/lib/budget/view";
 import { buildBudgetScreen, monthLabel, TIGHT, type BudgetScreen } from "@/lib/budget/screen";
 import { loadBudget, type BudgetData } from "@/lib/budget/load";
@@ -197,7 +199,11 @@ function FutureYears({ year, thisYear, month, run, without, cmp, link, groupsLis
 function Side({ data, nowRun, cutoffKey }: { data: BudgetData; nowRun: ProjectionMonth; cutoffKey: "first" | "second" }) {
   const settings = cutoffSettingsFromPaydays(data.paydays.first, data.paydays.second);
   const period = { start: data.period.start, end: data.period.end };
-  const contLine = data.lines.find((l) => l.kind === "rto_contingency") ?? null;
+  const normalCont = normalContingency(data.lines);
+  // The budget in force this cutoff: its copy of a line is what funds that line's pool now.
+  const inForce = planFor(data.plans, data.period.month, cutoffKey);
+  const lineNow = (id: string | null) => lineInBudget(data.lines, id, inForce)?.id ?? id;
+  const contLine = data.lines.find((l) => l.id === lineNow(normalCont?.id ?? null)) ?? null;
   const amountOf = (id: string | null) => (id ? (nowRun.budget.lines.find((l) => l.lineId === id)?.[cutoffKey] ?? 0) : 0);
   const days = cutoffOfficeDays(period, data.officeDays, data.overrides);
   const usualCount = usualOfficeDays(period, data.officeDays);
@@ -205,14 +211,12 @@ function Side({ data, nowRun, cutoffKey }: { data: BudgetData; nowRun: Projectio
   const extra = days.filter((d) => d.extra).length;
 
   const pools = data.pools.map((p) => {
-    const perCutoff = money(amountOf(p.lineId));
+    const perCutoff = money(amountOf(lineNow(p.lineId)));
     const balance = poolBalanceNow({ createdOn: p.createdOn, today: data.today, settings, perCutoff, entries: p.entries });
     return { p, perCutoff, balance, excess: poolExcess(balance, p.keepUpTo) };
   });
-  const cont = contLine ? pools.find((x) => x.p.lineId === contLine.id) : undefined;
-  const settleKinds: Record<string, string> = { settle_to_pool: "contingency pool", settle_to_wants: "Wants", settle_to_savings: "savings", over_from_wants: "Wants", over_from_excess: "contingency excess" };
-  const settled = new Map<string, string>();
-  for (const e of cont?.p.entries ?? []) if (settleKinds[e.kind]) settled.set(e.occurredOn, settleKinds[e.kind]!);
+  const cont = normalCont ? pools.find((x) => x.p.lineId === normalCont.id) : undefined;
+  const settled: ReadonlyMap<string, string> = settledDays(data.pools);
   const rows = settleRows({ days, spendByDay: data.spendByDay, dayBudget, settledDays: new Set(settled.keys()), today: data.today });
 
 
