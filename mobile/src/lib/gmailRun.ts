@@ -22,6 +22,10 @@ export interface GmailDeps {
   writeRecent?: (recent: Recent[]) => void;
   /** Called once at the end with how many emails each sender (lowercase address) sent in this run, for the Rules page's sender picker. */
   noteSenders?: (counts: Record<string, number>) => void;
+  /** Takes a turn at the saved lists, so filing and reading do not save over each other. */
+  turn?: (step: () => void) => Promise<void>;
+  /** Called after each email that is kept, before the next is read, so it is filed at once. */
+  onFound?: () => Promise<void>;
 }
 
 export type GmailResult =
@@ -36,8 +40,9 @@ const MAX_HELD = 200;
 
 /**
  * Looks at recent email from your enabled sources and adds what it understands to the held list. The normal capture run then
- * places those items (account, duplicate check, send). Message ids are remembered so an email is read once; only parsed facts
- * are kept, never the email text. A network or sign-in error stops the run and leaves everything as it was.
+ * places those items (account, duplicate check, send), straight after each one when `onFound` is given. Message ids are remembered
+ * so an email is read once; only parsed facts are kept, never the email text. A network or sign-in error stops the run: what was
+ * already read stays saved, and the rest is read next time.
  */
 export async function runGmail(d: GmailDeps): Promise<GmailResult> {
   const ctx = await d.loadContext();
@@ -49,9 +54,10 @@ export async function runGmail(d: GmailDeps): Promise<GmailResult> {
 
   const seen = new Set(d.readSeen());
   const ids = (await d.list(token, query)).filter((id) => !seen.has(id)).slice(0, MAX_PER_RUN);
-  const held = d.readHeld();
-  const known = new Set(held.map((h) => h.hash));
-  let recent = d.readRecent?.() ?? [];
+  const turn = d.turn ?? (async (step: () => void) => step());
+  // The lists are read fresh each time: filing changes them between two emails.
+  const markSeen = (id: string) => d.writeSeen([...new Set([...d.readSeen(), id])].slice(-MAX_SEEN));
+  const known = new Set<string>();
   const out = { checked: ids.length, found: 0, ignored: 0, skipped: 0 };
   const senders: Record<string, number> = {};
 
@@ -65,43 +71,48 @@ export async function runGmail(d: GmailDeps): Promise<GmailResult> {
     if (address) senders[address] = (senders[address] ?? 0) + 1;
     const source = email && address ? sourceForEmail(email.from, ctx.configs, ctx.rules) : null;
     const cfg = source ? ctx.configs.find((c) => c.source === source) : undefined;
-    if (!email || !source || !cfg || !canParseEmail(source, ctx.patterns)) {
+    const parsed = email && source && cfg && canParseEmail(source, ctx.patterns) ? parseEmail(source, email, ctx.patterns) : null;
+    if (!email || !source || !cfg || !parsed) {
       out.ignored += 1;
-      seen.add(id);
-      continue;
-    }
-    const parsed = parseEmail(source, email, ctx.patterns);
-    if (!parsed) {
-      out.ignored += 1;
-      seen.add(id);
+      await turn(() => markSeen(id));
       continue;
     }
     const decision = decide({ source, amount: parsed.amount, direction: parsed.direction, text: `${email.subject} ${email.text}`, channel: 'email', from: address! }, cfg, ctx.rules);
     if (!decision.keep) {
       out.skipped += 1;
-      seen.add(id);
+      await turn(() => markSeen(id));
       continue;
     }
     // When the transaction happened comes from inside the email; the time the email was sent or received can trail it by a long while.
     const at = parsed.occurredAt ?? email.postTime;
     const hash = await d.hash(dedupeKey(parsed, at));
-    // The phone alert for the same movement already came (placed, held or dropped), so this email adds nothing.
-    if (isRepeat(recent, 'import', parsed, at, ctx.dedupe)) {
-      out.skipped += 1;
-    } else if (!known.has(hash)) {
-      known.add(hash);
-      recent = remember(recent, 'import', parsed, at, Date.now(), { windowMin: ctx.dedupe?.windowMin });
-      held.push({ parsed, postTime: at, decision, hash, origin: 'import' });
-      out.found += 1;
-    } else {
-      out.skipped += 1;
+    let kept = false;
+    await turn(() => {
+      // Another check running at the same time may have read this one already.
+      if (d.readSeen().includes(id)) return;
+      const recent = d.readRecent?.() ?? [];
+      const held = d.readHeld();
+      // The phone alert for the same movement already came (placed, held or dropped), so this email adds nothing.
+      if (isRepeat(recent, 'import', parsed, at, ctx.dedupe) || known.has(hash) || held.some((h) => h.hash === hash)) {
+        out.skipped += 1;
+      } else {
+        known.add(hash);
+        d.writeRecent?.(remember(recent, 'import', parsed, at, Date.now(), { windowMin: ctx.dedupe?.windowMin }));
+        d.writeHeld([...held, { parsed, postTime: at, decision, hash, origin: 'import' as const }].slice(-MAX_HELD));
+        out.found += 1;
+        kept = true;
+      }
+      markSeen(id);
+    });
+    if (kept) {
+      try {
+        await d.onFound?.();
+      } catch {
+        // It stays on the held list, and the run that follows files it.
+      }
     }
-    seen.add(id);
   }
 
-  d.writeRecent?.(recent);
-  d.writeHeld(held.slice(-MAX_HELD));
-  d.writeSeen([...seen].slice(-MAX_SEEN));
   try {
     if (Object.keys(senders).length > 0) d.noteSenders?.(senders);
   } catch {

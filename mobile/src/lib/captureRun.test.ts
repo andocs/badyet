@@ -36,6 +36,13 @@ function setup(over: { ctx?: Partial<RunContext> | null; queue?: CapturedNotific
 }
 
 describe('runCapture', () => {
+  it('reports bank and wallet alerts, not the Gmail app or other apps', async () => {
+    const t = setup({ queue: [GCASH_PAID, note('com.google.android.gm', '', ''), note('com.example.chat', 'Hi', 'hello')] });
+    let alerts = 0;
+    await runCapture({ ...t.deps, onAlert: () => void (alerts += 1) });
+    expect(alerts).toBe(1);
+  });
+
   it('turns a GCash payment into a pending expense in the GCash account, fee included', async () => {
     const t = setup({ queue: [GCASH_PAID] });
     expect(await runCapture(t.deps)).toEqual({ added: 1, held: 0, skipped: 0, ignored: 0 });

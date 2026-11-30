@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-66 published
+- **Active slice / milestone:** rev-67 file emails at once + second Gmail check
 - **Gate:** none
-- **Next action:** Wait for the user's next request
-- **User to-do now:** Force-close and reopen the phone app twice to get the rev-66 update; edit each savings line to pick its fund
+- **Next action:** Build fixes 1 and 3, then gate
+- **User to-do now:** None right now
 
 ## 3. Execution log
 

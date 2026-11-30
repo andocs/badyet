@@ -8,7 +8,8 @@ import { buildRow, type AccountLite, type TxnInsert } from '@/lib/capture/row';
 import { ensureTransferCategory } from '@/lib/capture/transfer-category';
 import { applyAllowlist } from './allowlist';
 import { loadCapture } from './capture';
-import { runCapture, type Held, type RunContext, type RunDeps } from './captureRun';
+import { runCapture, type Held, type RunContext, type RunDeps, type RunSummary } from './captureRun';
+import { createRecheck, createTurns } from './captureTiming';
 import { getMessage, GmailAuthError, listMessageIds } from './gmail';
 import { dropGmailToken, gmailToken } from './googleAuth';
 import { runGmail, type GmailResult } from './gmailRun';
@@ -141,6 +142,13 @@ async function claimLeg(id: string, key: string): Promise<void> {
   await supabase.from('transactions').update({ dedupe_hash: key }).eq('id', id).is('dedupe_hash', null);
 }
 
+const turn = createTurns();
+const recheck = createRecheck();
+/** For the current pass and its Gmail check: what it has filed from email, and the other halves made along the way. */
+const filedFromEmail = new Set<string>();
+const madeInCheck: MadeLeg[] = [];
+let checksInFlight = 0;
+
 /** The same money movement already recorded within 3 minutes in the same account (the phone alert usually comes first). */
 async function isDuplicate(row: TxnInsert): Promise<boolean> {
   const at = Date.parse(row.occurred_at);
@@ -151,8 +159,10 @@ async function isDuplicate(row: TxnInsert): Promise<boolean> {
     .eq('amount', row.amount)
     .gte('occurred_at', new Date(at - 180_000).toISOString())
     .lte('occurred_at', new Date(at + 180_000).toISOString())
-    .limit(1);
-  return (data?.length ?? 0) > 0;
+    .limit(20);
+  // Emails are now sent one at a time. What this same Gmail check already filed from email is a different message, as it was
+  // when they were all sent together.
+  return (data ?? []).some((x) => !filedFromEmail.has((x as { id: string }).id));
 }
 
 /**
@@ -167,8 +177,7 @@ export async function resolveHeld(args: {
   categoryId?: string | null;
   send?: () => Promise<void> | void;
 }): Promise<void> {
-  const all = read<Held[]>(HELD_KEY, []);
-  const h = all.find((x) => x.hash === args.hash);
+  const h = read<Held[]>(HELD_KEY, []).find((x) => x.hash === args.hash);
   if (!h) return;
   if (args.accountId) {
     const parsed = args.other ? { ...h.parsed, counterparty: args.other.name } : h.parsed;
@@ -184,9 +193,11 @@ export async function resolveHeld(args: {
     // The other account gets its half too (sent after the first, in order), so a card payment lowers what the card owes.
     if (args.other) await outbox.add(counterLeg(row, args.other.id, Crypto.randomUUID()));
   }
-  const rest = all.filter((x) => x.hash !== args.hash);
-  write(HELD_KEY, rest);
-  setStatus({ held: rest.length, heldItems: rest });
+  await turn(() => {
+    const rest = read<Held[]>(HELD_KEY, []).filter((x) => x.hash !== args.hash);
+    write(HELD_KEY, rest);
+    setStatus({ held: rest.length, heldItems: rest });
+  });
   // Answered here: it is no longer waiting on the web either.
   try {
     await supabase.from('held_captures').delete().eq('hash', args.hash);
@@ -203,7 +214,11 @@ const captureDeps: RunDeps = {
   drain: drainQueue,
   readHeld: () => read<Held[]>(HELD_KEY, []),
   writeHeld: (h) => write(HELD_KEY, h),
-  enqueue: (row) => outbox.add(row),
+  enqueue: async (row) => {
+    await outbox.add(row);
+    if (checksInFlight > 0 && row.source === 'import') filedFromEmail.add(row.id);
+  },
+  madeHere: madeInCheck,
   hash,
   newId: () => Crypto.randomUUID(),
   transferCategoryId: () => ensureTransferCategory(supabase).catch(() => null),
@@ -229,9 +244,12 @@ async function noteSenders(counts: Record<string, number>): Promise<void> {
   } catch {}
 }
 
-async function checkGmail(): Promise<void> {
+async function checkGmail(onFound: () => Promise<void>): Promise<void> {
+  checksInFlight += 1;
   try {
     const r = await runGmail({
+      turn: (step) => turn(step),
+      onFound,
       loadContext,
       token: gmailToken,
       list: (t, q) => listMessageIds(t, q),
@@ -260,7 +278,41 @@ async function checkGmail(): Promise<void> {
       if (read<boolean>(GMAIL_ON_KEY, false)) setReconnect(true);
     }
     setStatus({ gmail: { status: 'error', message: e instanceof Error ? e.message : 'Could not check Gmail.', at: Date.now() } });
+  } finally {
+    checksInFlight -= 1;
   }
+}
+
+/** Filed items not yet checked for transfers and refunds. */
+let unmatched = 0;
+/** When the latest look at Gmail started, which the second look is timed from. */
+let lookedAt = 0;
+
+/**
+ * Files what is waiting (held items, then new notifications), keeps the web's held list in step and sends. It runs after each
+ * email as it is read, and once more at the end of a pass.
+ */
+async function fileWaiting(opts: { source: RunSource; send: () => Promise<void> }): Promise<RunSummary> {
+  // The turn lasts until the work really ends, even when this stops waiting for it, so two filings never overlap.
+  const step = turn(async () => {
+    const done = await runCapture({
+      ...captureDeps,
+      onAlert: () => recheck.arm(lookedAt || Date.now(), () => requestCapture({ forceGmail: true, source: opts.source, send: opts.send })),
+    });
+    // The web shows held captures too, so keep the table and this list in line (answered on the web leaves here; new ones go up).
+    try {
+      await syncHeld(supabase, { read: () => read<Held[]>(HELD_KEY, []), write: (h) => write(HELD_KEY, h), readSynced: () => read<string[]>(HELD_SYNCED_KEY, []), writeSynced: (x) => write(HELD_SYNCED_KEY, x) });
+    } catch {}
+    return done;
+  });
+  const s = (await withLimit(step, 60_000, 'run-capture')) ?? { added: 0, held: read<Held[]>(HELD_KEY, []).length, skipped: 0, ignored: 0 };
+  const heldNow = read<Held[]>(HELD_KEY, []);
+  setStatus({ held: heldNow.length, heldItems: heldNow });
+  if (s.added > 0) {
+    unmatched += s.added;
+    await withLimit(opts.send(), 30_000, 'send');
+  }
+  return s;
 }
 
 let running = false;
@@ -270,9 +322,13 @@ const STUCK_CYCLE_MS = 3 * 60_000;
 let again = false;
 let againForce = false;
 
+/** Resolves when the second look that follows a bank or wallet alert has run, or at once when none is waiting. */
+export const recheckDone = (): Promise<void> => recheck.done();
+
 /**
  * One capture cycle: Gmail (when due or forced), then the listener queue, then sending and pairing.
  * Safe to call from anywhere at any time: if a cycle is already running it asks for one more pass and returns.
+ * Each email is filed as soon as it is read, and a bank or wallet alert earns one more look at Gmail shortly after.
  */
 export async function requestCapture(opts: { forceGmail: boolean; source: RunSource; send: () => Promise<void> }): Promise<void> {
   if (running && Date.now() - runningSince > STUCK_CYCLE_MS) running = false;
@@ -291,24 +347,39 @@ export async function requestCapture(opts: { forceGmail: boolean; source: RunSou
     let force = opts.forceGmail;
     do {
       again = false;
+      // A new pass starts clean, unless a slow Gmail check is still filing.
+      if (checksInFlight === 0) {
+        filedFromEmail.clear();
+        madeInCheck.length = 0;
+      }
+      // What was filed during this pass, whether while reading Gmail or after.
+      const pass = { added: 0, held: 0, skipped: 0, ignored: 0 };
+      const file = async () => {
+        const s = await fileWaiting(opts);
+        pass.added += s.added;
+        pass.held = s.held;
+        pass.skipped += s.skipped;
+        pass.ignored += s.ignored;
+      };
       if (force || Date.now() - read<number>(GMAIL_LAST_KEY, 0) > GMAIL_EVERY_MS) {
         write(GMAIL_LAST_KEY, Date.now());
         const gAt = Date.now();
-        await withLimit(checkGmail(), 45_000, 'gmail');
+        lookedAt = gAt;
+        let finished = false;
+        const check = checkGmail(file).finally(() => {
+          finished = true;
+        });
+        await withLimit(check, 45_000, 'gmail');
+        // A slow check carries on filing; one more pass when it ends matches what it filed late.
+        if (!finished) void check.then(() => requestCapture({ forceGmail: false, source: opts.source, send: opts.send }));
         const g = status.gmail;
         diag('gmail-done', { ms: Date.now() - gAt, unverified: g?.status === 'ok' ? (g.unverified ?? 0) : 0 });
       }
-      const s = (await withLimit(runCapture(captureDeps), 60_000, 'run-capture')) ?? { added: 0, held: read<Held[]>(HELD_KEY, []).length, skipped: 0, ignored: 0 };
-      // The web shows held captures too, so keep the table and this list in line (answered on the web leaves here; new ones go up).
-      try {
-        await syncHeld(supabase, { read: () => read<Held[]>(HELD_KEY, []), write: (h) => write(HELD_KEY, h), readSynced: () => read<string[]>(HELD_SYNCED_KEY, []), writeSynced: (x) => write(HELD_SYNCED_KEY, x) });
-      } catch {}
-      const heldNow = read<Held[]>(HELD_KEY, []);
-      setStatus({ held: heldNow.length, heldItems: heldNow });
-      added += s.added;
-      last = { held: s.held, skipped: s.skipped, ignored: s.ignored };
-      if (s.added > 0) {
-        await withLimit(opts.send(), 30_000, 'send');
+      await file();
+      added += pass.added;
+      last = { held: pass.held, skipped: pass.skipped, ignored: pass.ignored };
+      if (unmatched > 0) {
+        unmatched = 0;
         await withLimit(pairRecent(supabase), 30_000, 'pair');
         // After pairing, so money that is the other side of your own move is never taken for a refund.
         await withLimit(fileRefunds(supabase), 30_000, 'refunds');

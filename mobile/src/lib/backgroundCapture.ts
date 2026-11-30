@@ -1,7 +1,7 @@
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import { AppRegistry } from 'react-native';
-import { requestCapture, type RunSource } from './captureEngine';
+import { recheckDone, requestCapture, type RunSource } from './captureEngine';
 import { diag } from './diag';
 import './diagApp';
 import { flushQueue } from './expense';
@@ -38,6 +38,8 @@ async function runClosedWork(source: RunSource): Promise<void> {
     if (!data.session) return; // signed out: the listener queue stays put until you sign in
     // A run started by a notification (or the boot receiver) checks Gmail right away; the 15 minute task keeps the normal pause.
     await requestCapture({ forceGmail: source === 'notification', source, send: () => flushQueue(outbox, supabase).then(() => undefined) });
+    // A bank or wallet alert asks for one more look at Gmail; the task stays for it, within the time limit above.
+    await recheckDone();
   } catch {
     // Never throw out of a background run; the queue is untouched and the next run retries.
   }
