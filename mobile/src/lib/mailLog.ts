@@ -1,4 +1,4 @@
-import { canParseEmail, parseEmail, readEmail, sourceForEmail, type GmailMessage } from '@/lib/capture/email';
+import { parseEmail, readEmail, sourceForEmail, type GmailMessage } from '@/lib/capture/email';
 import { senderAddress } from '@/lib/capture/sender';
 import type { RunContext } from './captureRun';
 
@@ -34,5 +34,5 @@ export function describeMail(m: GmailMessage, ctx: RunContext | null, older: boo
   const source = ctx ? sourceForEmail(email.from, ctx.configs, ctx.rules) : null;
   if (!ctx || !source) return { result: 'unknown-sender', from };
   if (!email.authentic) return { result: 'not-verified', from, sent: m.labelIds?.includes('SENT') === true, ...authSummary(headers) };
-  return { result: canParseEmail(source, ctx.patterns) && parseEmail(source, email, ctx.patterns) ? 'recognised' : 'wording-not-recognised', from };
+  return { result: parseEmail(source, email, ctx.patterns) ? 'recognised' : 'wording-not-recognised', from };
 }

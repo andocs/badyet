@@ -9,13 +9,14 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-73 published: read the report
-- **Gate:** none
-- **Next action:** Read the user's email report verdicts and fix the failing step (verification or wording or rule); notifications: look for a bank/wallet queue line
-- **User to-do now:** Reopen the app twice, Settings > Gmail > Why weren't emails added?, send screenshots with private details hidden
+- **Active slice / milestone:** rev-74 email reads like tester
+- **Gate:** waiting
+- **Next action:** Publish rev/74, re-read; then use app_diagnostics history to see when notification delivery stopped
+- **User to-do now:** Approve rev-74 publish
 
 ## 3. Execution log
 
+- earlier: 15 events (2026-11-29 to 2026-11-30) covering rev-64, rev-65, rev-66, rev-67, rev-68, rev-69
 - earlier: 15 events (2026-11-26 to 2026-11-29) covering rev-59, cleanup, rev-60, rev-61, rev-62, rev-63
 - earlier: 15 events (2026-11-26 to 2026-11-26) covering rev-52, rev-53, rev-54, rev-47..54, rev-55, rev-56, rev-56..57, rev-58, cleanup, rev-59
 - earlier: 15 events (2026-11-25 to 2026-11-26) covering rev-45, budget hero, rev-46, rev-47, rev-48, rev-49, rev-50, rev-51
@@ -37,21 +38,6 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering slice-6, slice-7, slice-8, slice-9, phase3, rev-1, rev-2, rev-3, rev-4
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering phase1, slice-1, slice-2, slice-3, slice-4, slice-5
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering Phase 1, Phase 1 / Gate 1, phase1
-- 2026-11-29 10:39 | rev-64 | Security fixes built locally. Checks PASS (web 685, phone 189, build, bundle). Dependabot alerts on; main protected against force push and deletion. | -
-- 2026-11-29 10:42 | rev-64 | Approved (no APK yet); merged; OTA published d6b5e163; Dependabot: 10 fixed, 1 moderate open (Expo build tool) | eb6ff64
-- 2026-11-30 09:17 | rev-65 | Fix: settle prompt returned with a second budget (page read the plan copy of the contingency line); pool funding follows the budget in force. Checks PASS 688/189 | 2f79901
-- 2026-11-30 09:24 | rev-65 | Added: pool history per cutoff, forecast per budget with comparison, optional cap on fixed funds (no cap = no bonus savings). Checks PASS 694/189. Asked: link savings budget lines to funds (not linked today) | 65b8a7c
-- 2026-11-30 09:31 | rev-65 | Approved; merged; OTA published 0da2b0a2 | e90e958
-- 2026-11-30 09:31 | rev-66 | Mockups: Goes into fund (web 4 screens, phone 4 frames) | a7dddea
-- 2026-11-30 09:46 | rev-66 | Savings lines link to funds (pick or create at line creation, web+phone); linked funds get their line amounts, top-up off by default; forecast follows each budget; comparison card replaced by a Budget picker; 707 web / 189 phone tests; Vercel success | 7fbf724
-- 2026-11-30 09:51 | rev-66 | Gate feedback: migration run; fixed repeated RTO lines on Budget with a second budget (duplicate key); Vercel success | d5532de
-- 2026-11-30 10:04 | rev-66 | Fixed: line-fed funds no longer take bonus savings (a fund only in the second budget was filled under the normal one). Mockups: per-group add-line sheet + forecast dropdown placement (A hero, B chart); Vercel success | 7d7c525
-- 2026-11-30 10:20 | rev-66 | Built approved add-line sheets (one per group, separate 1st/2nd amounts, web+phone); forecast picker in hero with Pip kept, chart unchanged; plan choices keep to plan dates; line-fed funds count bonuses in months with a line; Pip smile centred; 718 web / 189 phone tests; Vercel success | 0b2e1f2
-- 2026-11-30 10:24 | rev-66 | Approved and published: merged to main (Vercel success), OTA group d3234295 on runtime 1.1.0 | 86e69ca
-- 2026-11-30 10:58 | rev-67 | Emails filed one at a time as read (turns stop lost updates; same-check twins and transfer halves still handled); second Gmail check ~30s after a bank/wallet alert; 718 web / 199 phone tests; Vercel success; not tried on a phone | 09c2796
-- 2026-11-30 11:02 | rev-68 | Load timeouts: loaders waited through up to 11 sequential request rounds (3 added by rev-66); now 1-3, guarded by lib/test/load-rounds.test.ts; 25s limit, no restart while requests move; 4xx reason logged; two 400s on transactions still unexplained; 723 web / 199 phone tests; Vercel success | 9f58be6
-- 2026-11-30 11:08 | rev-69 | Confirmed transfers show as one row (web+phone); Split into two sends both to To check (app-made side removed), pair_skip stops re-matching; needs migration 20261231000200_pair_skip.sql; 730 web / 199 phone tests; Vercel success | 5afd2da
-- 2026-11-30 11:18 | rev-69 | Published rev-67 to 69: merged to main (Vercel success), OTA group 2c5e1c9a on runtime 1.1.0; migration run by user; merged rev branches deleted (local and remote) | 12a3bd4
 - 2026-11-30 21:20 | rev-70 | Report: no notifications/emails read after rev-67..69. Log shows empty queue; refunds migration (rev-63) never applied (42703 refund_of). Added capture diagnostics on rev/70, not published | 6396f9e
 - 2026-11-30 21:32 | rev-70 | Schema probe: refund_of, pair_skip, fund_id, top_up all exist (the 21:14 42703 is not current). Engine end-to-end sim passes (notification, emails, repeat runs); cause of capture report still unknown, needs device evidence. Diagnostics not published | 5443188
 - 2026-11-30 21:35 | rev-70 | Published: merged to main (Vercel success), OTA group e626d166; capture cause still open | a2ba5e5
@@ -62,6 +48,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 22:00 | rev-72 | Published: merged to main (Vercel success) and OTA to preview; effect on real mail not yet confirmed | 2e9eb83
 - 2026-11-30 22:32 | rev-73 | Self-sent emails now read (user confirmed); other senders still not, cause unknown. No gmail-mail rows: log upload kept only newest 200 and skipped the rest (fixed). Added read-only on-phone email report; 200 phone tests; Vercel success; not published | adfe5b3
 - 2026-11-30 22:37 | rev-73 | Published: merged to main (Vercel success) and OTA to preview | 1090eda
+- 2026-11-30 22:45 | rev-74 | Reproduced: tester reads with notification readers + pasted text; live email read only email readers/patterns on layout lines. Live email now falls back to notification wording per line/sentence/flat; one more re-read (keeps recent). Notification path code identical to rev-65; Gmail app alerts reach app (22:00 queue n=2). 737 web / 200 phone; Vercel success; not published | 6419840
 
 ## 4. Open questions
 

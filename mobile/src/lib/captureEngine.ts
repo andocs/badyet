@@ -42,7 +42,7 @@ const GMAIL_EVERY_MS = 5 * 60_000;
  * One-time repair for 30 Nov 2026: nothing captured after the last item the server saved (10:44 Manila time) came through, so the
  * emails of the last 3 days are looked at again. Only ones newer than that are read, so nothing already saved is added twice.
  */
-const REREAD_KEY = 'gmail_reread_20261130_b';
+const REREAD_KEY = 'gmail_reread_20261130_c';
 const LAST_SAVED_AT = Date.parse('2026-11-30T02:44:36Z');
 const skipSaved = <M extends { internalDate?: string }>(m: M): M => (Number(m.internalDate) > 0 && Number(m.internalDate) <= LAST_SAVED_AT ? { ...m, payload: undefined } : m);
 
@@ -62,8 +62,6 @@ const write = (key: string, value: unknown) => {
 
 if (!read<boolean>(REREAD_KEY, false)) {
   write(SEEN_KEY, []);
-  // What was seen lately goes too, or an email could be taken for a repeat of something that was never saved.
-  write(RECENT_KEY, []);
   write(GMAIL_LAST_KEY, 0);
   write(REREAD_KEY, true);
 }

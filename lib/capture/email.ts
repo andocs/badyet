@@ -1,4 +1,4 @@
-import { centavos, parseWithPatterns, type Parsed } from './parsers';
+import { centavos, parseNotification, parseWithPatterns, type Parsed } from './parsers';
 import { transactionTime } from './email-time';
 import type { CapturePattern } from './patterns';
 import { ruleSource, SOURCE_INFO, SOURCES, type CaptureRule, type SourceConfig, type SourceKey } from './sources';
@@ -211,12 +211,30 @@ const PARSERS: Partial<Record<SourceKey, (subject: string, text: string) => Pars
 export const canParseEmail = (source: SourceKey, patterns: readonly CapturePattern[] = []): boolean => source in PARSERS || patterns.some((p) => p.source === source);
 
 /**
+ * An email often carries the same sentence an app's notification would, such as a text message forwarded to your inbox. It is read
+ * with the notification reader, one sentence's worth at a time, since an email has far more around it than a notification does:
+ * each line first, then each sentence with the line breaks of the email's layout taken out, then the whole of it.
+ */
+function alertWording(source: SourceKey, e: Pick<Email, 'subject' | 'text'>, patterns: readonly CapturePattern[]): Parsed | null {
+  const flat = e.text.replace(/\s+/g, ' ').trim();
+  const sentences = flat.split(/(?<=[.!?]) (?=[A-Z])/);
+  for (const text of [...e.text.split('\n').map((l) => l.trim()), ...sentences, flat]) {
+    if (!text) continue;
+    const parsed = parseNotification(source, { title: e.subject, text, bigText: null }, patterns);
+    // The reference number may sit in a later sentence than the money.
+    if (parsed) return parsed.ref ? parsed : { ...parsed, ref: /\bRef(?:erence)?\.? ?(?:No\.?|Number)? ?:? ?([A-Za-z]*\d[A-Za-z0-9]{3,})/i.exec(flat)?.[1] ?? null };
+  }
+  return null;
+}
+
+/**
  * Reads one email. Your patterns for the source come first (on the subject and text, so a pattern can match either), then the
- * built-in reader. Anything that is not a money movement (statements, promos) returns null.
+ * built-in email reader, then the notification wording (see alertWording), which makes this read whatever the Rules page's tester
+ * reads. Anything that is not a money movement (statements, promos) returns null.
  */
 export function parseEmail(source: SourceKey, e: Pick<Email, 'subject' | 'text'> & { postTime?: number }, patterns: readonly CapturePattern[] = []): Parsed | null {
   const body = [e.subject, e.text].join(String.fromCharCode(10));
-  const parsed = parseWithPatterns(patterns, source, body) ?? PARSERS[source]?.(e.subject, e.text) ?? null;
+  const parsed = parseWithPatterns(patterns, source, body) ?? PARSERS[source]?.(e.subject, e.text) ?? alertWording(source, e, patterns);
   if (!parsed) return null;
   // The time written in the email is when the transaction happened; the email itself can arrive much later.
   const at = transactionTime(body, e.postTime);
