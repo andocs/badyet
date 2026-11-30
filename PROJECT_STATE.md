@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-71 restore capture
-- **Gate:** waiting
-- **Next action:** Approve to publish rev/71-restore-capture, then confirm today's emails and a new notification come through
-- **User to-do now:** Approve the rev-71 publish
+- **Active slice / milestone:** rev-71 published: confirm capture works
+- **Gate:** none
+- **Next action:** Read the user's log after the update: gmail-list matched/alreadyRead, gmail-done found, queue; if capture works, find the rev-67 fault before reintroducing email timing
+- **User to-do now:** Reopen the phone app twice, tap Check now, send the log; check Add tab for waiting to sync
 
 ## 3. Execution log
 
@@ -56,6 +56,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 21:32 | rev-70 | Schema probe: refund_of, pair_skip, fund_id, top_up all exist (the 21:14 42703 is not current). Engine end-to-end sim passes (notification, emails, repeat runs); cause of capture report still unknown, needs device evidence. Diagnostics not published | 5443188
 - 2026-11-30 21:35 | rev-70 | Published: merged to main (Vercel success), OTA group e626d166; capture cause still open | a2ba5e5
 - 2026-11-30 21:46 | rev-71 | Server's last captured item 10:44 Manila, before the rev-67..69 OTA (~11:16). Restored capture files to rev-66 (rev-67 email timing removed); one-time email re-read after 10:44; capture logs; 730 web / 195 phone tests; Vercel success; root cause in rev-67 not identified | 99d1073
+- 2026-11-30 21:48 | rev-71 | Published: merged to main (Vercel success) and OTA to preview | 0028994
 
 ## 4. Open questions
 
