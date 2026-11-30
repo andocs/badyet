@@ -46,7 +46,9 @@ const send = async () => {
 };
 const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const rows = (pairs: [string, string][]) => pairs.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
-const bpiEmail = (id: string, ref: string, amount: string, at = '1795233316000'): GmailMessage => ({
+// After the last item the server had saved when the repair below was written.
+const AFTER = Date.parse('2026-11-30T05:00:00Z');
+const bpiEmail = (id: string, ref: string, amount: string, at = String(AFTER)): GmailMessage => ({
   id,
   internalDate: at,
   payload: {
@@ -83,7 +85,7 @@ describe('a whole capture cycle', () => {
 
   it('turns new emails into Inbox items', async () => {
     const { requestCapture } = await engine();
-    phone.mail = [bpiEmail('m1', 'REF-1', '50.00'), bpiEmail('m2', 'REF-2', '75.00', '1795236916000')];
+    phone.mail = [bpiEmail('m1', 'REF-1', '50.00'), bpiEmail('m2', 'REF-2', '75.00', String(AFTER + 3_600_000))];
     await requestCapture({ forceGmail: true, source: 'app', send });
     expect(phone.server.transactions!.map((t) => [t.account_id, t.amount, t.source])).toEqual([['a-bpi', 5_000, 'import'], ['a-bpi', 7_500, 'import']]);
     expect(phone.log.find((l) => l.e === 'gmail-done')!.d).toMatchObject({ status: 'ok', checked: 2, found: 2 });
@@ -91,7 +93,7 @@ describe('a whole capture cycle', () => {
 
   it('keeps two real emails for the same amount a minute apart', async () => {
     const { requestCapture } = await engine();
-    phone.mail = [bpiEmail('m1', 'REF-1', '50.00'), bpiEmail('m2', 'REF-2', '50.00', '1795233376000')];
+    phone.mail = [bpiEmail('m1', 'REF-1', '50.00'), bpiEmail('m2', 'REF-2', '50.00', String(AFTER + 60_000))];
     await requestCapture({ forceGmail: true, source: 'app', send });
     expect(phone.server.transactions).toHaveLength(2);
   });
@@ -103,10 +105,24 @@ describe('a whole capture cycle', () => {
     await requestCapture({ forceGmail: true, source: 'notification', send });
     expect(phone.server.transactions).toHaveLength(2);
 
-    phone.mail = [...phone.mail, bpiEmail('m3', 'REF-3', '90.00', '1795240516000')];
+    phone.mail = [...phone.mail, bpiEmail('m3', 'REF-3', '90.00', String(AFTER + 7_200_000))];
     phone.queue.push(gcashAlert(Date.parse('2026-11-21T09:00:00Z'), PAID.replace('100000001', '100000002').replace('P112.00', 'P212.00')));
     await requestCapture({ forceGmail: true, source: 'notification', send });
     expect(phone.server.transactions).toHaveLength(4);
+  });
+
+  it('reads emails marked as read again, once, and only those newer than the last one saved', async () => {
+    localStorage.setItem('gmail_seen', JSON.stringify(['old', 'missed']));
+    phone.mail = [bpiEmail('old', 'REF-OLD', '10.00', String(Date.parse('2026-11-30T02:00:00Z'))), bpiEmail('missed', 'REF-MISSED', '20.00', String(AFTER))];
+    const first = await engine();
+    await first.requestCapture({ forceGmail: true, source: 'app', send });
+    expect(phone.server.transactions!.map((t) => t.amount)).toEqual([2_000]);
+
+    // Next start of the app: nothing is read a second time.
+    const second = await engine();
+    await second.requestCapture({ forceGmail: true, source: 'app', send });
+    expect(phone.server.transactions).toHaveLength(1);
+    expect(phone.log.filter((l) => l.e === 'gmail-list').at(-1)!.d).toEqual({ matched: 2, alreadyRead: 2 });
   });
 
   it('says in the log when Gmail needs you to sign in again', async () => {

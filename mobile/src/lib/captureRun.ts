@@ -37,8 +37,6 @@ export interface RunContext {
   accounts: AccountLite[];
 }
 
-const GMAIL_APP = 'com.google.android.gm';
-
 export interface RunDeps {
   /** Your settings, accounts and rules, or null when they cannot be loaded and nothing is remembered. */
   loadContext: () => Promise<RunContext | null>;
@@ -61,10 +59,6 @@ export interface RunDeps {
   /** What notifications and emails saw recently, so an alert is not added when its email came first. */
   readRecent?: () => Recent[];
   writeRecent?: (recent: Recent[]) => void;
-  /** Halves this phone has made that later passes must not make again. */
-  madeHere?: MadeLeg[];
-  /** A bank or wallet alert was read. */
-  onAlert?: () => void;
 }
 
 export interface RunSummary {
@@ -92,8 +86,8 @@ export async function runCapture(d: RunDeps): Promise<RunSummary> {
   const seen = new Set<string>();
   let recent = d.readRecent?.() ?? [];
   const cfgOf = (s: SourceKey) => ctx.configs.find((c) => c.source === s);
-  // Other sides made in this pass (or earlier in the same Gmail check), which the database may not have yet.
-  const madeHere: MadeLeg[] = d.madeHere ?? [];
+  // Other sides made in this pass, which the database does not have yet.
+  let madeHere: MadeLeg[] = [];
   const place = async (h: Held): Promise<boolean> => {
     const cfg = cfgOf(h.parsed.source);
     const { accountId, plan } = placeCapture(h.decision, h.parsed, cfg, ctx.accounts);
@@ -110,7 +104,7 @@ export async function runCapture(d: RunDeps): Promise<RunSummary> {
     const here = madeLegFor(later, madeHere, ctx.accounts);
     const made = here ?? madeLegFor(later, (await d.madeLegs?.(row).catch(() => [])) ?? [], ctx.accounts);
     if (made) {
-      if (here) madeHere.splice(madeHere.indexOf(here), 1);
+      if (here) madeHere = madeHere.filter((l) => l.id !== here.id);
       else await d.claimLeg?.(made.id, h.hash).catch(() => {});
       sum.skipped += 1;
       return true;
@@ -137,8 +131,6 @@ export async function runCapture(d: RunDeps): Promise<RunSummary> {
     // An app a source lists, or one a rule names on its own (read by the rule's source, or by your patterns).
     const source = sourceForPackage(n.package, ctx.configs, ctx.rules);
     const cfg = source ? cfgOf(source) : undefined;
-    // The Gmail app's own alert means the email is already there; a bank or wallet alert can arrive before its email.
-    if (source && cfg && n.package !== GMAIL_APP) d.onAlert?.();
     if (!source || !cfg || !canParse(source, ctx.patterns)) {
       sum.ignored += 1;
       continue;

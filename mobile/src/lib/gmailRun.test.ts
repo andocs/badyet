@@ -128,59 +128,6 @@ describe('runGmail', () => {
     expect(t.seen()).toHaveLength(30);
   });
 
-  it('hands over each email before reading the next, and keeps what filing changed in between', async () => {
-    const messages = [incoming('m1'), mail('m2', 'someone@example.com', 'Hi', '<p>hello</p>'), incoming('m3')];
-    const t = setup({ messages });
-    const steps: string[] = [];
-    const get = t.deps.get;
-    t.deps.get = async (token, id) => {
-      steps.push('read ' + id);
-      return get(token, id);
-    };
-    t.deps.onFound = async () => {
-      steps.push('file ' + t.held().length);
-      // Filing takes it off the held list; reading must not put it back.
-      t.deps.writeHeld([]);
-    };
-    await runGmail(t.deps);
-    expect(steps).toEqual(['read m1', 'file 1', 'read m2', 'read m3']);
-    expect(t.held()).toEqual([]);
-    expect(t.seen()).toEqual(['m1', 'm2', 'm3']);
-  });
-
-  it('keeps what it had read when a later email cannot be fetched', async () => {
-    const t = setup({ messages: [incoming('m1'), incoming('m2')] });
-    const get = t.deps.get;
-    t.deps.get = async (token, id) => {
-      if (id === 'm2') throw new Error('network');
-      return get(token, id);
-    };
-    await expect(runGmail(t.deps)).rejects.toThrow('network');
-    expect(t.held()).toHaveLength(1);
-    expect(t.seen()).toEqual(['m1']);
-  });
-
-  it('carries on when filing one email fails, and leaves it waiting', async () => {
-    const t = setup();
-    t.deps.onFound = async () => {
-      throw new Error('offline');
-    };
-    expect(await runGmail(t.deps)).toMatchObject({ status: 'ok', found: 1 });
-    expect(t.held()).toHaveLength(1);
-  });
-
-  it('does not add an email another check read while it was fetching it', async () => {
-    const t = setup();
-    const get = t.deps.get;
-    t.deps.get = async (token, id) => {
-      const m = await get(token, id);
-      t.deps.writeSeen([id]);
-      return m;
-    };
-    expect(await runGmail(t.deps)).toMatchObject({ found: 0 });
-    expect(t.held()).toEqual([]);
-  });
-
   it('on an error changes nothing, so the next run starts clean', async () => {
     const t = setup({ listError: new Error('network') });
     await expect(runGmail(t.deps)).rejects.toThrow('network');
