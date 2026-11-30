@@ -31,8 +31,7 @@ export default async function Budget({ searchParams }: { searchParams: Promise<{
   const supabase = await createClient();
   if (!supabase) return <p className="v-main">Supabase is not configured.</p>;
   const sp = await searchParams;
-  const data = await loadBudget(supabase);
-  const fundCards = await loadFundCards(supabase, data.today);
+  const [data, fundCards] = await Promise.all([loadBudget(supabase), loadFundCards(supabase)]);
   const thisMonth = data.salary.thisMonth;
   const cmp = sp.cmp === "1";
   // ?p=<plan id> shows that plan's budget, ?p=normal the normal one; without it, the budget in force this cutoff.

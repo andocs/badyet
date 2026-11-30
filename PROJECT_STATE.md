@@ -10,9 +10,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-67 file emails at once + second Gmail check
-- **Gate:** none
-- **Next action:** Build fixes 1 and 3, then gate
-- **User to-do now:** None right now
+- **Gate:** waiting
+- **Next action:** Approve to merge rev/67-email-now and publish the OTA (no migration)
+- **User to-do now:** Approve rev-67; after it publishes, check real email timing with the app open and closed
 
 ## 3. Execution log
 
@@ -48,6 +48,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 10:04 | rev-66 | Fixed: line-fed funds no longer take bonus savings (a fund only in the second budget was filled under the normal one). Mockups: per-group add-line sheet + forecast dropdown placement (A hero, B chart); Vercel success | 7d7c525
 - 2026-11-30 10:20 | rev-66 | Built approved add-line sheets (one per group, separate 1st/2nd amounts, web+phone); forecast picker in hero with Pip kept, chart unchanged; plan choices keep to plan dates; line-fed funds count bonuses in months with a line; Pip smile centred; 718 web / 189 phone tests; Vercel success | 0b2e1f2
 - 2026-11-30 10:24 | rev-66 | Approved and published: merged to main (Vercel success), OTA group d3234295 on runtime 1.1.0 | 86e69ca
+- 2026-11-30 10:58 | rev-67 | Emails filed one at a time as read (turns stop lost updates; same-check twins and transfer halves still handled); second Gmail check ~30s after a bank/wallet alert; 718 web / 199 phone tests; Vercel success; not tried on a phone | 09c2796
 
 ## 4. Open questions
 
@@ -89,7 +90,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,404,352 | 26,084,468 | 951,845 | 13,988,660 | 1,200,681,729 | 4,668,021 |  |
+| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,065,861 | 1,206,419,532 | 4,698,781 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -169,6 +170,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 66 fund link | 0 | 0 | 0 | 181,889 | 7,671,335 | 47,304 |  |
 | Rev 66 fixes + line sheet mockups | 0 | 0 | 0 | 251,096 | 11,198,898 | 71,268 |  |
 | Rev 66 line sheets | 0 | 0 | 0 | 336,287 | 17,465,391 | 120,248 |  |
+| Rev 67 email timing | 0 | 0 | 0 | 49,664 | 2,196,749 | 18,496 |  |
 
 <!-- END SUMMARY -->
 

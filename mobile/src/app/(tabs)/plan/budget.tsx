@@ -152,8 +152,8 @@ export default function Budget() {
   const c = useTheme();
   const { hide } = useHide();
   const { data, error, refreshing, reload } = useLoad(async () => {
-    const budget = await loadBudget(supabase);
-    return { ...budget, fundCards: await loadFundCards(supabase, budget.today) };
+    const [budget, fundCards] = await Promise.all([loadBudget(supabase), loadFundCards(supabase)]);
+    return { ...budget, fundCards };
   });
   const [month, setMonth] = useState<string | null>(null);
   const [editing, setEditing] = useState<Draft | null>(null);

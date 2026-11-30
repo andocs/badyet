@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { IsoDate } from "@/lib/domain/dates";
+import { isoDate, type IsoDate } from "@/lib/domain/dates";
+import { todayManila } from "@/lib/plans/validate";
 import { startBalances } from "@/lib/engine/funds";
 import { loadLending } from "@/lib/lending/load";
 import { fundLending } from "@/lib/lending/model";
@@ -15,7 +16,7 @@ export interface FundOption {
   balance: number;
 }
 
-export async function loadFundCards(supabase: SupabaseClient, today: IsoDate): Promise<FundOption[]> {
+export async function loadFundCards(supabase: SupabaseClient, today: IsoDate = isoDate(todayManila())): Promise<FundOption[]> {
   const [res, accounts, lending] = await Promise.all([
     supabase.from("funds").select("id, name, color, priority, rule, target, tranches, max_per_month, fixed_amount, reset_month, linked_account_id, share_bp, start_balance").is("archived_at", null).order("priority"),
     loadAccountBalances(supabase),

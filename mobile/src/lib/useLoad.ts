@@ -11,7 +11,13 @@ import { supabase } from './supabase';
 /** A screen that has been in front again after this long loads fresh data. */
 const STALE_MS = 20_000;
 /** A load that has not answered by now is given up on, so a stuck request cannot leave the screen (or its spinner) waiting forever. */
-const LOAD_TIMEOUT_MS = 15_000;
+const LOAD_TIMEOUT_MS = 25_000;
+/** Requests this young are still being answered: the connection is slow, not stuck. */
+const MOVING_MS = 10_000;
+const stillMoving = () => {
+  const { n, oldestMs } = inflightNow();
+  return n > 0 && oldestMs < MOVING_MS;
+};
 const message = (e: unknown) => (e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : '');
 const expired = (e: unknown) => /jwt|token|expired|401/i.test(message(e));
 const stuck = (e: unknown) => /timed out|abort|network request failed|failed to fetch|load failed/i.test(message(e));
@@ -78,7 +84,8 @@ export function useLoad<T>(load: () => Promise<T>) {
         } catch (second) {
           if (mine === latest.current) setError(message(second) || 'Could not load');
           // Still stuck after a second try on a fresh connection: the app itself is wedged, so start it over (at most once in two minutes).
-          if (stuck(second) || second instanceof TimedOut) void reloadApp();
+          // Not when requests are still being answered: starting over would only ask for everything again on the same slow connection.
+          if ((stuck(second) || second instanceof TimedOut) && !stillMoving()) void reloadApp();
           return;
         }
       }
