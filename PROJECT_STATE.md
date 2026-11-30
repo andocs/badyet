@@ -11,8 +11,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-70 capture diagnostics
 - **Gate:** waiting
-- **Next action:** User checks Gmail status + notification access; then publish rev/70 logging or roll the phone back to rev-66 update
-- **User to-do now:** Run supabase/migrations/20261231000000_refunds.sql; check Gmail card; toggle notification access off and on
+- **Next action:** Publish rev/70 capture logging (or roll phone back to the rev-66 update), then read the new log lines
+- **User to-do now:** Publish decision; check Settings > Gmail > Check now status line
 
 ## 3. Execution log
 
@@ -53,6 +53,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 11:08 | rev-69 | Confirmed transfers show as one row (web+phone); Split into two sends both to To check (app-made side removed), pair_skip stops re-matching; needs migration 20261231000200_pair_skip.sql; 730 web / 199 phone tests; Vercel success | 5afd2da
 - 2026-11-30 11:18 | rev-69 | Published rev-67 to 69: merged to main (Vercel success), OTA group 2c5e1c9a on runtime 1.1.0; migration run by user; merged rev branches deleted (local and remote) | 12a3bd4
 - 2026-11-30 21:20 | rev-70 | Report: no notifications/emails read after rev-67..69. Log shows empty queue; refunds migration (rev-63) never applied (42703 refund_of). Added capture diagnostics on rev/70, not published | 6396f9e
+- 2026-11-30 21:32 | rev-70 | Schema probe: refund_of, pair_skip, fund_id, top_up all exist (the 21:14 42703 is not current). Engine end-to-end sim passes (notification, emails, repeat runs); cause of capture report still unknown, needs device evidence. Diagnostics not published | 5443188
 
 ## 4. Open questions
 
