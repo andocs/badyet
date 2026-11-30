@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Body, Card, Label } from '~/components/ui';
-import { setGmailConnected } from '~/lib/captureEngine';
+import { checkMyEmails, setGmailConnected } from '~/lib/captureEngine';
+import type { MailRow } from '~/lib/mailReport';
 import { triggerCapture, useCaptureStatus } from '~/lib/CaptureRunner';
 import { connectGmail, disconnectGmail, gmailAccount, gmailSetup } from '~/lib/googleAuth';
 import { fonts, useTheme } from '~/lib/theme';
@@ -15,6 +16,23 @@ export function GmailCard() {
   const [email, setEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [report, setReport] = useState<MailRow[] | null>(null);
+  const [looking, setLooking] = useState(false);
+
+  async function why() {
+    setLooking(true);
+    setProblem(null);
+    setReport(null);
+    try {
+      const r = await checkMyEmails();
+      if ('problem' in r) setProblem(r.problem);
+      else setReport(r.rows);
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : 'Could not look at your email.');
+    } finally {
+      setLooking(false);
+    }
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -73,6 +91,15 @@ export function GmailCard() {
               <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>While the Google project is in testing mode, Google asks you to sign in again about every 7 days.</Text>
               {last ? <Text style={{ color: gmail?.status === 'error' ? c.err : c.muted, fontFamily: fonts.body, fontSize: 13 }}>{last}</Text> : null}
               {btn('Check now', () => triggerCapture(true), true)}
+              {btn(looking ? 'Looking at your email…' : "Why weren't emails added?", () => (looking ? undefined : void why()))}
+              {report && report.length === 0 ? <Body>Gmail found no email from your sources in the last 3 days.</Body> : null}
+              {report?.map((r) => (
+                <View key={r.id} style={{ gap: 2, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 8 }}>
+                  <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 13 }} selectable>{r.subject || '(no subject)'}</Text>
+                  <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }} selectable>{r.from} · {new Date(r.at).toLocaleString()}</Text>
+                  <Text style={{ color: r.fine ? c.accentText : c.gold, fontFamily: fonts.body, fontSize: 13 }} selectable>{r.verdict}</Text>
+                </View>
+              ))}
               {btn('Disconnect', disconnect)}
             </>
           ) : (

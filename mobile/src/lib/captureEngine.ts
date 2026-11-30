@@ -14,6 +14,7 @@ import { dropGmailToken, gmailToken } from './googleAuth';
 import { runGmail, type GmailResult } from './gmailRun';
 import { outbox } from './outboxStore';
 import { describeMail } from './mailLog';
+import { mailReport } from './mailReport';
 import { diag } from './diag';
 import { uploadDiag } from './diagUpload';
 import { withLimit } from './http';
@@ -250,6 +251,22 @@ async function noteSenders(counts: Record<string, number>): Promise<void> {
     );
   } catch {}
 }
+
+/** What would happen to each recent email, for you to read on the phone. Changes nothing. */
+export const checkMyEmails = () =>
+  mailReport({
+    loadContext,
+    token: gmailToken,
+    list: (t, q) => listMessageIds(t, q),
+    get: (t, id) => getMessage(t, id),
+    hash,
+    saved: async (h) => {
+      const r = await supabase.from('transactions').select('status').eq('dedupe_hash', h).limit(1);
+      if (r.error) throw r.error;
+      return (r.data?.[0] as { status: string } | undefined)?.status ?? null;
+    },
+    read: () => read<string[]>(SEEN_KEY, []),
+  });
 
 async function checkGmail(): Promise<void> {
   try {
