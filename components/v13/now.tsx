@@ -47,7 +47,7 @@ export function NowPage({ data, pending, paybacks = [] }: { data: Ready; pending
         ) : null}
 
         {data.dueLoans.map((loan) => (
-          <DueCard key={loan.id} loan={loan} ctx={{ choices: paybacks, accounts: data.accounts.map((a) => ({ id: a.id, name: a.name })), today, paydays: data.paydays }} />
+          <DueCard key={loan.id} loan={loan} ctx={{ choices: paybacks, accounts: data.accounts.map((a) => ({ id: a.id, name: a.name })), categories: data.spendCategories, today, paydays: data.paydays }} />
         ))}
 
         <div className="v-top2">

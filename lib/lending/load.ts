@@ -16,19 +16,23 @@ interface LoanDb {
   from_name: string | null; account_id: string | null; note: string | null; txn_id: string | null;
 }
 interface EventDb {
-  id: string; loan_id: string; kind: "payment" | "postpone"; on_date: string; amount: number | null; old_due: string | null;
+  id: string; loan_id: string; kind: "payment" | "postpone" | "forgive"; on_date: string; amount: number | null; old_due: string | null;
   new_due: string | null; note: string | null; txn_id: string | null;
 }
 const rows = <T,>(r: { data: unknown }): T[] => (r.data ?? []) as T[];
 
 /** Every loan with its history, and the transfers to other people's accounts that were taken from somewhere. */
 export async function loadLending(supabase: SupabaseClient): Promise<Lending> {
-  const [loanRes, eventRes, outRes, acctRes] = await Promise.all([
+  const [loanRes, eventRes, outRes, acctRes, offsetRes] = await Promise.all([
+
     supabase.from("loans").select("id, borrower, amount, lent_on, due_on, from_kind, from_ref, from_name, account_id, note, txn_id").order("lent_on"),
     supabase.from("loan_events").select("id, loan_id, kind, on_date, amount, old_due, new_due, note, txn_id").order("created_at"),
     supabase.from("transactions").select("id, account_id, occurred_at, amount, other_owner, from_kind, from_ref, from_name").eq("status", "confirmed").not("from_kind", "is", null),
     supabase.from("accounts").select("id, name"),
+    // A newer column, asked for on its own so a database without that update still loads.
+    supabase.from("loan_events").select("id, offset_txn_id").not("offset_txn_id", "is", null),
   ]);
+  const offsets = new Map(offsetRes.error ? [] : rows<{ id: string; offset_txn_id: string }>(offsetRes).map((e) => [e.id, e.offset_txn_id]));
   if (loanRes.error || eventRes.error) return { ready: false, loans: [], outside: [] };
   const accountName = new Map(rows<{ id: string; name: string }>(acctRes).map((a) => [a.id, a.name]));
   const eventRows = rows<EventDb>(eventRes);
@@ -58,6 +62,7 @@ export async function loadLending(supabase: SupabaseClient): Promise<Lending> {
       note: e.note,
       accountName: e.txn_id ? (paidInto.get(e.txn_id) ?? null) : null,
       txnId: e.txn_id,
+      offsetTxnId: offsets.get(e.id) ?? null,
     })),
   }));
   const outside: Outside[] = outRes.error

@@ -2,6 +2,7 @@ import { loadReimbursements, reimbursementOverrides } from "@/lib/budget/reimbur
 import { settledDays } from "@/lib/budget/pools";
 import { loadLending } from "@/lib/lending/load";
 import { cutoffDraws, draws, dueLoans, type Loan } from "@/lib/lending/model";
+import { isBuiltInCategory } from "@/lib/capture/transfer-category";
 import { monthEditsOf } from "@/lib/pay/month-edits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addMonths, isoDate, type IsoDate, type YearMonth } from "@/lib/domain/dates";
@@ -59,6 +60,8 @@ export type NowData =
       nowCategories: string[] | null;
       /** Loans whose expected day has arrived: each is asked about until you answer. */
       dueLoans: Loan[];
+      /** Where a written-off loan can count. */
+      spendCategories: { id: string; name: string }[];
       paydays: { first: number; second: number };
     };
 
@@ -269,6 +272,7 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
         : null,
     nowCategories: extra?.now_categories ?? null,
     dueLoans: dueLoans(lending.loans, today),
+    spendCategories: categories.filter((c) => !isBuiltInCategory(c.name)).map((c) => ({ id: c.id, name: c.name })),
     paydays,
   };
 }

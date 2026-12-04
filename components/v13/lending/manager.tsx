@@ -5,7 +5,7 @@ import { deleteLoan, lendMoney } from "@/app/(v13)/lending/actions";
 import { money, parsePesos, sum } from "@/lib/domain/money";
 import { dueBadge, historyRows, loanLine, pesoText } from "@/lib/lending/forms";
 import type { PaybackChoice } from "@/lib/lending/load";
-import { dueLoans, outstandingOf, postponedTimes, sortLoans, type Loan } from "@/lib/lending/model";
+import { dueLoans, outstandingOf, postponedTimes, sortLoans, writtenOffOf, type Loan } from "@/lib/lending/model";
 import { sourceOfKey } from "@/lib/lending/sources";
 import { relativeDay } from "@/lib/now/format";
 import { manilaDate } from "@/lib/now/summary";
@@ -98,7 +98,7 @@ export function LendingManager({ loans, lend, payback, outgoing, ready }: { loan
           <div>
             <button type="button" className="v-loanname" aria-pressed={shown?.id === l.id} onClick={() => show(l.id)}>{l.borrower}</button>
             <div className="v-xs v-muted">{loanLine(l)}</div>
-            {owed > 0 ? <span className={`v-pill ${badge.late ? "v-warn" : ""}`}>{badge.text}{times > 0 ? ` · postponed ${times === 1 ? "once" : `${times} times`}` : ""}</span> : <span className="v-pill v-ok">Paid</span>}
+            {owed > 0 ? <span className={`v-pill ${badge.late ? "v-warn" : ""}`}>{badge.text}{times > 0 ? ` · postponed ${times === 1 ? "once" : `${times} times`}` : ""}</span> : <span className="v-pill v-ok">{writtenOffOf(l) > 0 ? "Written off" : "Paid"}</span>}
           </div>
           <div style={{ textAlign: "right" }}>
             <b className="v-num"><Money value={money(owed > 0 ? owed : l.amount)} /></b>
@@ -128,7 +128,7 @@ export function LendingManager({ loans, lend, payback, outgoing, ready }: { loan
         {adding ? <LendForm ctx={lend} accounts={payback.accounts} outgoing={outgoing} onClose={() => setAdding(false)} /> : null}
         {paid.length > 0 ? (
           <details className="v-card">
-            <summary><b>Paid back ({paid.length})</b></summary>
+            <summary><b>Closed ({paid.length})</b></summary>
             <ul className="v-loans">{paid.map(row)}</ul>
           </details>
         ) : null}

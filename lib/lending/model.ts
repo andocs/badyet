@@ -17,7 +17,8 @@ export interface LoanSource {
 
 export interface LoanEvent {
   id: string;
-  kind: "payment" | "postpone";
+  /** "forgive" = written off: what was owed became spending. */
+  kind: "payment" | "postpone" | "forgive";
   on: IsoDate;
   amount: Money | null;
   oldDue: IsoDate | null;
@@ -26,6 +27,8 @@ export interface LoanEvent {
   /** The account a payment arrived in, when it is one of yours. */
   accountName: string | null;
   txnId: string | null;
+  /** A write-off: the entry that matches its spending, so balances do not change. */
+  offsetTxnId?: string | null;
 }
 
 export interface Loan {
@@ -56,7 +59,8 @@ export interface Outside {
 }
 
 export const paidOf = (l: Loan): Money => sum(l.events.filter((e) => e.kind === "payment").map((e) => e.amount ?? money(0)));
-export const outstandingOf = (l: Loan): Money => atLeastZero(money(l.amount - paidOf(l)));
+export const writtenOffOf = (l: Loan): Money => sum(l.events.filter((e) => e.kind === "forgive").map((e) => e.amount ?? money(0)));
+export const outstandingOf = (l: Loan): Money => atLeastZero(money(l.amount - paidOf(l) - writtenOffOf(l)));
 export const postponedTimes = (l: Loan): number => l.events.filter((e) => e.kind === "postpone").length;
 
 const daysBetween = (a: IsoDate, b: IsoDate): number => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
@@ -91,7 +95,12 @@ export function draws(loans: readonly Loan[], outside: readonly Outside[]): Draw
   for (const l of loans) {
     if (l.from.kind === "none") continue;
     out.push({ from: l.from, on: l.lentOn, amount: -l.amount, text: `lent to ${l.borrower}` });
-    for (const e of l.events) if (e.kind === "payment" && e.amount) out.push({ from: l.from, on: e.on, amount: e.amount, text: `paid back by ${l.borrower}` });
+    for (const e of l.events) {
+      if (e.kind === "payment" && e.amount) out.push({ from: l.from, on: e.on, amount: e.amount, text: `paid back by ${l.borrower}` });
+      // Written off: the spending now counts in its own category, so Wants or the line gets the loan back and it is not taken twice.
+      // A fund or a bonus stays down: the money is gone from it.
+      if (e.kind === "forgive" && e.amount && (l.from.kind === "wants" || l.from.kind === "line")) out.push({ from: l.from, on: e.on, amount: e.amount, text: `written off for ${l.borrower}` });
+    }
   }
   for (const o of outside) if (o.from.kind !== "none") out.push({ from: o.from, on: o.on, amount: -o.amount, text: `sent to ${o.owner}` });
   return out;
@@ -164,7 +173,11 @@ export function fundLending(
   for (const l of loans) {
     const fundId = l.from.kind === "fund" ? l.from.ref : null;
     const owed = outstandingOf(l);
-    if (!fundId || !byId.has(fundId) || owed === 0) continue;
+    if (!fundId || !byId.has(fundId)) continue;
+    // Written off money never comes back to the fund.
+    const gone = writtenOffOf(l);
+    if (gone > 0) takeOff(fundId, l.accountId, gone);
+    if (owed === 0) continue;
     takeOff(fundId, l.accountId, owed);
     // Overdue money is not expected back before next month.
     held.push({ fundId, amount: owed, backMonth: l.dueOn < today ? addMonths(thisMonth, 1) : monthOf(l.dueOn) });

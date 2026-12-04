@@ -30,7 +30,7 @@ export async function findLoanLink(supabase: SupabaseClient, txnId: string): Pro
   const lent = await supabase.from("loans").select(LOAN).eq("txn_id", txnId).maybeSingle();
   if (lent.data) {
     const loan = lent.data as LoanRow;
-    const events = await supabase.from("loan_events").select("amount, on_date").eq("loan_id", loan.id).eq("kind", "payment");
+    const events = await supabase.from("loan_events").select("amount, on_date").eq("loan_id", loan.id).in("kind", ["payment", "forgive"]);
     const list = (events.data ?? []) as { amount: number; on_date: string }[];
     return { role: "lent", loan, paid: list.reduce((s, e) => s + e.amount, 0), firstPaid: list.map((e) => e.on_date).sort()[0] ?? null };
   }
@@ -39,7 +39,7 @@ export async function findLoanLink(supabase: SupabaseClient, txnId: string): Pro
   const event = back.data as EventRow;
   const loan = await supabase.from("loans").select(LOAN).eq("id", event.loan_id).maybeSingle();
   if (!loan.data) return null;
-  const events = await supabase.from("loan_events").select("id, amount").eq("loan_id", event.loan_id).eq("kind", "payment");
+  const events = await supabase.from("loan_events").select("id, amount").eq("loan_id", event.loan_id).in("kind", ["payment", "forgive"]);
   const otherPaid = ((events.data ?? []) as { id: string; amount: number }[]).filter((e) => e.id !== event.id).reduce((s, e) => s + e.amount, 0);
   return { role: "payback", loan: loan.data as LoanRow, event, otherPaid };
 }

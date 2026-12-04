@@ -71,7 +71,7 @@ export default function Now() {
       <HeldNotice />
       {data.payday ? <PaydayCard payday={data.payday} accounts={data.accounts} onSaved={reload} /> : null}
       {data.dueLoans.map((loan) => (
-        <DueCard key={loan.id} loan={loan} ctx={{ choices: data.paybacks, accounts: data.accounts, today, paydays: data.paydays }} onDone={() => void reload()} />
+        <DueCard key={loan.id} loan={loan} ctx={{ choices: data.paybacks, accounts: data.accounts, categories: data.spendCategories, today, paydays: data.paydays }} onDone={() => void reload()} />
       ))}
       <Hero view={view} today={today} />
       <Recent txns={view.recent} today={today} pending={view.pendingCount} />

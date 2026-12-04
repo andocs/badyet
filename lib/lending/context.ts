@@ -20,7 +20,7 @@ export async function loadLendingContext(supabase: SupabaseClient) {
     ready: funds.lending.ready,
     loans: funds.lending.loans,
     lend: { sources: sourceGroups(funds, bonuses), people: [...new Set(funds.lending.loans.map((l) => l.borrower))], today, paydays },
-    payback: { choices: incoming, accounts, today, paydays },
+    payback: { choices: incoming, accounts, categories: funds.budget.categories.map((c) => ({ id: c.id, name: c.name })), today, paydays },
     outgoing,
     openLoans: funds.lending.loans.filter((l) => outstandingOf(l) > 0),
   };

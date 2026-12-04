@@ -71,6 +71,13 @@ export function paybackEffect(from: LoanSource, amount: number, owed: number, bo
   return `${back}This is not counted as income. ${rest}`;
 }
 
+/** "What changes" when what is still owed is written off. */
+export function writeOffEffect(from: LoanSource, owed: number, borrower: string, category: string | null): string {
+  const where = category ? `in ${category}` : "in the category you pick";
+  const source = (from.kind === "wants" || from.kind === "line") && from.name ? ` ${from.name} gets it back at the same time, so it is not taken twice.` : from.kind !== "none" && from.name ? ` ${from.name} stays down.` : "";
+  return `${pesoText(owed)} counts as spending ${where} today. Your account balances do not change.${source} ${borrower} no longer owes it.`;
+}
+
 export function historyRows(l: Loan): { key: string; text: string; amount: number | null; side: string | null }[] {
   let owed: number = l.amount;
   return [
@@ -79,6 +86,10 @@ export function historyRows(l: Loan): { key: string; text: string; amount: numbe
       if (e.kind === "payment") {
         owed -= e.amount ?? 0;
         return { key: e.id, text: `${shortDate(e.on)} · ${owed > 0 ? "Paid part" : "Paid"}${e.accountName ? `, into ${e.accountName}` : ""}`, amount: e.amount, side: null };
+      }
+      if (e.kind === "forgive") {
+        owed -= e.amount ?? 0;
+        return { key: e.id, text: `${shortDate(e.on)} · Written off as spending`, amount: null, side: `${pesoText(e.amount ?? 0)} written off` };
       }
       return { key: e.id, text: `${shortDate(e.on)} · Postponed${e.oldDue && e.newDue ? `: ${shortDate(e.oldDue)} → ${shortDate(e.newDue)}` : ""}${e.note ? ` (${e.note})` : ""}`, amount: null, side: `${pesoText(owed)} left` };
     }),
@@ -90,7 +101,12 @@ export function loanTags(loans: readonly Loan[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const l of loans) {
     if (l.txnId) out.set(l.txnId, `Lent to ${l.borrower}`);
-    for (const e of l.events) if (e.txnId) out.set(e.txnId, `Paid back by ${l.borrower}`);
+    for (const e of l.events) {
+      if (e.kind === "forgive") {
+        // The spending shows its own category; only the matching entry needs saying what it is.
+        if (e.offsetTxnId) out.set(e.offsetTxnId, `Loan to ${l.borrower} written off`);
+      } else if (e.txnId) out.set(e.txnId, `Paid back by ${l.borrower}`);
+    }
   }
   return out;
 }
@@ -99,7 +115,7 @@ export function loanTags(loans: readonly Loan[]): Map<string, string> {
 export function loanOfTxn(loans: readonly Loan[], txnId: string): { role: "lent" | "payback"; loan: Loan } | null {
   for (const loan of loans) {
     if (loan.txnId === txnId) return { role: "lent", loan };
-    if (loan.events.some((e) => e.txnId === txnId)) return { role: "payback", loan };
+    if (loan.events.some((e) => e.kind === "payment" && e.txnId === txnId)) return { role: "payback", loan };
   }
   return null;
 }

@@ -188,12 +188,12 @@ async function openLoan(supabase: SupabaseClient, id: string): Promise<(LoanRow 
   if (!UUID.test(id)) return { error: "That loan was not found." };
   const [loan, events] = await Promise.all([
     supabase.from("loans").select("id, borrower, amount, lent_on, due_on").eq("id", id).maybeSingle(),
-    supabase.from("loan_events").select("amount").eq("loan_id", id).eq("kind", "payment"),
+    supabase.from("loan_events").select("amount").eq("loan_id", id).in("kind", ["payment", "forgive"]),
   ]);
   if (!loan.data || events.error) return { error: "That loan was not found." };
   const row = loan.data as LoanRow;
   const owed = row.amount - ((events.data ?? []) as { amount: number }[]).reduce((s, e) => s + e.amount, 0);
-  return owed > 0 ? { ...row, owed } : { error: "That loan is already paid." };
+  return owed > 0 ? { ...row, owed } : { error: "Nothing is owed on that loan any more." };
 }
 
 /** Records money paid back, in full or in part. A part needs the day you expect the rest. */
@@ -259,6 +259,59 @@ export async function postponeLoan(supabase: SupabaseClient, input: { loanId: st
   return up.error ? { error: FAILED } : { ok: true };
 }
 
+export interface WriteOffInput {
+  loanId: string;
+  /** The category the spending counts against. */
+  categoryId: string;
+  /** For a loan that left no account (cash): the account to note it on. Its balance does not change. */
+  accountId?: string | null;
+}
+
+const NEEDS_WRITE_OFF = "Writing off a loan needs the latest database update (the rev-76 migration).";
+
+/**
+ * Gives up on what is still owed: it becomes spending today in the category you pick, and the loan is closed. No balance changes,
+ * because the money left when you lent it: the spending is matched by an equal entry into the same account that is not income.
+ */
+export async function writeOffLoan(supabase: SupabaseClient, input: WriteOffInput, env: Env): Promise<Result> {
+  const loan = await openLoan(supabase, input.loanId);
+  if ("error" in loan) return loan;
+  const category = UUID.test(input.categoryId) ? await supabase.from("categories").select("name").eq("id", input.categoryId).is("archived_at", null).maybeSingle() : null;
+  if (!category?.data || isBuiltInCategory(category.data.name as string)) return { error: "Pick the category it counts against." };
+  const probe = await supabase.from("loan_events").select("offset_txn_id").limit(1);
+  if (probe.error) return { error: NEEDS_WRITE_OFF };
+  const own = await supabase.from("loans").select("account_id").eq("id", loan.id).maybeSingle();
+  const accountId = (own.data as { account_id: string | null } | null)?.account_id ?? input.accountId ?? "";
+  const account = UUID.test(accountId) ? await supabase.from("accounts").select("id").eq("id", accountId).maybeSingle() : null;
+  if (!account?.data) return { error: "Pick an account to note it on. Its balance will not change." };
+  const lending = await ensureLendingCategory(supabase);
+  if (!lending) return { error: FAILED };
+
+  const at = new Date().toISOString();
+  const spent = env.newId();
+  const offset = env.newId();
+  const base = { account_id: accountId, occurred_at: at, merchant: loan.borrower, source: "manual", status: "confirmed", confirmed_at: at };
+  const first = await supabase.from("transactions").insert({ ...base, id: spent, amount: -loan.owed, kind: "expense", category_id: input.categoryId, note: "Loan written off" });
+  if (first.error) return { error: FAILED };
+  const second = await supabase.from("transactions").insert({ ...base, id: offset, amount: loan.owed, kind: "transfer", category_id: lending });
+  const event = second.error ? second : await supabase.from("loan_events").insert({ id: env.newId(), loan_id: loan.id, kind: "forgive", on_date: env.today, amount: loan.owed, txn_id: spent, txn_added: true, offset_txn_id: offset });
+  if (event.error) {
+    await supabase.from("transactions").delete().in("id", [spent, offset]);
+    return { error: FAILED };
+  }
+  return { ok: true };
+}
+
+/** true for either entry a write-off made. They stand or fall with the loan, so they are not edited on their own. */
+export async function isWriteOffTxn(supabase: SupabaseClient, txnId: string): Promise<boolean> {
+  if (!UUID.test(txnId)) return false;
+  const [spent, offset] = await Promise.all([
+    supabase.from("loan_events").select("id").eq("txn_id", txnId).eq("kind", "forgive").limit(1),
+    supabase.from("loan_events").select("id").eq("offset_txn_id", txnId).limit(1),
+  ]);
+  return (spent.data?.length ?? 0) > 0 || (offset.data?.length ?? 0) > 0;
+}
+
 /**
  * Removes a loan entered by mistake. Transactions the app added for it are deleted; ones that came from your bank go back to the
  * Inbox to be filed again.
@@ -270,7 +323,13 @@ export async function removeLoan(supabase: SupabaseClient, loanId: string): Prom
     supabase.from("loan_events").select("txn_id, txn_added").eq("loan_id", loanId),
   ]);
   if (!loan.data || events.error) return { error: "That loan was not found." };
-  const linked = [loan.data, ...(events.data ?? [])] as { txn_id: string | null; txn_added: boolean }[];
+  // The matching entries of a write-off, read before the loan (and its history) goes.
+  const offsets = await supabase.from("loan_events").select("offset_txn_id").eq("loan_id", loanId).not("offset_txn_id", "is", null);
+  const linked = [
+    loan.data,
+    ...(events.data ?? []),
+    ...(offsets.error ? [] : ((offsets.data ?? []) as { offset_txn_id: string }[])).map((o) => ({ txn_id: o.offset_txn_id, txn_added: true })),
+  ] as { txn_id: string | null; txn_added: boolean }[];
   const del = await supabase.from("loans").delete().eq("id", loanId);
   if (del.error) return { error: FAILED };
   for (const l of linked) {
