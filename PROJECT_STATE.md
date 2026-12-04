@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-75 published: confirm Grab and other emails
-- **Gate:** none
-- **Next action:** Confirm Grab and other emails appear (else use Show the text the app read); trace notification delivery from app_diagnostics history; consider requestRebind on app start (new APK)
-- **User to-do now:** Reopen the app twice, Check now, check duplicates; watch the next bank/wallet notification; merged rev branches 70-75 can be deleted if wanted
+- **Active slice / milestone:** rev-76 write off loans
+- **Gate:** waiting
+- **Next action:** Run migration 20261231000300_loan_writeoff.sql, then approve publishing rev/76
+- **User to-do now:** Run supabase/migrations/20261231000300_loan_writeoff.sql; still open: confirm emails and bank notifications come through after rev-75
 
 ## 3. Execution log
 
@@ -52,6 +52,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 22:47 | rev-74 | Published: merged to main (Vercel success) and OTA to preview | 74fd4be
 - 2026-11-30 22:54 | rev-75 | Grab ride receipt: user's patterns match pasted text; built-in ride reader added (tolerant of glued words/masked card), htmlToLines strips comments and invisible chars, {any} needs one space, email report shows text read; real HTML not seen; 746 web / 200 phone; Vercel success; not published | 877c826
 - 2026-11-30 22:56 | rev-75 | Published: merged to main (Vercel success) and OTA to preview | 27bf944
+- 2026-12-04 14:48 | rev-76 | Write off a loan (web+phone): spending today in chosen category, matching entry keeps balances, Wants/line restored, fund stays down; needs migration 20261231000300_loan_writeoff.sql; 752 web / 200 phone tests; Vercel success | 486e665
 
 ## 4. Open questions
 
@@ -93,7 +94,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 14,930,467 | 1,258,793,739 | 4,850,028 |  |
+| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 15,729,947 | 1,264,369,045 | 4,870,985 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -182,6 +183,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 73 email report | 0 | 0 | 0 | 863,029 | 40,647,842 | 140,529 |  |
 | Rev 74 email reading | 0 | 0 | 0 | 898,645 | 48,587,272 | 155,948 |  |
 | Rev 75 Grab receipt | 0 | 0 | 0 | 914,270 | 54,570,956 | 169,743 |  |
+| Rev 76 write off loans | 0 | 0 | 0 | 17,787 | 2,453,301 | 4,921 |  |
 
 <!-- END SUMMARY -->
 
