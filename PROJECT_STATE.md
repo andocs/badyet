@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-76 write off loans
-- **Gate:** waiting
-- **Next action:** Run migration 20261231000300_loan_writeoff.sql, then approve publishing rev/76
-- **User to-do now:** Run supabase/migrations/20261231000300_loan_writeoff.sql; still open: confirm emails and bank notifications come through after rev-75
+- **Active slice / milestone:** rev-76 published
+- **Gate:** none
+- **Next action:** Wait for the user's next request; still open: confirm emails and bank/wallet notifications come through (since rev-75)
+- **User to-do now:** Reopen the phone app twice; try Write it off; merged rev branches 70-76 can be deleted if wanted
 
 ## 3. Execution log
 
@@ -53,6 +53,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 22:54 | rev-75 | Grab ride receipt: user's patterns match pasted text; built-in ride reader added (tolerant of glued words/masked card), htmlToLines strips comments and invisible chars, {any} needs one space, email report shows text read; real HTML not seen; 746 web / 200 phone; Vercel success; not published | 877c826
 - 2026-11-30 22:56 | rev-75 | Published: merged to main (Vercel success) and OTA to preview | 27bf944
 - 2026-12-04 14:48 | rev-76 | Write off a loan (web+phone): spending today in chosen category, matching entry keeps balances, Wants/line restored, fund stays down; needs migration 20261231000300_loan_writeoff.sql; 752 web / 200 phone tests; Vercel success | 486e665
+- 2026-12-04 14:53 | rev-76 | Published: migration run by user; merged to main (Vercel success) and OTA to preview | 328eeaa
 
 ## 4. Open questions
 
