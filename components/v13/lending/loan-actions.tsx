@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { paybackLoan, postponePayback } from "@/app/(v13)/lending/actions";
+import { paybackLoan, postponePayback, writeOff } from "@/app/(v13)/lending/actions";
 import type { IsoDate } from "@/lib/domain/dates";
-import { dueBadge, paybackAmount, paybackEffect, paybackInput, pesoText, promptDetail, receivedOptions } from "@/lib/lending/forms";
+import { dueBadge, paybackAmount, paybackEffect, paybackInput, pesoText, promptDetail, receivedOptions, writeOffEffect } from "@/lib/lending/forms";
 import type { PaybackChoice } from "@/lib/lending/load";
 import { dueChips, outstandingOf, type Loan } from "@/lib/lending/model";
 import { DateChips } from "./fields";
@@ -14,11 +14,13 @@ export interface PaybackContext {
   /** Money in from the last weeks that no loan uses yet. */
   choices: PaybackChoice[];
   accounts: { id: string; name: string }[];
+  /** Where written-off money can count. */
+  categories: { id: string; name: string }[];
   today: IsoDate;
   paydays: { first: number; second: number };
 }
 
-type Mode = "ask" | "full" | "part" | "postpone";
+type Mode = "ask" | "full" | "part" | "postpone" | "off";
 
 /** Paid in full, part of it, or postponed (which needs a new date). Used by the Now card and the Lending page. */
 export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackContext; onDone?: () => void }) {
@@ -29,6 +31,8 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
   const [amount, setAmount] = useState("");
   const [nextDue, setNextDue] = useState<string>(next);
   const [note, setNote] = useState("");
+  const [category, setCategory] = useState("");
+  const [noteOn, setNoteOn] = useState(ctx.accounts[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
 
@@ -69,6 +73,7 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
           <button type="button" className="v-btn v-sm v-pri" onClick={() => open("full")}>Paid in full</button>
           <button type="button" className="v-btn v-sm" onClick={() => open("part")}>Part of it</button>
           <button type="button" className="v-btn v-sm" onClick={() => open("postpone")}>Postponed</button>
+          <button type="button" className="v-btn v-sm v-ghost" onClick={() => open("off")}>Write it off</button>
         </div>
       ) : null}
       {mode === "full" ? (
@@ -88,6 +93,21 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
           </div>
           {part !== null && part <= owed ? <div className="v-testbox"><div className="v-sm">{paybackEffect(loan.from, part, owed, loan.borrower, nextDue)}</div></div> : null}
           {buttons("Save", save)}
+        </>
+      ) : null}
+      {mode === "off" ? (
+        <>
+          <div className="v-field">Count it as spending in
+            <Pick label="Count it as spending in" value={category || null} placeholder="Pick a category" options={ctx.categories.map((c) => ({ value: c.id, label: c.name }))} onChange={setCategory} />
+          </div>
+          {loan.accountId ? null : (
+            <div className="v-field">Note it on
+              <Pick label="Note it on" value={noteOn} options={ctx.accounts.map((a) => ({ value: a.id, label: a.name }))} onChange={setNoteOn} />
+              <span className="v-xs" style={{ fontWeight: 500 }}>This loan left no account, so pick where to list it. That balance does not change.</span>
+            </div>
+          )}
+          <div className="v-testbox"><div className="v-sm">{writeOffEffect(loan.from, owed, loan.borrower, ctx.categories.find((c) => c.id === category)?.name ?? null)}</div></div>
+          {buttons(`Write off ${pesoText(owed)}`, () => (category === "" ? setError("Pick the category it counts against.") : run(() => writeOff({ loanId: loan.id, categoryId: category, accountId: loan.accountId ? null : noteOn }))))}
         </>
       ) : null}
       {mode === "postpone" ? (

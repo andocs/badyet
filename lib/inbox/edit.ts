@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMoveCategory } from "@/lib/capture/transfer-category";
 import { checkLinkedEdit, findLoanLink, keepsLink, linkLoanItem, unlinkLoanItem, type EditLending } from "@/lib/lending/edit";
-import type { Env } from "@/lib/lending/write";
+import { isWriteOffTxn, type Env } from "@/lib/lending/write";
 import { applyRefund, detachRefund, planRefund, refundLinkOf, refundsOf } from "@/lib/refunds/write";
 import { formatPesos, money } from "@/lib/domain/money";
 import { isoDate } from "@/lib/domain/dates";
@@ -93,6 +93,8 @@ export async function editTransaction(supabase: SupabaseClient, input: EditInput
   const row = await supabase.from("transactions").select("id, kind, status, transfer_peer_id, amount").eq("id", input.id).maybeSingle();
   if (!row.data || row.data.status === "ignored") return { error: "That item was not found." };
   const owner = e.otherOwner === undefined ? {} : { other_owner: e.otherOwner };
+  // The two entries of a written-off loan belong together: changing one would leave the balances or the loan wrong.
+  if (await isWriteOffTxn(supabase, input.id)) return { error: "This is a written-off loan. To change it, remove the loan on the Lending page and enter it again." };
 
   const lone = !row.data.transfer_peer_id;
   const link = lone ? await findLoanLink(supabase, input.id) : null;

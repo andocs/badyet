@@ -3,7 +3,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { money, parsePesos, sum } from '@/lib/domain/money';
 import { loadLendingContext } from '@/lib/lending/context';
 import { dueBadge, historyRows, loanLine, pesoText } from '@/lib/lending/forms';
-import { dueLoans, outstandingOf, postponedTimes, sortLoans, type Loan } from '@/lib/lending/model';
+import { dueLoans, outstandingOf, postponedTimes, sortLoans, writtenOffOf, type Loan } from '@/lib/lending/model';
 import { sourceOfKey } from '@/lib/lending/sources';
 import { createLoan, removeLoan } from '@/lib/lending/write';
 import { relativeDay } from '@/lib/now/format';
@@ -112,7 +112,7 @@ export default function Lending() {
             <Body bold>{l.borrower}</Body>
             <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{loanLine(l)}</Text>
             <Text style={{ color: owed === 0 ? c.accentText : badge.late ? c.gold : c.muted, fontFamily: fonts.bodyBold, fontSize: 12 }}>
-              {owed === 0 ? 'Paid' : `${badge.text}${times > 0 ? ` · postponed ${times === 1 ? 'once' : `${times} times`}` : ''}`}
+              {owed === 0 ? (writtenOffOf(l) > 0 ? 'Written off' : 'Paid') : `${badge.text}${times > 0 ? ` · postponed ${times === 1 ? 'once' : `${times} times`}` : ''}`}
             </Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
@@ -160,7 +160,7 @@ export default function Lending() {
             </View>
           </Card>
           {open.map(card)}
-          {paid.length > 0 ? <Body bold>Paid back</Body> : null}
+          {paid.length > 0 ? <Body bold>Closed</Body> : null}
           {paid.map(card)}
         </>
       ) : null}

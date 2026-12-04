@@ -2,11 +2,11 @@ import * as Crypto from 'expo-crypto';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { isoDate } from '@/lib/domain/dates';
-import { dueBadge, lendEffect, paybackAmount, paybackEffect, paybackInput, pesoText, promptDetail, receivedOptions } from '@/lib/lending/forms';
+import { dueBadge, lendEffect, paybackAmount, paybackEffect, paybackInput, pesoText, promptDetail, receivedOptions, writeOffEffect } from '@/lib/lending/forms';
 import type { PaybackChoice } from '@/lib/lending/load';
 import { dueChips, outstandingOf, type Loan } from '@/lib/lending/model';
 import { NO_SOURCE, type SourceGroup } from '@/lib/lending/sources';
-import { postponeLoan, recordPayback, type Env, type Result } from '@/lib/lending/write';
+import { postponeLoan, recordPayback, writeOffLoan, type Env, type Result } from '@/lib/lending/write';
 import { todayManila } from '@/lib/plans/validate';
 import { DateInput } from '~/components/DateInput';
 import { Field, Input } from '~/components/Sheet';
@@ -29,6 +29,8 @@ export interface LendContext {
 export interface PaybackContext {
   choices: PaybackChoice[];
   accounts: { id: string; name: string }[];
+  /** Where written-off money can count. */
+  categories: { id: string; name: string }[];
   today: ReturnType<typeof isoDate>;
   paydays: { first: number; second: number };
 }
@@ -125,7 +127,7 @@ export function LendFields({ ctx, draft, onChange, amount, askWho = true, minDue
   );
 }
 
-type Mode = 'ask' | 'full' | 'part' | 'postpone';
+type Mode = 'ask' | 'full' | 'part' | 'postpone' | 'off';
 
 /** Paid in full, part of it, or postponed (which needs a new date). */
 export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackContext; onDone: () => void }) {
@@ -137,6 +139,8 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
   const [amount, setAmount] = useState('');
   const [nextDue, setNextDue] = useState<string>(next);
   const [note, setNote] = useState('');
+  const [category, setCategory] = useState('');
+  const [noteOn, setNoteOn] = useState(ctx.accounts[0]?.id ?? '');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -177,6 +181,7 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
           <Chip label="Paid in full" on onPress={() => open('full')} />
           <Chip label="Part of it" on={false} onPress={() => open('part')} />
           <Chip label="Postponed" on={false} onPress={() => open('postpone')} />
+          <Chip label="Write it off" on={false} onPress={() => open('off')} />
         </View>
       ) : null}
       {mode === 'full' || mode === 'part' ? (
@@ -201,6 +206,18 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
           <DateField label={part !== null && part < owed ? `When will the other ${pesoText(owed - part)} come?` : 'When will the rest come?'} value={nextDue} onChange={setNextDue} ctx={ctx} />
           {part !== null && part <= owed ? <Effect>{paybackEffect(loan.from, part, owed, loan.borrower, /^\d{4}-\d{2}-\d{2}$/.test(nextDue) ? nextDue : null)}</Effect> : null}
           {actions('Save', save)}
+        </>
+      ) : null}
+      {mode === 'off' ? (
+        <>
+          <Choices label="Count it as spending in" options={ctx.categories.map((x) => ({ key: x.id, label: x.name }))} value={category} onPick={setCategory} />
+          {loan.accountId ? null : (
+            <>
+              <Choices label="Note it on (that balance does not change)" options={ctx.accounts.map((x) => ({ key: x.id, label: x.name }))} value={noteOn} onPick={setNoteOn} />
+            </>
+          )}
+          <Effect>{writeOffEffect(loan.from, owed, loan.borrower, ctx.categories.find((x) => x.id === category)?.name ?? null)}</Effect>
+          {actions(`Write off ${pesoText(owed)}`, () => (category === '' ? setProblem('Pick the category it counts against.') : void run(() => writeOffLoan(supabase, { loanId: loan.id, categoryId: category, accountId: loan.accountId ? null : noteOn }, lendingEnv()))))}
         </>
       ) : null}
       {mode === 'postpone' ? (
