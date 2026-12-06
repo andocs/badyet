@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-77 cards and transfers
-- **Gate:** waiting
-- **Next action:** Approve rev-77 publish; user picks which web/phone gaps to close next
-- **User to-do now:** Approve rev-77 publish; choose which parity gaps to build
+- **Active slice / milestone:** rev-77 published
+- **Gate:** none
+- **Next action:** Hear back about the card payment (which account the item was on, what changed); user chooses web/phone parity gaps to close; emails/notifications still to confirm
+- **User to-do now:** Reopen the phone app twice; check the card on Now and Accounts; for a card payment use Transfer with the card as the other account
 
 ## 3. Execution log
 
@@ -56,6 +56,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-04 14:53 | rev-76 | Published: migration run by user; merged to main (Vercel success) and OTA to preview | 328eeaa
 - 2026-12-06 19:28 | rev-77 | Credit cards: Now tiles and account proof now in 'owed' terms (payment lowers it); pending transfer pairs are one card on web+phone; web vs phone review (by reading code, not using apps): phone lacks receive QR, diagnostics viewer, future-years ladder and compare on Budget, read-only Inbox detail; 755 web / 200 phone tests; Vercel success; not published | 1cf9f63
 - 2026-12-06 19:44 | rev-77 | Card payment: marking an item with the 'Credit card payment' category saved only one side (card untouched); category no longer offered or suggested, confirm/edit refuse it and say to use Transfer with the card as other account; real 'doubling' not reproduced; Now/account proof in owed terms; pending transfer pairs one card; 755 web / 203 phone; Vercel success | f1904e4
+- 2026-12-06 19:46 | rev-77 | Published: merged to main (Vercel success) and OTA to preview | 91460b8
 
 ## 4. Open questions
 
