@@ -2,6 +2,7 @@ import Link from "next/link";
 import { HideAmounts } from "@/components/hide-amounts";
 import { formatPesos, money, type Money as MoneyValue } from "@/lib/domain/money";
 import { isoDate } from "@/lib/domain/dates";
+import { cardView } from "@/lib/accounts/v13";
 import type { AccountCard, NowData } from "@/lib/now/load";
 import { dayLabel, ordinalCutoff, rangeLabel, relativeDay, shortDate, weekdayName } from "@/lib/now/format";
 import { manilaDate, type Envelope, type NowTxn, type NowView } from "@/lib/now/summary";
@@ -238,8 +239,8 @@ function AccountsRow({ accounts, total }: { accounts: AccountCard[]; total: Mone
             <Link key={a.id} href={`/accounts?a=${a.id}`} className="v-acard" style={{ "--c": a.color ?? stableColor(a.id, CARD_COLORS) } as React.CSSProperties}>
               <span className="v-an"><span>{a.name}</span></span>
               <span className="v-ak">{a.kind}{a.last4 ? ` ·· ${a.last4}` : ""}</span>
-              <span className="v-ab"><Money value={a.balance} /></span>
-              <span className="v-as">{a.confirmedOn ? `Confirmed ${shortDate(isoDate(a.confirmedOn))}` : "No balance set yet"}</span>
+              <span className="v-ab"><Money value={cardView(a.kind, a.balance).figure} />{a.kind === "credit" ? " owed" : ""}</span>
+              <span className="v-as">{cardView(a.kind, a.balance, a.creditLimit == null ? null : money(a.creditLimit)).available !== null ? <>Available <Money value={cardView(a.kind, a.balance, money(a.creditLimit!)).available!} /></> : a.confirmedOn ? `Confirmed ${shortDate(isoDate(a.confirmedOn))}` : "No balance set yet"}</span>
               <LinkPending />
             </Link>
           ))}

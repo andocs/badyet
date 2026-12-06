@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { money } from "@/lib/domain/money";
-import { ACCOUNT_COLORS, anchorAmount, creditAvailable, creditOwed, parseAccountEdit, parseNewAccount } from "./v13";
+import { ACCOUNT_COLORS, anchorAmount, cardView, creditAvailable, creditOwed, parseAccountEdit, parseNewAccount } from "./v13";
 
 const ok = (input: Record<string, string>) => {
   const r = parseNewAccount(input);
@@ -61,5 +61,19 @@ describe("parseAccountEdit", () => {
     expect(parseAccountEdit({ name: "x".repeat(31) }).ok).toBe(false);
     expect(parseAccountEdit({ name: "A", last4: "1234567" }).ok).toBe(false);
     expect(parseAccountEdit({ name: "A", institution: "x".repeat(41) }).ok).toBe(false);
+  });
+});
+
+describe("a card shown as what you owe", () => {
+  it("turns the lines around so a payment brings what is owed down", () => {
+    const card = cardView("credit", money(-3_000), money(10_000));
+    expect(card).toMatchObject({ owed: true, figure: 3_000, available: 7_000, word: { last: "Owed at last check", now: "Owed now" } });
+    // From owing 5,000, a payment into the card (+2,000 on its position) is 2,000 off what is owed.
+    expect([-5_000, 2_000, -3_000].map((x) => card.flip(money(x)))).toEqual([5_000, -2_000, 3_000]);
+  });
+  it("leaves every other account as it is", () => {
+    const wallet = cardView("ewallet", money(3_000));
+    expect(wallet).toMatchObject({ owed: false, figure: 3_000, available: null, word: { now: "Balance now" } });
+    expect(wallet.flip(money(500))).toBe(500);
   });
 });

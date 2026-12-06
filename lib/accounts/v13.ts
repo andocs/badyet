@@ -82,6 +82,21 @@ export function anchorAmount(kind: AccountKind, entered: Money): Money {
   return kind === "credit" ? money(-entered) : entered;
 }
 
+/**
+ * How to show one account's money. A card is shown as what you owe (a payment brings it down, a purchase puts it up), and the
+ * amounts on its way there are turned around the same way, so the lines of the proof add up in the words you use for a card.
+ */
+export function cardView(kind: string, balance: Money, limit: Money | null = null): { owed: boolean; figure: Money; available: Money | null; flip: (amount: Money) => Money; word: { last: string; now: string } } {
+  const owed = kind === "credit";
+  return {
+    owed,
+    figure: owed ? creditOwed(balance) : balance,
+    available: owed ? creditAvailable(balance, limit) : null,
+    flip: (amount) => (owed ? money(-amount) : amount),
+    word: owed ? { last: "Owed at last check", now: "Owed now" } : { last: "Last confirmed balance", now: "Balance now" },
+  };
+}
+
 export interface AccountEdit {
   name: string;
   institution: string | null;

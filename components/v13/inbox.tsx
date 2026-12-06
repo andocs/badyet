@@ -66,13 +66,19 @@ type Change = { type: "confirm"; id: string; categoryId: string | null; category
 export function InboxView({ txns: txnsIn, categories, held, accounts, today, bills, lending, refunds }: { txns: InboxTxn[]; categories: Category[]; held: HeldCapture[]; accounts: { id: string; name: string }[]; today: IsoDate; bills: { id: string; name: string }[]; lending: { lend: LendContext; open: Loan[]; loans: Loan[] } | null; refunds: RefundData }) {
   // A confirmed row leaves To check and an ignored row disappears the moment you tap; the server catches up in the background.
   const [txns, apply] = useOptimistic(txnsIn, (cur, c: Change) =>
-    c.type === "ignore" ? cur.filter((t) => t.id !== c.id) : cur.map((t) => (t.id === c.id ? { ...t, status: "confirmed" as const, categoryId: c.categoryId, categoryName: c.categoryName } : t)),
+    {
+      // Both sides of a transfer answer together.
+      const mine = cur.find((t) => t.id === c.id);
+      const ids = new Set([c.id, ...(mine?.kind === "transfer" && mine.peerId ? [mine.peerId] : [])]);
+      return c.type === "ignore" ? cur.filter((t) => !ids.has(t.id)) : cur.map((t) => (ids.has(t.id) ? { ...t, status: "confirmed" as const, categoryId: c.categoryId, categoryName: c.categoryName } : t));
+    },
   );
-  const pending = txns.filter((t) => t.status === "pending");
+  // The two sides of a transfer are one card, as they are one row in All activity.
+  const pending = mergeTransfers(txns.filter((t) => t.status === "pending")).map((r) => ({ ...r.t, paired: r.into }));
   // Captures no account has claimed sit in the same list, among the others by time.
   const toCheck = [
     ...pending.map((t) => ({ at: Date.parse(t.occurredAt), t, h: null as HeldCapture | null })),
-    ...held.map((h) => ({ at: Date.parse(h.postTime), t: null as InboxTxn | null, h })),
+    ...held.map((h) => ({ at: Date.parse(h.postTime), t: null as (InboxTxn & { paired: InboxTxn | null }) | null, h })),
   ].sort((a, b) => b.at - a.at);
   const waiting = toCheck.length;
   const [view, setView] = useState<"a" | "p">("a");
@@ -386,8 +392,9 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
                   >
                     <div className="v-th">
                       {avatar(t)}
-                      <button type="button" className="v-nmb" onClick={() => openDetail(t.id)} aria-label={`Open details for ${t.who}`}>{t.who}</button>
-                      <div className={`v-who ${t.amount > 0 ? "v-pos" : ""}`}><Money value={money(t.amount)} signed /></div>
+                      <button type="button" className="v-nmb" onClick={() => openDetail(t.id)} aria-label={`Open details for ${t.paired ? `the transfer from ${t.account} to ${t.paired.account}` : t.who}`}>{t.paired ? `${t.account} → ${t.paired.account}` : t.who}</button>
+                      {/* Money between your own accounts is neither in nor out. */}
+                      <div className={`v-who ${t.amount > 0 && !t.paired ? "v-pos" : ""}`}><Money value={money(t.paired ? Math.abs(t.amount) : t.amount)} signed={!t.paired} /></div>
                     </div>
                     <div className="v-ts">
                       <span className="v-src"><V13Icon name="inbox" className="" /> {t.source}</span>

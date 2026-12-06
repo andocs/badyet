@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { stableColor } from "@/lib/accounts/order";
-import { ACCOUNT_COLORS, ACCOUNT_KINDS, creditAvailable, creditOwed } from "@/lib/accounts/v13";
+import { ACCOUNT_COLORS, ACCOUNT_KINDS, cardView, creditAvailable, creditOwed } from "@/lib/accounts/v13";
 import { isoDate } from "@/lib/domain/dates";
 import { formatPesos, money, sum, type Money as MoneyValue } from "@/lib/domain/money";
 import { balanceNow } from "@/lib/engine/balances";
@@ -234,23 +234,24 @@ function Panel({ selected, qrUrl }: { selected: View; qrUrl: string | null }) {
 
 /** "The sum that proves it": last confirmed balance, confirmed transactions after it, the balance now, and pending rows not counted. */
 function Calc({ v }: { v: View }) {
+  const card = cardView(v.kind, v.balance);
   const after = v.latest ? v.own.filter((t) => t.status === "confirmed" && Date.parse(t.occurred_at) > Date.parse(v.latest!.as_of)) : [];
   const pending = v.own.filter((t) => t.status === "pending");
   return (
     <div className="v-calc">
       <div className="v-r">
-        <span className="v-muted">Last confirmed balance{v.latest ? ` · ${shortDate(isoDate(manilaDate(v.latest.as_of)))}` : ""}</span>
-        <Money value={money(v.latest?.amount ?? 0)} />
+        <span className="v-muted">{card.word.last}{v.latest ? ` · ${shortDate(isoDate(manilaDate(v.latest.as_of)))}` : ""}</span>
+        <Money value={card.flip(money(v.latest?.amount ?? 0))} />
       </div>
       {after.map((t) => (
         <div className="v-r" key={t.id}>
           <span>{t.merchant ?? (t.kind === "transfer" ? "Transfer" : "Transaction")} <span className="v-xs v-muted">{shortDate(isoDate(manilaDate(t.occurred_at)))}</span></span>
-          <Money value={money(t.amount)} signed />
+          <Money value={card.flip(money(t.amount))} signed />
         </div>
       ))}
-      <div className="v-r v-t"><span>Balance now</span><Money value={v.balance} /></div>
+      <div className="v-r v-t"><span>{card.word.now}</span><Money value={card.flip(v.balance)} /></div>
       {pending.length > 0 ? (
-        <div className="v-r v-warnt"><span>Pending, not counted yet</span><Money value={sum(pending.map((t) => money(t.amount)))} signed /></div>
+        <div className="v-r v-warnt"><span>Pending, not counted yet</span><Money value={card.flip(sum(pending.map((t) => money(t.amount))))} signed /></div>
       ) : null}
     </div>
   );

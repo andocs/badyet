@@ -3,7 +3,8 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { undoBillSent } from '@/lib/bills/send';
-import { isoDate } from '@/lib/domain/dates';
+import { isoDate } from '@/lib/domain/dates';
+import { cardView } from '@/lib/accounts/v13';
 import { money } from '@/lib/domain/money';
 import { dayLabel, ordinalCutoff, relativeDay, shortDate } from '@/lib/now/format';
 import { loadNow, type AccountCard } from '@/lib/now/load';
@@ -203,8 +204,8 @@ function AccountsRow({ accounts, total }: { accounts: AccountCard[]; total: Retu
               name={a.name}
               kind={`${KIND[a.kind] ?? a.kind}${a.last4 ? ` ·· ${a.last4}` : ''}`}
               color={a.color ?? stableColor(a.id, CARD_COLORS)}
-              balanceText={peso(a.balance, hide)}
-              sub={a.confirmedOn ? `Confirmed ${shortDate(isoDate(a.confirmedOn.slice(0, 10)))}` : 'No balance set yet'}
+              balanceText={peso(cardView(a.kind, a.balance).figure, hide) + (a.kind === 'credit' && !hide ? ' owed' : '')}
+              sub={a.kind === 'credit' && a.creditLimit != null ? `Available ${peso(cardView(a.kind, a.balance, money(a.creditLimit)).available ?? money(0), hide)}` : a.confirmedOn ? `Confirmed ${shortDate(isoDate(a.confirmedOn.slice(0, 10)))}` : 'No balance set yet'}
               onPress={() => router.push('/accounts')}
             />
           ))}

@@ -37,6 +37,8 @@ export interface AccountCard {
   last4: string | null;
   color: string | null;
   balance: Money;
+  /** A card's limit, so Now can say how much is still available. */
+  creditLimit?: number | null;
   /** When the balance was last confirmed (the latest anchor). */
   confirmedOn: string | null;
 }
@@ -74,7 +76,7 @@ interface LineRow {
   cutoff: "first" | "second" | "both"; account_id: string | null; starts_on: string | null; ends_on: string | null; is_draft: boolean;
   counts_to_daily: boolean; kind: "normal" | "rto" | "rto_contingency";
 }
-interface AccountRow { id: string; name: string; kind: string; last4: string | null; color: string | null }
+interface AccountRow { id: string; name: string; kind: string; last4: string | null; color: string | null; credit_limit: number | null }
 interface AnchorRow { account_id: string; as_of: string; amount: number }
 interface TxnRow {
   id: string; account_id: string; occurred_at: string; amount: number; merchant: string | null; category_id: string | null;
@@ -102,7 +104,7 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
     supabase.from("categories").select("id, name, color, group_id").is("archived_at", null),
     supabase.from("budget_lines_v2").select("id, category_id, name, rule, amount, pct_bp, amount_second, reimburse_amount, reimburse_cutoff, reimburse_day, cutoff, account_id, starts_on, ends_on, is_draft, counts_to_daily, kind").order("sort"),
     supabase.from("raise_allocations").select("salary_event_id, budget_line_id, mode, amount, pct_bp"),
-    supabase.from("accounts").select("id, name, kind, last4, color").is("archived_at", null).order("sort"),
+    supabase.from("accounts").select("id, name, kind, last4, color, credit_limit").is("archived_at", null).order("sort"),
     supabase.from("balance_anchors").select("account_id, as_of, amount"),
     supabase.from("transactions").select("id, account_id, occurred_at, amount, merchant, category_id, budget_line_id, kind, status").gte("occurred_at", from).lt("occurred_at", to),
     supabase.from("pool_entries").select("kind, amount, occurred_on").gte("occurred_on", period.start).lte("occurred_on", period.end),
@@ -245,6 +247,7 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
       kind: a.kind,
       last4: a.last4,
       color: a.color,
+      creditLimit: a.credit_limit,
       balance: balanceNow(
         mine.map((x) => ({ asOf: x.as_of, amount: money(x.amount) })),
         sinceTxns.filter((t) => t.account_id === a.id).map((t) => ({ occurredAt: t.occurred_at, amount: money(t.amount), status: t.status })),

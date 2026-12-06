@@ -20,8 +20,8 @@ export interface ActivityRow<T> {
 }
 
 /**
- * Both sides of a confirmed transfer become one row, in the place of whichever comes first. Anything still to check, or whose other
- * side is not in the list, stays as it is.
+ * Both sides of a transfer become one row, in the place of whichever comes first, when both are waiting or both are confirmed. One
+ * waiting and one confirmed, or an other side that is not in the list, stay as they are.
  */
 export function mergeTransfers<T extends Mergeable>(txns: readonly T[]): ActivityRow<T>[] {
   const byId = new Map(txns.map((t) => [t.id, t]));
@@ -30,7 +30,7 @@ export function mergeTransfers<T extends Mergeable>(txns: readonly T[]): Activit
   for (const t of txns) {
     if (done.has(t.id)) continue;
     const peer = t.peerId ? byId.get(t.peerId) : undefined;
-    const pair = peer && peer.peerId === t.id && t.kind === "transfer" && peer.kind === "transfer" && t.status === "confirmed" && peer.status === "confirmed" && t.amount < 0 !== peer.amount < 0;
+    const pair = peer && peer.peerId === t.id && t.kind === "transfer" && peer.kind === "transfer" && t.status === peer.status && t.amount < 0 !== peer.amount < 0;
     if (!pair) {
       out.push({ t, into: null });
       continue;
