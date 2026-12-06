@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isMoveCategory } from "@/lib/capture/transfer-category";
+import { CARD_PAYMENT_CATEGORY, CARD_PAYMENT_HOW, isMoveCategory } from "@/lib/capture/transfer-category";
 import { checkLinkedEdit, findLoanLink, keepsLink, linkLoanItem, unlinkLoanItem, type EditLending } from "@/lib/lending/edit";
 import { isWriteOffTxn, type Env } from "@/lib/lending/write";
 import { applyRefund, detachRefund, planRefund, refundLinkOf, refundsOf } from "@/lib/refunds/write";
@@ -174,7 +174,9 @@ export async function editTransaction(supabase: SupabaseClient, input: EditInput
   if (e.categoryId) {
     const cat = await supabase.from("categories").select("id, name").eq("id", e.categoryId).is("archived_at", null).maybeSingle();
     if (!cat.data) return { error: "That category was not found." };
-    // "Credit card payment" (like Transfer) is a move between your own accounts, so it stops counting as spending or income.
+    // "Credit card payment" would make only one side of the payment, so what you owe would not change.
+    if (cat.data.name === CARD_PAYMENT_CATEGORY) return { error: CARD_PAYMENT_HOW };
+    // Transfer is a move between your own accounts, so it stops counting as spending or income.
     movesBetweenYours = isMoveCategory(cat.data.name as string);
   }
   const r = await supabase

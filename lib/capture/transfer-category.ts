@@ -11,6 +11,9 @@ export const LENDING_CATEGORY = "Lending";
 /** The categories the app makes and files things under itself, so no picker or budget list offers them. */
 export const isBuiltInCategory = (name: string | null | undefined): boolean => name === TRANSFER_CATEGORY || name === CARD_PAYMENT_CATEGORY || name === LENDING_CATEGORY;
 
+/** Why the "Credit card payment" category is not a way to record a payment: it makes only one side of it. */
+export const CARD_PAYMENT_HOW = "To record a card payment, use Transfer and pick the other account: the card, or the account it was paid from. That saves both sides, so what you owe goes down.";
+
 /** Categories that mean "a move between your own accounts": confirming an item with one of them makes it a transfer, not spending. */
 export const isMoveCategory = (name: string | null | undefined): boolean => name === TRANSFER_CATEGORY || name === CARD_PAYMENT_CATEGORY;
 

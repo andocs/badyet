@@ -52,6 +52,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 
 function PendingCard({
   t,
+  paired = null,
   categories,
   bills,
   today,
@@ -63,6 +64,8 @@ function PendingCard({
   refunds,
   onFile,
 }: {
+  /** The other side, when both sides of a transfer are here. */
+  paired?: InboxTxn | null;
   refunds: InboxData['refunds'];
   lending: InboxData['lending'];
   /** Files the item as lending, a payback or a transfer to someone else. */
@@ -149,12 +152,13 @@ function PendingCard({
     <Card>
       <View style={s.row}>
         <View style={{ flex: 1 }}>
-          <Body bold>{t.who}</Body>
+          <Body bold>{paired ? `${t.account} → ${paired.account}` : t.who}</Body>
           <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>
-            {isTransfer && t.peerAccount ? `${t.account} → ${t.peerAccount}` : t.account} · {when(t.occurredAt, today)} · {t.source}
+            {paired ? 'Matched as a transfer' : isTransfer && t.peerAccount ? `${t.account} → ${t.peerAccount}` : t.account} · {when(t.occurredAt, today)} · {t.source}
           </Text>
         </View>
-        <Amount value={money(t.amount)} signed style={{ color: t.amount > 0 ? c.accentText : c.ink, fontSize: 17 }} />
+        {/* Money between your own accounts is neither in nor out. */}
+        <Amount value={money(paired ? Math.abs(t.amount) : t.amount)} signed={!paired} style={{ color: t.amount > 0 && !paired ? c.accentText : c.ink, fontSize: 17 }} />
       </View>
 
       {isTransfer ? (
@@ -173,7 +177,7 @@ function PendingCard({
           </View>
           {asT ? (
             <View style={{ gap: 6 }}>
-              <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 12 }}>{t.amount < 0 ? 'Other account (where it arrived)' : 'Other account (where it came from)'}</Text>
+              <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 12 }}>{t.amount < 0 ? 'Other account (where it arrived: the card, for a card payment)' : 'Other account (where it came from)'}</Text>
               <View style={s.chips}>
                 <Chip label="Only this side" on={otherId === null} onPress={() => setOtherId(null)} />
                 {accounts.filter((a) => a.id !== t.accountId).map((a) => (
@@ -317,7 +321,8 @@ export default function Inbox() {
   const txns = (data?.txns ?? [])
     .filter((t) => !ignored.has(t.id))
     .map((t) => (confirmed.has(t.id) ? { ...t, status: 'confirmed' as const } : t));
-  const pending = txns.filter((t) => t.status === 'pending');
+  // The two sides of a transfer are one card, as they are one row in All activity.
+  const pending = mergeTransfers(txns.filter((t) => t.status === 'pending')).map((r) => ({ ...r.t, paired: r.into }));
   // Captures no account has claimed sit in the same list, among the others by time, and ask which account they belong to.
   const held = useHeldItems();
   const heldAccounts = useHeldAccounts();
@@ -334,13 +339,15 @@ export default function Inbox() {
   // with the reason, and once it has saved the fresh data replaces it.
   async function act(t: InboxTxn, kind: 'confirm' | 'ignore', run: () => Promise<{ ok: true } | { error: string }>) {
     const set = kind === 'confirm' ? setConfirmed : setIgnored;
+    // Both sides of a transfer answer together.
+    const ids = [t.id, ...(t.kind === 'transfer' && t.peerId ? [t.peerId] : [])];
     const without = (cur: Set<string>) => {
       const n = new Set(cur);
-      n.delete(t.id);
+      ids.forEach((id) => n.delete(id));
       return n;
     };
     setProblem(null);
-    set((cur) => new Set(cur).add(t.id));
+    set((cur) => new Set([...cur, ...ids]));
     const r = await run();
     if ('error' in r) {
       set(without);
@@ -394,6 +401,7 @@ export default function Inbox() {
               <PendingCard
                 key={item.t!.id}
                 t={item.t!}
+                paired={item.t!.paired}
                 categories={data.categories}
                 accounts={data.accounts}
                 bills={data.bills}

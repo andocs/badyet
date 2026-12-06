@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KIND_LABEL, KIND_ORDER } from '@/lib/accounts/order';
-import { creditAvailable, creditOwed } from '@/lib/accounts/v13';
+import { cardView, creditAvailable, creditOwed } from '@/lib/accounts/v13';
 import { money } from '@/lib/domain/money';
 import { shortDate } from '@/lib/now/format';
 import { manilaDate } from '@/lib/now/summary';
@@ -61,6 +61,7 @@ function Grouped({ list, onOpen }: { list: AccountCard[]; onOpen: (id: string) =
 /** "The sum that proves it": last confirmed balance, confirmed rows after it, balance now, pending not counted. */
 function Calc({ a }: { a: AccountCard }) {
   const c = useTheme();
+  const card = cardView(a.kind, a.balance);
   const row = (key: string, left: string, right: React.ReactNode, bold?: boolean, sub?: string) => (
     <View key={key} style={s.calcRow}>
       <View style={{ flex: 1 }}>
@@ -74,23 +75,23 @@ function Calc({ a }: { a: AccountCard }) {
     <View style={[s.calc, { backgroundColor: c.soft }]}>
       {row(
         'last',
-        `Last confirmed balance${a.latest ? ` · ${shortDate(manilaDate(a.latest.asOf))}` : ''}`,
-        <Amount value={a.latest?.amount ?? money(0)} style={{ fontSize: 14 }} />,
+        `${card.word.last}${a.latest ? ` · ${shortDate(manilaDate(a.latest.asOf))}` : ''}`,
+        <Amount value={card.flip(a.latest?.amount ?? money(0))} style={{ fontSize: 14 }} />,
       )}
       {a.after.map((t) =>
         row(
           t.id,
           t.merchant ?? (t.kind === 'transfer' ? 'Transfer' : 'Transaction'),
-          <Amount value={money(t.amount)} signed style={{ fontSize: 14 }} />,
+          <Amount value={card.flip(money(t.amount))} signed style={{ fontSize: 14 }} />,
           false,
           shortDate(manilaDate(t.occurred_at)),
         ),
       )}
       <View style={[s.calcTotal, { borderTopColor: c.line }]}>
-        {row('now', 'Balance now', <Amount value={a.balance} style={{ fontSize: 15 }} />, true)}
+        {row('now', card.word.now, <Amount value={card.flip(a.balance)} style={{ fontSize: 15 }} />, true)}
       </View>
       {a.pending.length > 0
-        ? row('pend', 'Pending, not counted yet', <Amount value={a.pendingTotal} signed style={{ fontSize: 14, color: c.gold }} />)
+        ? row('pend', 'Pending, not counted yet', <Amount value={card.flip(a.pendingTotal)} signed style={{ fontSize: 14, color: c.gold }} />)
         : null}
     </View>
   );

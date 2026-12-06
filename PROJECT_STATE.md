@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-76 published
-- **Gate:** none
-- **Next action:** Wait for the user's next request; still open: confirm emails and bank/wallet notifications come through (since rev-75)
-- **User to-do now:** Reopen the phone app twice; try Write it off; merged rev branches 70-76 can be deleted if wanted
+- **Active slice / milestone:** rev-77 cards and transfers
+- **Gate:** waiting
+- **Next action:** Approve rev-77 publish; user picks which web/phone gaps to close next
+- **User to-do now:** Approve rev-77 publish; choose which parity gaps to build
 
 ## 3. Execution log
 
@@ -54,6 +54,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-11-30 22:56 | rev-75 | Published: merged to main (Vercel success) and OTA to preview | 27bf944
 - 2026-12-04 14:48 | rev-76 | Write off a loan (web+phone): spending today in chosen category, matching entry keeps balances, Wants/line restored, fund stays down; needs migration 20261231000300_loan_writeoff.sql; 752 web / 200 phone tests; Vercel success | 486e665
 - 2026-12-04 14:53 | rev-76 | Published: migration run by user; merged to main (Vercel success) and OTA to preview | 328eeaa
+- 2026-12-06 19:28 | rev-77 | Credit cards: Now tiles and account proof now in 'owed' terms (payment lowers it); pending transfer pairs are one card on web+phone; web vs phone review (by reading code, not using apps): phone lacks receive QR, diagnostics viewer, future-years ladder and compare on Budget, read-only Inbox detail; 755 web / 200 phone tests; Vercel success; not published | 1cf9f63
+- 2026-12-06 19:44 | rev-77 | Card payment: marking an item with the 'Credit card payment' category saved only one side (card untouched); category no longer offered or suggested, confirm/edit refuse it and say to use Transfer with the card as other account; real 'doubling' not reproduced; Now/account proof in owed terms; pending transfer pairs one card; 755 web / 203 phone; Vercel success | f1904e4
 
 ## 4. Open questions
 
@@ -95,7 +97,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 15,729,947 | 1,264,369,045 | 4,870,985 |  |
+| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 16,601,794 | 1,280,798,248 | 4,898,067 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -185,6 +187,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 74 email reading | 0 | 0 | 0 | 898,645 | 48,587,272 | 155,948 |  |
 | Rev 75 Grab receipt | 0 | 0 | 0 | 914,270 | 54,570,956 | 169,743 |  |
 | Rev 76 write off loans | 0 | 0 | 0 | 17,787 | 2,453,301 | 4,921 |  |
+| Rev 77 cards and transfers | 0 | 0 | 0 | 889,634 | 18,882,504 | 32,003 |  |
 
 <!-- END SUMMARY -->
 

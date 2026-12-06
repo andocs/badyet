@@ -50,7 +50,11 @@ describe("one row for a transfer", () => {
     const list = [item("coffee", -100, { kind: "expense" }), item("in", 500, { peerId: "out" }), item("lunch", -200, { kind: "expense" }), item("out", -500, { peerId: "in" })];
     expect(mergeTransfers(list).map((r) => [r.t.id, r.into?.id ?? null])).toEqual([["coffee", null], ["out", "in"], ["lunch", null]]);
   });
-  it("keeps them apart while one is still to check, or when the other side is not listed", () => {
+  it("joins two sides that are both still to check, so the pair is one card", () => {
+    const both = [item("in", 500, { peerId: "out", status: "pending" }), item("out", -500, { peerId: "in", status: "pending" })];
+    expect(mergeTransfers(both).map((r) => [r.t.id, r.into?.id ?? null])).toEqual([["out", "in"]]);
+  });
+  it("keeps them apart while only one is still to check, or when the other side is not listed", () => {
     const waiting = [item("in", 500, { peerId: "out", status: "pending" }), item("out", -500, { peerId: "in" })];
     expect(mergeTransfers(waiting)).toHaveLength(2);
     expect(mergeTransfers([item("out", -500, { peerId: "gone" })])).toEqual([{ t: expect.objectContaining({ id: "out" }), into: null }]);
