@@ -3,7 +3,7 @@ import { addOtherSide, checkOtherAccount } from '@/lib/capture/other-side';
 import { loadLendingContext } from '@/lib/lending/context';
 import { loanTags } from '@/lib/lending/forms';
 import { loadRefunds, NO_REFUNDS, type RefundData } from '@/lib/refunds/data';
-import { ensureCardPaymentCategory, ensureTransferCategory, isMoveCategory } from '@/lib/capture/transfer-category';
+import { CARD_PAYMENT_CATEGORY, CARD_PAYMENT_HOW, ensureCardPaymentCategory, ensureTransferCategory, isMoveCategory } from '@/lib/capture/transfer-category';
 import { bestGuess, matchRule, normalizePattern, type MerchantRule } from '@/lib/inbox/rules';
 import { transferHoldUntil, type HoldAccount } from '@/lib/capture/hold';
 
@@ -109,6 +109,11 @@ export function buildInbox(
           }
         }
       }
+      // A suggestion can only be a category that is on offer.
+      if (categoryId !== null && r.status === 'pending' && !catName.has(categoryId)) {
+        categoryId = null;
+        guess = null;
+      }
       const peer = r.transfer_peer_id ? all.get(r.transfer_peer_id) : undefined;
       return {
         id: r.id,
@@ -141,7 +146,7 @@ export async function loadInbox(supabase: SupabaseClient): Promise<InboxData> {
   await ensureTransferCategory(supabase).catch(() => null);
   await ensureCardPaymentCategory(supabase).catch(() => null);
   const [cats, acct, rulesRes, pendingRes, recentRes, historyRes, billsRes] = await Promise.all([
-    supabase.from('categories').select('id, name').is('archived_at', null).neq('name', 'Transfer').neq('name', 'Lending').order('sort'),
+    supabase.from('categories').select('id, name').is('archived_at', null).neq('name', 'Transfer').neq('name', 'Credit card payment').neq('name', 'Lending').order('sort'),
     supabase.from('accounts').select('id, name, institution, archived_at'),
     supabase.from('merchant_rules').select('id, pattern, category_id, account_id, priority'),
     supabase.from('transactions').select(COLS).eq('status', 'pending').order('occurred_at', { ascending: false }),
@@ -203,6 +208,7 @@ export async function confirmTransaction(
     const cat = await supabase.from('categories').select('id, name').eq('id', input.categoryId).is('archived_at', null).maybeSingle();
     if (!cat.data) return { error: 'That category was not found.' };
     categoryId = input.categoryId;
+    if (cat.data.name === CARD_PAYMENT_CATEGORY) return { error: CARD_PAYMENT_HOW };
     becomesTransfer = isMoveCategory(cat.data.name as string);
     // A transfer-looking item waits a few minutes for its other side before it can count as spending or income.
     if (!becomesTransfer) {

@@ -177,7 +177,7 @@ function PendingCard({
           </View>
           {asT ? (
             <View style={{ gap: 6 }}>
-              <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 12 }}>{t.amount < 0 ? 'Other account (where it arrived)' : 'Other account (where it came from)'}</Text>
+              <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 12 }}>{t.amount < 0 ? 'Other account (where it arrived: the card, for a card payment)' : 'Other account (where it came from)'}</Text>
               <View style={s.chips}>
                 <Chip label="Only this side" on={otherId === null} onPress={() => setOtherId(null)} />
                 {accounts.filter((a) => a.id !== t.accountId).map((a) => (

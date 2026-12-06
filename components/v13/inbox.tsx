@@ -242,7 +242,7 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     {isAsT(t) ? (
       <div className="v-field">
         {t.amount < 0 ? "Other account (where it arrived)" : "Other account (where it came from)"}
-        <Pick label={t.amount < 0 ? "Other account (where it arrived)" : "Other account (where it came from)"} value={otherOf(t)} onChange={(v) => setOthers((o) => ({ ...o, [t.id]: v }))} options={[{ value: "", label: "Only this side" }, ...accounts.filter((a) => a.id !== t.accountId).map((a) => ({ value: a.id, label: a.name })), ...(lending && t.amount < 0 ? [{ value: "others", label: "Others (someone else's account)" }] : [])]} />
+        <Pick label={t.amount < 0 ? "Other account (where it arrived: the card, for a card payment)" : "Other account (where it came from)"} value={otherOf(t)} onChange={(v) => setOthers((o) => ({ ...o, [t.id]: v }))} options={[{ value: "", label: "Only this side" }, ...accounts.filter((a) => a.id !== t.accountId).map((a) => ({ value: a.id, label: a.name })), ...(lending && t.amount < 0 ? [{ value: "others", label: "Others (someone else's account)" }] : [])]} />
         {otherOf(t) === "others" ? null : <span className="v-xs" style={{ fontWeight: 500 }}>Pick one to add the other side too, if it did not send its own message.</span>}
       </div>
     ) : null}

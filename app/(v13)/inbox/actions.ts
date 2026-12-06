@@ -6,7 +6,7 @@ import { requireAuthed } from "@/lib/auth/require";
 import type { FormState } from "@/lib/form-state";
 import { resolveHeldRow } from "@/lib/capture/held";
 import { addOtherSide, checkOtherAccount } from "@/lib/capture/other-side";
-import { isMoveCategory } from "@/lib/capture/transfer-category";
+import { CARD_PAYMENT_CATEGORY, CARD_PAYMENT_HOW, isMoveCategory } from "@/lib/capture/transfer-category";
 import { normalizePattern } from "@/lib/inbox/rules";
 import { transferHoldUntil, type HoldAccount } from "@/lib/capture/hold";
 import { editTransaction, type EditInput } from "@/lib/inbox/edit";
@@ -54,6 +54,7 @@ export async function confirmTransaction(input: { id: string; categoryId: string
     const cat = await supabase.from("categories").select("id, name").eq("id", input.categoryId).maybeSingle();
     if (!cat.data) return { error: "That category was not found." };
     categoryId = input.categoryId;
+    if (cat.data.name === CARD_PAYMENT_CATEGORY) return { error: CARD_PAYMENT_HOW };
     becomesTransfer = isMoveCategory(cat.data.name as string);
     // A transfer-looking item waits a few minutes for its other side before it can count as spending or income.
     if (!becomesTransfer) {
