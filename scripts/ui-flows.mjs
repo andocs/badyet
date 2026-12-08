@@ -102,6 +102,38 @@ try {
     await page.waitForTimeout(2500);
     return `${(await rows("installment_plans")).length - before} added, category ${(await rows("categories", "name=eq.Loans")).length === 1 ? "Loans (one)" : "duplicated or missing"}`;
   });
+  await flow("itemised split save", async () => {
+    const before = (await rows("transactions")).length;
+    await quickAdd();
+    await amount().fill("1000");
+    await dlg.getByRole("switch", { name: /split/i }).or(dlg.getByRole("button", { name: /split this bill/i })).first().click();
+    await dlg.getByRole("button", { name: /by item/i }).first().click();
+    await dlg.getByLabel(/^name$/i).first().fill("Cara");
+    await dlg.getByRole("button", { name: /next: items|^items/i }).first().click();
+    await dlg.getByLabel(/^item$/i).first().fill("Meal");
+    await dlg.getByLabel(/^each$/i).first().fill("1000");
+    await dlg.getByRole("button", { name: /everyone/i }).first().click();
+    await dlg.getByRole("button", { name: /save expense/i }).click();
+    await page.waitForTimeout(2500);
+    const added = (await rows("transactions")).slice(before);
+    return added.length ? `added [${added.map((t) => `${t.kind}:${t.amount}`).join(", ")}]` : `nothing added; ${(await dlg.locator('[role="alert"]').allTextContents().catch(() => [])).join(" ")}`;
+  });
+  for (const [tab, value] of [["Payback", "400"], ["Refund", "150"]]) {
+    await flow(`${tab.toLowerCase()} save`, async () => {
+      const before = (await rows("transactions")).length;
+      const events = (await rows("loan_events")).length;
+      await quickAdd();
+      await type(tab);
+      await page.waitForTimeout(600);
+      await amount().fill(value);
+      if (tab === "Refund") await dlg.getByRole("button", { name: /^wants$/i }).or(dlg.getByRole("radio", { name: /^wants$/i })).first().click({ timeout: 3000 }).catch(() => {});
+      await dlg.getByRole("button", { name: /^save/i }).last().click();
+      await page.waitForTimeout(2500);
+      const added = (await rows("transactions")).slice(before);
+      const alerts = (await dlg.locator('[role="alert"]').allTextContents().catch(() => [])).join(" ");
+      return `added [${added.map((t) => `${t.kind}:${t.amount}`).join(", ")}], loan events +${(await rows("loan_events")).length - events}${alerts ? `; message: ${alerts}` : ""}`;
+    });
+  }
   await browser.close();
 } finally {
   server.close();

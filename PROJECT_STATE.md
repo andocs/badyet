@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-84 Pop-ups, bill splitter, feedback
+- **Active slice / milestone:** released rev-78..84
 - **Gate:** none
-- **Next action:** User asked (2026-12-08): finish rev-83 and rev-84 without gates, merge to main, publish OTA, delete revision branches
-- **User to-do now:** 
+- **Next action:** User runs two migrations, reopens the phone app, reports anything off
+- **User to-do now:** Run migrations 20261231000400 and 20261231000500 in Supabase; reopen the phone app twice
 
 ## 3. Execution log
 
@@ -56,6 +56,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 16:12 | ui-rules | Deleted the real-data screenshots (.private/final, prod-ui, ui-inventory and temp copies); none were ever committed | -
 - 2026-12-08 16:14 | rev-83 | User approved running without gates: finish all revisions, merge, publish, delete revision branches | -
 - 2026-12-08 16:31 | rev-83 | Loans, History, card billing/settings, reminders; new splitter engine; sample-data screenshot inventory docs/ui/inventory (52 pictures, no page errors); all checks pass; migration 20261231000500_card_reminders.sql to run | d9b93cd
+- 2026-12-08 19:32 | release | rev-78..84 merged to main (Vercel production success), OTA preview group 8e2e0839; 15 revision branches deleted local and remote; money flows verified on sample data (split, itemised split, transfer, payback, refund, inbox confirm, loan add) | 2514dc2
 
 ## 4. Open questions
 
@@ -97,7 +98,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 7,258,975 | 31,049,875 | 1,080,913 | 18,116,502 | 1,388,540,803 | 5,498,764 |  |
+| **Cumulative** | 7,279,795 | 31,072,766 | 1,083,041 | 19,815,002 | 1,428,207,831 | 5,766,853 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -197,6 +198,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | mockups round 4 | 0 | 0 | 0 | 53,277 | 3,747,833 | 19,266 |  |
 | mockups final | 0 | 0 | 0 | 42,006 | 2,728,700 | 3,463 |  |
 | rev-83 | 89,350 | 486,176 | 15,568 | 795,949 | 36,919,269 | 263,213 |  |
+| rev-84 | 20,820 | 22,891 | 2,128 | 1,698,500 | 39,667,028 | 268,089 |  |
 
 <!-- END SUMMARY -->
 
@@ -246,6 +248,16 @@ Mobile (planned): cd mobile; npm install; npx expo start (dev client); npm test 
 Web tests (Windows): start from `cd "D:/projects/badyet"` with a capital D. With a lower-case drive letter, Vitest 4 loads twice and every file fails with "Cannot read properties of undefined (reading 'config')".
 
 ## Slice handoffs (what the user does after each slice)
+
+AFTER RELEASE (rev-78..84): what you do now
+1. Get the code:   main (merged 2514dc2); all revision branches deleted
+2. Install deps:   no new deps
+3. Database:       run in the Supabase SQL editor, in order: supabase/migrations/20261231000400_card_goals.sql then 20261231000500_card_reminders.sql (add columns only; rollback in each file)
+4. Config:         none
+5. Start the app:  web is live (Vercel production built); phone: open Bad(yet), close fully, open again (update group 8e2e0839, preview)
+6. Check these:    split a bill; card page billing and settings; reminders bell; History; Loans; pop-ups on the phone
+7. Known limits:   phone app not run on a device; reminders pop-up and card settings save not tested by driving them; no Undo in toasts; receipt check of senior/PWD and service charge still yours
+Reply: none needed
 
 AFTER REV-78..82: what you do now
 1. Get the code:   branch rev/82-wants-breakdown holds all five (pushed; Vercel preview passed). Not merged
