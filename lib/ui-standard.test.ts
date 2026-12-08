@@ -24,6 +24,11 @@ describe("form control standard", () => {
     expect(offenders(web, /type="(date|datetime-local|month|week|time|number|color)"/)).toEqual([]);
   });
 
+  it("web field headers are wrapped, so they can sit on the outline", () => {
+    // A bare text node, or a `{text}` expression, directly inside a v-field cannot be styled.
+    expect(offenders(web, /<(?:label|div) className="v-field[^"]*"[^>]*>\s*(?:[^<{\s]|\{[^<{}\n]*\}\s*<)/)).toEqual([]);
+  });
+
   it("phone dates and months are picked, not typed", () => {
     expect(offenders(phone, /YYYY-MM|placeholder="20\d\d-\d\d/)).toEqual([]);
   });

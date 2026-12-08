@@ -392,7 +392,7 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   amount: { flexDirection: 'row', alignItems: 'center', gap: 4, borderBottomWidth: 2 },
   unit: { fontSize: 20 },
-  bigInput: { flex: 1, minWidth: 0, fontSize: 24, paddingHorizontal: 0 },
+  bigInput: { flex: 1, minWidth: 0, fontSize: 24, paddingHorizontal: 0, borderWidth: 0 },
   fund: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, minHeight: 56 },
   mark: { width: 14, alignItems: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },

@@ -152,29 +152,29 @@ export function InstallmentsManager({ plans, accounts, today, missing }: { plans
             <div className="v-grab" aria-hidden="true" />
             <div className="v-row v-sp"><h2 id="inst-edt">{draft.id ? "Edit plan" : "New plan"}</h2><button type="button" className="v-iconbtn v-s" onClick={close} aria-label="Close"><V13Icon name="x" /></button></div>
             <div className="v-stack" style={{ marginTop: 4 }}>
-              <label className="v-field">Name<input value={draft.name} maxLength={60} placeholder="Phone on BPI card" onChange={(e) => set({ name: e.target.value })} autoFocus /></label>
-              <div className="v-field">Type
+              <label className="v-field"><span className="v-flab">Name</span><input value={draft.name} maxLength={60} placeholder="Phone on BPI card" onChange={(e) => set({ name: e.target.value })} autoFocus /></label>
+              <div className="v-field"><span className="v-flab">Type</span>
                 <div className="v-seg" role="group" aria-label="Type" style={{ width: "100%" }}>
                   {([["card", "Card plan"], ["loan", "Loan"]] as const).map(([v, l]) => <button key={v} type="button" style={{ flex: 1 }} aria-pressed={draft.kind === v} onClick={() => set({ kind: v })}>{l}</button>)}
                 </div>
               </div>
               <div className="v-grid2">
-                <label className="v-field">{draft.kind === "loan" ? "Loan amount (₱)" : "Price (₱)"}<input value={draft.price} inputMode="decimal" onChange={(e) => set({ price: e.target.value })} /></label>
-                <label className="v-field">Down payment (₱, optional)<input value={draft.down} inputMode="decimal" onChange={(e) => set({ down: e.target.value })} /></label>
+                <label className="v-field"><span className="v-flab">{draft.kind === "loan" ? "Loan amount (₱)" : "Price (₱)"}</span><input value={draft.price} inputMode="decimal" onChange={(e) => set({ price: e.target.value })} /></label>
+                <label className="v-field"><span className="v-flab">Down payment (₱, optional)</span><input value={draft.down} inputMode="decimal" onChange={(e) => set({ down: e.target.value })} /></label>
               </div>
               <div className="v-grid2">
-                <label className="v-field">Monthly payments<input value={draft.months} inputMode="numeric" onChange={(e) => set({ months: e.target.value })} /></label>
-                <label className="v-field">Interest a year (%)<input value={draft.rate} inputMode="decimal" onChange={(e) => set({ rate: e.target.value })} /></label>
+                <label className="v-field"><span className="v-flab">Monthly payments</span><input value={draft.months} inputMode="numeric" onChange={(e) => set({ months: e.target.value })} /></label>
+                <label className="v-field"><span className="v-flab">Interest a year (%)</span><input value={draft.rate} inputMode="decimal" onChange={(e) => set({ rate: e.target.value })} /></label>
               </div>
               <div className="v-grid2">
-                <div className="v-field">First payment on<DatePicker label="First payment on" value={draft.firstDueOn} onChange={(v) => set({ firstDueOn: v })} /></div>
-                <div className="v-field">Paid from
+                <div className="v-field"><span className="v-flab">First payment on</span><DatePicker label="First payment on" value={draft.firstDueOn} onChange={(v) => set({ firstDueOn: v })} /></div>
+                <div className="v-field"><span className="v-flab">Paid from</span>
                   <div className="v-seg" role="group" aria-label="Cutoff" style={{ width: "100%" }}>
                     {([["first", "1st cutoff"], ["second", "2nd cutoff"]] as const).map(([v, l]) => <button key={v} type="button" style={{ flex: 1 }} aria-pressed={draft.cutoff === v} onClick={() => set({ cutoff: v })}>{l}</button>)}
                   </div>
                 </div>
               </div>
-              <div className="v-field">Pays out of (optional)
+              <div className="v-field"><span className="v-flab">Pays out of (optional)</span>
                 <Pick label="Pays out of" value={draft.accountId} options={[{ value: "", label: "Not tied to an account" }, ...accounts.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => set({ accountId: v })} />
               </div>
               <div className="v-note" aria-live="polite">{preview}</div>

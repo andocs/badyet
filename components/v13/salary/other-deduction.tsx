@@ -55,17 +55,17 @@ export function OtherDeductionCard({ items, groups }: { items: OtherDeductionDra
         return (
           <div key={i} className="v-stack" style={{ gap: 10, paddingTop: i === 0 ? 0 : 12, borderTop: i === 0 ? "none" : "1px solid var(--line)" }}>
             <div className="v-row" style={{ gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
-              <label className="v-field" style={{ flex: "1 1 180px" }}>Name<input value={d.label} maxLength={30} placeholder="HMO plan" onChange={(e) => set(i, { label: e.target.value })} /></label>
-              <div className="v-field" style={{ flex: "none" }}>Cutoff
+              <label className="v-field" style={{ flex: "1 1 180px" }}><span className="v-flab">Name</span><input value={d.label} maxLength={30} placeholder="HMO plan" onChange={(e) => set(i, { label: e.target.value })} /></label>
+              <div className="v-field" style={{ flex: "none" }}><span className="v-flab">Cutoff</span>
                 <div className="v-seg" role="group" aria-label={`Cutoff for ${d.label || "this deduction"}`} style={{ width: "fit-content" }}>
                   {([["first", "1st"], ["second", "2nd"], ["both", "Both"]] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={d.cutoff === v} onClick={() => set(i, { cutoff: v })}>{l}</button>)}
                 </div>
               </div>
             </div>
             <div className="v-two">
-              <label className="v-field">{d.cutoff === "both" ? "1st cutoff (₱)" : "Amount (₱)"}<input value={d.amount} inputMode="decimal" placeholder="0" onChange={(e) => set(i, { amount: e.target.value })} /></label>
+              <label className="v-field"><span className="v-flab">{d.cutoff === "both" ? "1st cutoff (₱)" : "Amount (₱)"}</span><input value={d.amount} inputMode="decimal" placeholder="0" onChange={(e) => set(i, { amount: e.target.value })} /></label>
               {d.cutoff === "both" ? (
-                <label className="v-field">2nd cutoff (₱, empty = same)<input value={d.amountSecond} inputMode="decimal" placeholder={d.amount} onChange={(e) => set(i, { amountSecond: e.target.value })} /></label>
+                <label className="v-field"><span className="v-flab">2nd cutoff (₱, empty = same)</span><input value={d.amountSecond} inputMode="decimal" placeholder={d.amount} onChange={(e) => set(i, { amountSecond: e.target.value })} /></label>
               ) : null}
             </div>
             <div>

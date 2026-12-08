@@ -108,7 +108,7 @@ export function OverrideMonth({ month, funds, defaultOrder, sim, existing, month
                   {pinOpen === id ? (
                     <div className="v-fr" style={{ marginTop: -4, borderStyle: "dashed" }}>
                       <span /><span />
-                      <label className="v-field v-grow">Pin {f.name} at (₱)<input className="v-pinin" style={{ width: "100%" }} inputMode="decimal" autoFocus defaultValue={String(Math.round(((cell?.amount ?? 0) / 100)))} id={`pin-${id}`} /></label>
+                      <label className="v-field v-grow"><span className="v-flab">Pin {f.name} at (₱)</span><input className="v-pinin" style={{ width: "100%" }} inputMode="decimal" autoFocus defaultValue={String(Math.round(((cell?.amount ?? 0) / 100)))} id={`pin-${id}`} /></label>
                       <button type="button" className="v-btn v-pri v-sm" onClick={() => { const v = (document.getElementById(`pin-${id}`) as HTMLInputElement).value; if (parsePesos(v) === undefined) return; setPins((p) => ({ ...p, [id]: v })); setPinOpen(null); }}>Set</button>
                     </div>
                   ) : null}
@@ -118,14 +118,14 @@ export function OverrideMonth({ month, funds, defaultOrder, sim, existing, month
           </div>
           <div className="v-note">Use the arrows to reorder. Pinned amounts come out of the pool first; the rest fill top to bottom.</div>
           <section className="v-card v-stack" style={{ marginTop: 14, gap: 8 }}>
-            <div className="v-field">This month&apos;s bonus savings go
+            <div className="v-field"><span className="v-flab">This month&apos;s bonus savings go</span>
               <Pick label="This month's bonus savings go" value={overflow} options={[{ value: "", label: "Down this month's priority order (default)" }, ...funds.map((x) => ({ value: x.id, label: `To ${x.name} first, then by priority` })), { value: "none", label: "Nowhere (leave it unplaced)" }]} onChange={setOverflow} />
             </div>
             <div className="v-xs v-muted">{result.now.bonusUnplaced > 0 ? <><Money value={money(result.now.bonusUnplaced)} /> of bonus money is not placed in any fund this month.</> : "Each fund takes up to its cap and the rest flows to the next. Skipped and full funds are passed over."}</div>
           </section>
           <section className="v-card" style={{ marginTop: 14 }}>
             <h3>Save, reset or copy</h3>
-            <label className="v-field" style={{ marginTop: 10 }}>Note (optional)<input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Trip in March" /></label>
+            <label className="v-field" style={{ marginTop: 10 }}><span className="v-flab">Note (optional)</span><input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Trip in March" /></label>
             <div className="v-row v-wrap" style={{ marginTop: 10, gap: 10 }}>
               <button type="button" className="v-btn v-pri" disabled={busy || isDefault} onClick={() => run(() => saveOverride(payload([month])), "Saved.")}>Save this month</button>
               <button type="button" className="v-btn" disabled={busy} onClick={() => { setOrder(defaultOrder); setPins({}); setSkips([]); setOverflow(""); run(() => resetMonths([month]), "Back to the default."); }}>Reset month to default</button>
@@ -241,7 +241,7 @@ export function OverrideBulk({ year, years, funds, rows, firstMonths }: { year: 
         <div className="v-card" style={{ borderColor: "var(--accent)" }} role="dialog" aria-labelledby="popt">
           <div className="v-row v-sp v-wrap"><h2 id="popt">{funds.find((f) => f.id === cell.fund)?.name} · {label(cell.month)}</h2><button type="button" className="v-iconbtn v-s" onClick={() => setCell(null)} aria-label="Close">×</button></div>
           <div className="v-row v-wrap" style={{ marginTop: 10, gap: 10 }}>
-            <label className="v-field">Pin at (₱)<input value={cell.v} inputMode="decimal" style={{ width: 140 }} onChange={(e) => setCell({ ...cell, v: e.target.value })} /></label>
+            <label className="v-field"><span className="v-flab">Pin at (₱)</span><input value={cell.v} inputMode="decimal" style={{ width: 140 }} onChange={(e) => setCell({ ...cell, v: e.target.value })} /></label>
             <button type="button" className="v-btn v-pri v-sm" style={{ alignSelf: "flex-end" }} disabled={busy} onClick={() => { const v = parsePesos(cell.v); if (v !== undefined) run(() => bulkOverride({ months: [cell.month], op: "pin", fundId: cell.fund, amount: v }), "Pinned."); }}>Pin amount</button>
             <button type="button" className="v-btn v-sm" style={{ alignSelf: "flex-end" }} disabled={busy} onClick={() => run(() => bulkOverride({ months: [cell.month], op: "skip", fundId: cell.fund }), "Skipped.")}>Skip this month</button>
             <button type="button" className="v-btn v-sm v-ghost" style={{ alignSelf: "flex-end" }} disabled={busy} onClick={() => run(() => bulkOverride({ months: [cell.month], op: "unpin", fundId: cell.fund }), "Cleared.")}>Clear</button>

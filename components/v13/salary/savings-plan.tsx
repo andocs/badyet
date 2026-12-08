@@ -54,10 +54,10 @@ export function SavingsPlanCard({ plan, funds, base }: { plan: { bp: number; amo
           <button key={v} type="button" aria-pressed={mode === v} onClick={() => setMode(v)}>{l}</button>
         ))}
       </div>
-      {mode === "percent" ? <label className="v-field">Percent of your basic pay, each cutoff<input value={percent} inputMode="decimal" placeholder="6" onChange={(e) => setPercent(e.target.value)} /></label> : null}
-      {mode === "amount" ? <label className="v-field">Amount taken each cutoff (₱)<input value={amount} inputMode="decimal" placeholder="2,000" onChange={(e) => setAmount(e.target.value)} /></label> : null}
+      {mode === "percent" ? <label className="v-field"><span className="v-flab">Percent of your basic pay, each cutoff</span><input value={percent} inputMode="decimal" placeholder="6" onChange={(e) => setPercent(e.target.value)} /></label> : null}
+      {mode === "amount" ? <label className="v-field"><span className="v-flab">Amount taken each cutoff (₱)</span><input value={amount} inputMode="decimal" placeholder="2,000" onChange={(e) => setAmount(e.target.value)} /></label> : null}
       {mode !== "off" ? (
-        <div className="v-field">Counts as saved into
+        <div className="v-field"><span className="v-flab">Counts as saved into</span>
           <Pick label="Counts as saved into" value={fundId} options={[{ value: "", label: "No fund (just a payslip deduction)" }, ...funds.map((x) => ({ value: x.id, label: x.name }))]} onChange={setFundId} />
         </div>
       ) : null}

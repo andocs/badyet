@@ -90,11 +90,11 @@ export function ProjectedRaises({ on, pctBp, month }: { on: boolean; pctBp: numb
       </label>
       <div className="v-grid2" style={{ marginTop: 8, gap: 10 }}>
         <label className="v-field">
-          Raise (%)
+          <span className="v-flab">Raise (%)</span>
           <input inputMode="decimal" value={state.pct} disabled={!state.on} onChange={(e) => setState({ ...state, pct: e.target.value })} onBlur={() => save(state)} />
         </label>
         <div className="v-field">
-          In the month of
+          <span className="v-flab">In the month of</span>
           <MonthOfYear value={state.month} label="Month of the yearly raise" disabled={!state.on} onChange={(m) => save({ ...state, month: m })} />
         </div>
       </div>

@@ -10,4 +10,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## UI revisions
 
-Before changing any screen, sheet or pop-up, follow `docs/ui/README.md`: look at the screenshot inventory (`.private/ui-inventory/`), make before-and-after mockups showing every option, and get approval before writing code. Actions that reach the server follow `docs/ui/actions.md`.
+Before changing any screen, sheet or pop-up, follow `docs/ui/README.md`: look at the screenshot inventory (`docs/ui/inventory/`, taken while building, made-up data only), make before-and-after mockups showing every option, and get approval before writing code. Actions that reach the server follow `docs/ui/actions.md`.

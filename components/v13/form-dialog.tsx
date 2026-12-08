@@ -120,26 +120,26 @@ export function KindFields({ kinds }: { kinds: readonly string[] }) {
   return (
     <>
       <div className="v-field">
-        Kind
+        <span className="v-flab">Kind</span>
         <Pick label="Kind" value={kind} options={kinds.map((k) => ({ value: k, label: k === "ewallet" ? "E-wallet" : k.charAt(0).toUpperCase() + k.slice(1) }))} onChange={setKind} name="kind" />
       </div>
       <label className="v-field">
-        {kind === "credit" ? "Amount you owe now (₱)" : "Balance now (₱)"}
+        <span className="v-flab">{kind === "credit" ? "Amount you owe now (₱)" : "Balance now (₱)"}</span>
         <input name="opening" inputMode="decimal" autoComplete="off" placeholder="0.00" />
       </label>
       {kind === "credit" ? (
         <>
           <label className="v-field">
-            Credit limit (₱)
+            <span className="v-flab">Credit limit (₱)</span>
             <input name="creditLimit" inputMode="decimal" autoComplete="off" />
           </label>
           <div className="v-two">
             <label className="v-field">
-              Statement day
+              <span className="v-flab">Statement day</span>
               <input name="statementDay" inputMode="numeric" maxLength={2} />
             </label>
             <label className="v-field">
-              Due day
+              <span className="v-flab">Due day</span>
               <input name="dueDay" inputMode="numeric" maxLength={2} />
             </label>
           </div>

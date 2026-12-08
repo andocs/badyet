@@ -54,7 +54,7 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
 
   const arrived = (
     <div className="v-field">
-      Where did the money arrive?
+      <span className="v-flab">Where did the money arrive?</span>
       <Pick label="Where did the money arrive?" value={key} onChange={setReceived} options={options.map((o) => ({ value: o.key, label: o.label }))} />
       <span className="v-xs" style={{ fontWeight: 500 }}>Picking the Inbox item stops it being counted twice, or as income.</span>
     </div>
@@ -86,9 +86,9 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
       {mode === "part" ? (
         <>
           {arrived}
-          {fromInbox ? null : <label className="v-field">Amount received (₱)<input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} /></label>}
+          {fromInbox ? null : <label className="v-field"><span className="v-flab">Amount received (₱)</span><input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} /></label>}
           <div className="v-field">
-            {part !== null && part < owed ? `When will the other ${pesoText(owed - part)} come?` : "When will the rest come?"}
+            <span className="v-flab">{part !== null && part < owed ? `When will the other ${pesoText(owed - part)} come?` : "When will the rest come?"}</span>
             <DatePicker label="When the rest will come" value={nextDue} min={ctx.today} onChange={setNextDue} />
           </div>
           {part !== null && part <= owed ? <div className="v-testbox"><div className="v-sm">{paybackEffect(loan.from, part, owed, loan.borrower, nextDue)}</div></div> : null}
@@ -97,11 +97,11 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
       ) : null}
       {mode === "off" ? (
         <>
-          <div className="v-field">Count it as spending in
+          <div className="v-field"><span className="v-flab">Count it as spending in</span>
             <Pick label="Count it as spending in" value={category || null} placeholder="Pick a category" options={ctx.categories.map((c) => ({ value: c.id, label: c.name }))} onChange={setCategory} />
           </div>
           {loan.accountId ? null : (
-            <div className="v-field">Note it on
+            <div className="v-field"><span className="v-flab">Note it on</span>
               <Pick label="Note it on" value={noteOn} options={ctx.accounts.map((a) => ({ value: a.id, label: a.name }))} onChange={setNoteOn} />
               <span className="v-xs" style={{ fontWeight: 500 }}>This loan left no account, so pick where to list it. That balance does not change.</span>
             </div>
@@ -112,9 +112,9 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
       ) : null}
       {mode === "postpone" ? (
         <>
-          <div className="v-field">When will {loan.borrower} pay you now?<DatePicker label="New expected date" value={nextDue} min={ctx.today} onChange={setNextDue} /></div>
+          <div className="v-field"><span className="v-flab">When will {loan.borrower} pay you now?</span><DatePicker label="New expected date" value={nextDue} min={ctx.today} onChange={setNextDue} /></div>
           <DateChips ctx={ctx} value={nextDue} onPick={setNextDue} weeks={1} />
-          <label className="v-field">Note (optional)<input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
+          <label className="v-field"><span className="v-flab">Note (optional)</span><input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
           <div className="v-xs v-muted">A date is required. The card comes back on that day.</div>
           {buttons("Postpone", () => run(() => postponePayback({ loanId: loan.id, newDue: nextDue, note })))}
         </>

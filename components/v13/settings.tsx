@@ -25,8 +25,8 @@ export function PaydaysCard({ first, second }: { first: number; second: number }
     <section className="v-card v-stack" aria-labelledby="pd">
       <h2 id="pd">Paydays</h2>
       <div className="v-grid2">
-        <div className="v-field">First payday<DayOfMonth label="First payday" value={a} min={1} max={27} onChange={setA} /></div>
-        <div className="v-field">Second payday<DayOfMonth label="Second payday" value={b} min={2} max={28} onChange={setB} /></div>
+        <div className="v-field"><span className="v-flab">First payday</span><DayOfMonth label="First payday" value={a} min={1} max={27} onChange={setA} /></div>
+        <div className="v-field"><span className="v-flab">Second payday</span><DayOfMonth label="Second payday" value={b} min={2} max={28} onChange={setB} /></div>
       </div>
       <p className="v-xs v-muted" style={{ margin: 0 }}>Cutoffs run payday to payday: paid the {ord(a)} covers the {ord(a + 1)}–{ord(b - 1)}; paid the {ord(b)} covers the {ord(b)}–{ord(a)} of next month.</p>
       <div className="v-row v-wrap"><button type="button" className="v-btn v-sm v-pri" disabled={p.busy} onClick={() => p.act(() => savePaydays({ first: a, second: b }), "Paydays saved.")}>Save paydays</button></div>

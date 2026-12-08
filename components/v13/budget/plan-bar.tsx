@@ -92,7 +92,7 @@ export function PlanBar({ plans, selected, activeNow, thisMonth }: { plans: Plan
       ) : null}
       {form ? (
         <div className="v-stack" style={{ gap: 10, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
-          <label className="v-field">Name<input value={form.name} maxLength={40} placeholder="e.g. Japan trip" onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <label className="v-field"><span className="v-flab">Name</span><input value={form.name} maxLength={40} placeholder="e.g. Japan trip" onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <div className="v-row v-wrap" style={{ gap: 16 }}>
             {cutPick("Starts", form.fromMonth, form.fromCut, (m, c) => setForm({ ...form, fromMonth: m, fromCut: c }))}
             {cutPick("Ends (included)", form.toMonth, form.toCut, (m, c) => setForm({ ...form, toMonth: m, toCut: c }))}

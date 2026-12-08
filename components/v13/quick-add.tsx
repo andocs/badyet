@@ -75,20 +75,20 @@ function QuickAddForm({ accounts, categories, onDone, onCancel }: { accounts: Qu
       ) : (
         <div className="v-frm">
           <label className="v-field">
-            Amount (₱)
+            <span className="v-flab">Amount (₱)</span>
             <input name="amount" inputMode="decimal" autoComplete="off" placeholder="0.00" required autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
           <label className="v-field">
-            Where
+            <span className="v-flab">Where</span>
             <input name="merchant" maxLength={80} autoComplete="off" placeholder="Shop or note" />
           </label>
           <div className="v-two">
             <div className="v-field">
-              Account
+              <span className="v-flab">Account</span>
               <FormPick label="Account" name="account" defaultValue={accounts[0]?.id} options={accounts.map((x) => ({ value: x.id, label: x.name }))} />
             </div>
             <div className="v-field">
-              Category
+              <span className="v-flab">Category</span>
               <FormPick label="Category" name="category" options={[{ value: "", label: "No category" }, ...categories.map((x) => ({ value: x.id, label: x.name }))]} />
             </div>
           </div>

@@ -44,24 +44,24 @@ function LendForm({ ctx, accounts, outgoing, onClose }: { ctx: LendContext; acco
       <h2>Lend money</h2>
       {outgoing.length > 0 ? (
         <div className="v-field">
-          Is it already recorded?
+          <span className="v-flab">Is it already recorded?</span>
           <Pick label="Is it already recorded?" value={recorded} onChange={setRecorded} options={[{ value: "", label: "No, add it now" }, ...outgoing.map((o) => ({ value: o.id, label: `${pesoText(o.amount)} from ${o.accountName}${o.merchant ? ` · ${o.merchant}` : ""} · ${relativeDay(manilaDate(o.occurredAt), ctx.today)}` }))]} />
         </div>
       ) : null}
       {picked ? null : (
         <>
           <div className="v-grid2">
-            <label className="v-field">Amount (₱)<input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} /></label>
-            <div className="v-field">Lent on<DatePicker label="Lent on" value={date} max={ctx.today} onChange={setDate} /></div>
+            <label className="v-field"><span className="v-flab">Amount (₱)</span><input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} /></label>
+            <div className="v-field"><span className="v-flab">Lent on</span><DatePicker label="Lent on" value={date} max={ctx.today} onChange={setDate} /></div>
           </div>
           <div className="v-field">
-            Money left from
+            <span className="v-flab">Money left from</span>
             <Pick label="Money left from" value={accountId} onChange={setAccountId} options={[...accounts.map((a) => ({ value: a.id, label: a.name })), { value: "", label: "Cash that no account tracks" }]} />
           </div>
         </>
       )}
       <LendFields ctx={ctx} draft={draft} onChange={setDraft} amount={centavos} />
-      <label className="v-field">Note (optional)<input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
+      <label className="v-field"><span className="v-flab">Note (optional)</span><input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
       {error ? <p className="v-flag v-bad" role="alert" style={{ margin: 0 }}>{error}</p> : null}
       <div className="v-row v-wrap" style={{ justifyContent: "flex-end", gap: 8 }}>
         <button type="button" className="v-btn v-sm" disabled={busy} onClick={onClose}>Cancel</button>

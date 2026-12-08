@@ -241,7 +241,7 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     </div>
     {isAsT(t) ? (
       <div className="v-field">
-        {t.amount < 0 ? "Other account (where it arrived)" : "Other account (where it came from)"}
+        <span className="v-flab">{t.amount < 0 ? "Other account (where it arrived)" : "Other account (where it came from)"}</span>
         <Pick label={t.amount < 0 ? "Other account (where it arrived: the card, for a card payment)" : "Other account (where it came from)"} value={otherOf(t)} onChange={(v) => setOthers((o) => ({ ...o, [t.id]: v }))} options={[{ value: "", label: "Only this side" }, ...accounts.filter((a) => a.id !== t.accountId).map((a) => ({ value: a.id, label: a.name })), ...(lending && t.amount < 0 ? [{ value: "others", label: "Others (someone else's account)" }] : [])]} />
         {otherOf(t) === "others" ? null : <span className="v-xs" style={{ fontWeight: 500 }}>Pick one to add the other side too, if it did not send its own message.</span>}
       </div>
@@ -260,12 +260,12 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     return (
       <div className="v-stack" style={{ gap: 10 }}>
         <div className="v-field">
-          Which purchase is it for?
+          <span className="v-flab">Which purchase is it for?</span>
           <Pick label="Which purchase is it for?" value={purchase?.id ?? NO_PURCHASE} onChange={(v) => setBought((b) => ({ ...b, [t.id]: v }))} options={purchaseOptions(itemOf(t), refunds, names, today, purchase).map((o) => ({ value: o.key, label: o.label }))} />
         </div>
         {asks ? (
           <div className="v-field">
-            {purchase ? "Category the purchase counts in" : "Money goes back to"}
+            <span className="v-flab">{purchase ? "Category the purchase counts in" : "Money goes back to"}</span>
             <Pick label="Category" value={pick(t)} placeholder="Pick a category" onChange={(v) => setPicks((p) => ({ ...p, [t.id]: v }))} options={categories.filter((c) => c.name !== "Credit card payment").map((c) => ({ value: c.id, label: c.name }))} />
           </div>
         ) : null}
@@ -280,9 +280,9 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     const spendName = categories.find((c) => c.id === pick(t))?.name;
     return (
       <div className="v-stack" style={{ gap: 10 }}>
-        <label className="v-field">Whose account is it?<input value={ownerOf(t)} maxLength={80} placeholder="Name, bank and last digits" onChange={(e) => setOwners((o) => ({ ...o, [t.id]: e.target.value }))} /></label>
+        <label className="v-field"><span className="v-flab">Whose account is it?</span><input value={ownerOf(t)} maxLength={80} placeholder="Name, bank and last digits" onChange={(e) => setOwners((o) => ({ ...o, [t.id]: e.target.value }))} /></label>
         <div className="v-field">
-          What is this?
+          <span className="v-flab">What is this?</span>
           <div className="v-seg" role="group" aria-label="What is this" style={{ alignSelf: "flex-start" }}>
             {([["loan", "A loan"], ["spending", "Spending"], ["none", "Not spending"]] as const).map(([value, text]) => (
               <button key={value} type="button" aria-pressed={what === value} onClick={() => setWhats((w) => ({ ...w, [t.id]: value }))}>{text}</button>
@@ -292,7 +292,7 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
         {what === "loan" ? <LendFields ctx={lending!.lend} draft={{ ...draft, borrower: ownerOf(t) }} onChange={setDraft} amount={Math.abs(t.amount)} askWho={false} /> : null}
         {what === "spending" ? (
           <div className="v-field">
-            Counts against
+            <span className="v-flab">Counts against</span>
             <Pick label="Counts against" value={pick(t)} placeholder="Pick a category" onChange={(v) => setPicks((p) => ({ ...p, [t.id]: v }))} options={categories.filter((c) => c.name !== "Credit card payment").map((c) => ({ value: c.id, label: c.name }))} />
             {spendName ? <span className="v-xs" style={{ fontWeight: 500 }}>{pesoText(t.amount)} counts as spending in {spendName}.</span> : null}
           </div>
@@ -307,10 +307,10 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     return (
       <div className="v-stack" style={{ gap: 10 }}>
         <div className="v-field">
-          Whose payback?
+          <span className="v-flab">Whose payback?</span>
           <Pick label="Whose payback?" value={loan.id} onChange={(v) => setPaying((p) => ({ ...p, [t.id]: v }))} options={openLoans.map((l) => ({ value: l.id, label: `${l.borrower} · ${pesoText(outstandingOf(l))} owed, due ${shortDate(l.dueOn)}` }))} />
         </div>
-        {t.amount < owed ? <div className="v-field">When will the other {pesoText(owed - t.amount)} come?<DatePicker label="When the rest will come" value={restDue(t)} min={lending!.lend.today} onChange={(v) => setRest((r) => ({ ...r, [t.id]: v }))} /></div> : null}
+        {t.amount < owed ? <div className="v-field"><span className="v-flab">When will the other {pesoText(owed - t.amount)} come?</span><DatePicker label="When the rest will come" value={restDue(t)} min={lending!.lend.today} onChange={(v) => setRest((r) => ({ ...r, [t.id]: v }))} /></div> : null}
         {t.amount > owed
           ? <p className="v-flag v-bad" style={{ margin: 0 }}>This is more than {loan.borrower} still owes ({pesoText(owed)}).</p>
           : <div className="v-testbox"><div className="v-sm">{paybackEffect(loan.from, t.amount, owed, loan.borrower, t.amount < owed ? restDue(t) : null)}</div></div>}
@@ -512,12 +512,12 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
                 {special(open) ? null : ruleRow(open)}
                 {open.amount < 0 && bills.length > 0 && !special(open) ? (
                   <div className="v-field">
-                    Pays a bill
+                    <span className="v-flab">Pays a bill</span>
                     <Pick label="Pays a bill" value={billPicks[open.id] ?? ""} onChange={(v) => setBillPicks((b) => ({ ...b, [open.id]: v }))} options={[{ value: "", label: "No, not a bill" }, ...bills.map((b) => ({ value: b.id, label: b.name }))]} />
                   </div>
                 ) : null}
                 <label className="v-field">
-                  Note
+                  <span className="v-flab">Note</span>
                   <input value={notes[open.id] ?? open.note ?? ""} maxLength={200} placeholder="Add a note (optional)" onChange={(e) => setNotes((n) => ({ ...n, [open.id]: e.target.value }))} />
                 </label>
               </>

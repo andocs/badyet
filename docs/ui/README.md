@@ -1,6 +1,7 @@
 # How UI changes are made
 
-1. **Look first.** Read the screenshot inventory in `.private/ui-inventory/` (`INDEX.md` lists it). It holds real data, is ignored by git and must never be committed. Refresh it with `node scripts/ui-inventory.mjs` (you sign in; every write is blocked). The browser cannot show the phone app: put device screenshots in `.private/ui-inventory/phone/`.
+1. **Screenshot as you build.** Every screen, sheet, pop-up and state that is built or changed is screenshotted into `docs/ui/inventory/` (with an `INDEX.md`) in the same slice. Look there first when a change is requested.
+   **Made-up data only**, from a local or demo instance. Never production, never a real account.
 2. **Mockups before code**, approved by the owner.
 3. **Show before and after.**
 4. **Keep the app's identity** (DESIGN.md), but not plain: gradient figure band, icon header, account cards, grouped sections, a preview of what saving will do.

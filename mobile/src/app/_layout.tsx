@@ -5,6 +5,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ToastProvider } from '~/components/Toast';
 import { CaptureRunner } from '~/lib/CaptureRunner';
 import { HideProvider } from '~/lib/hide';
 import { installResumeGuard } from '~/lib/resume';
@@ -43,9 +44,11 @@ export default function RootLayout() {
       <SessionProvider>
         <HideProvider>
           <SyncProvider>
-            <StatusBar style="auto" />
-            <CaptureRunner />
-            <Gate />
+            <ToastProvider>
+              <StatusBar style="auto" />
+              <CaptureRunner />
+              <Gate />
+            </ToastProvider>
           </SyncProvider>
         </HideProvider>
       </SessionProvider>

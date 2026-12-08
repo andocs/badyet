@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** final mockup revision
-- **Gate:** waiting
-- **Next action:** User approves final mockups; then slice and build: Loans+History, splitter, cards+reminders, pop-ups+loading; card_goals migration; merge; OTA
-- **User to-do now:** Review the final pop-ups and controls; say go to start building
+- **Active slice / milestone:** rev-83 Screens (controls, Loans, History, cards, reminders)
+- **Gate:** none
+- **Next action:** User asked (2026-12-08): finish rev-83 and rev-84 without gates, merge to main, publish OTA, delete revision branches
+- **User to-do now:** 
 
 ## 3. Execution log
 
@@ -51,6 +51,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 15:43 | mockups | User: no tracking of money you owe others; Quick add gets the type switch; proceed with final mockup revision | -
 - 2026-12-08 15:45 | mockups | Final revision in docs/mockups/final: six pop-ups with card stack, type switch and in-sheet splitter (new people view, percent or flat service charge); controls page to choose the standard text field. Today-vs-final copy in .private/final | -
 - 2026-12-08 16:02 | mockups | Chosen standards applied to final mockups: notched field with pressed-well type (incl. check-and-shake), growing pill with header as the only dropdown, more space around the card stack. Recorded in docs/ui/README.md | -
+- 2026-12-08 16:06 | mockups | Final mockups approved. User: group slices to lessen gates -> two gates: rev-83 screens, rev-84 pop-ups+splitter+feedback | -
+- 2026-12-08 16:09 | ui-rules | User: UI inventory is taken while building, with made-up data only (added to global CLAUDE.md). rev-83/84 must produce docs/ui/inventory from a sample-data instance; production captures in .private are not the inventory | -
+- 2026-12-08 16:12 | ui-rules | Deleted the real-data screenshots (.private/final, prod-ui, ui-inventory and temp copies); none were ever committed | -
+- 2026-12-08 16:14 | rev-83 | User approved running without gates: finish all revisions, merge, publish, delete revision branches | -
 
 ## 4. Open questions
 

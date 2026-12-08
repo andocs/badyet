@@ -78,16 +78,16 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
           <div className="v-row v-wrap">
             <FormDialog trigger="+ Add account" title="Add account" action={addAccount} submitLabel="Add account">
               <label className="v-field">
-                Name
+                <span className="v-flab">Name</span>
                 <input name="name" maxLength={30} required autoComplete="off" />
               </label>
               <label className="v-field">
-                Bank or wallet (optional)
+                <span className="v-flab">Bank or wallet (optional)</span>
                 <input name="institution" maxLength={40} autoComplete="off" />
               </label>
               <KindFields kinds={ACCOUNT_KINDS} />
               <label className="v-field">
-                Last 4 digits (optional)
+                <span className="v-flab">Last 4 digits (optional)</span>
                 <input name="last4" inputMode="numeric" maxLength={4} autoComplete="off" />
               </label>
               <ColorPick colors={ACCOUNT_COLORS} />
@@ -97,16 +97,16 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
               <FormDialog trigger="Move money" title="Move money" action={moveMoney} submitLabel="Move money">
                 <div className="v-two">
                   <div className="v-field">
-                    From
+                    <span className="v-flab">From</span>
                     <FormPick label="From" name="from" defaultValue={view[0]!.id} options={view.map((v) => ({ value: v.id, label: v.name }))} />
                   </div>
                   <div className="v-field">
-                    To
+                    <span className="v-flab">To</span>
                     <FormPick label="To" name="to" defaultValue={view[1]!.id} options={view.map((v) => ({ value: v.id, label: v.name }))} />
                   </div>
                 </div>
                 <label className="v-field">
-                  Amount (₱)
+                  <span className="v-flab">Amount (₱)</span>
                   <input name="amount" inputMode="decimal" autoComplete="off" required />
                 </label>
                 <p className="v-xs v-muted" style={{ margin: 0 }}>Counts as a transfer, not income or an expense.</p>
@@ -181,22 +181,22 @@ function Panel({ selected, qrUrl, card }: { selected: View; qrUrl: string | null
                   <FormDialog trigger="Reconcile with real balance" triggerClassName="v-btn v-sm" title={`Reconcile ${selected.name}`} action={reconcileAccount} submitLabel="Save balance">
                     <input type="hidden" name="account" value={selected.id} />
                     <label className="v-field">
-                      {selected.kind === "credit" ? "What you owe right now (₱)" : "What the bank or wallet shows now (₱)"}
+                      <span className="v-flab">{selected.kind === "credit" ? "What you owe right now (₱)" : "What the bank or wallet shows now (₱)"}</span>
                       <input name="balance" inputMode="decimal" autoComplete="off" required autoFocus />
                     </label>
                   </FormDialog>
                   <FormDialog trigger="Edit account" triggerClassName="v-btn v-sm" title={`Edit ${selected.name}`} action={editAccount} submitLabel="Save">
                     <input type="hidden" name="account" value={selected.id} />
                     <label className="v-field">
-                      Name
+                      <span className="v-flab">Name</span>
                       <input name="name" maxLength={30} required autoComplete="off" defaultValue={selected.name} />
                     </label>
                     <label className="v-field">
-                      Bank or wallet (optional)
+                      <span className="v-flab">Bank or wallet (optional)</span>
                       <input name="institution" maxLength={40} autoComplete="off" defaultValue={selected.institution ?? ""} />
                     </label>
                     <label className="v-field">
-                      Last 4 digits (optional)
+                      <span className="v-flab">Last 4 digits (optional)</span>
                       <input name="last4" inputMode="numeric" maxLength={4} autoComplete="off" defaultValue={selected.last4 ?? ""} />
                     </label>
                     <ColorPick key={selected.id} colors={ACCOUNT_COLORS} initial={selected.color} />
@@ -225,7 +225,7 @@ function Panel({ selected, qrUrl, card }: { selected: View; qrUrl: string | null
                       <FormDialog trigger={qrUrl ? "Replace" : "Add a QR image"} triggerClassName="v-btn v-sm" title="Receive QR image" action={uploadQr} submitLabel="Upload">
                         <input type="hidden" name="account" value={selected.id} />
                         <label className="v-field">
-                          Image of your receive QR
+                          <span className="v-flab">Image of your receive QR</span>
                           <input name="file" type="file" accept="image/png,image/jpeg,image/webp" required />
                         </label>
                       </FormDialog>
@@ -247,13 +247,13 @@ function CardSettingsFields({ card }: { card: Card }) {
   const pesos = (n: number | null) => (n === null ? "" : (n / 100).toFixed(2));
   return (
     <>
-      <label className="v-field">Credit limit (₱)<input name="creditLimit" inputMode="decimal" defaultValue={pesos(card.limit)} /></label>
+      <label className="v-field"><span className="v-flab">Credit limit (₱)</span><input name="creditLimit" inputMode="decimal" defaultValue={pesos(card.limit)} /></label>
       <div className="v-two">
-        <label className="v-field">Statement day<input name="statementDay" inputMode="numeric" maxLength={2} defaultValue={card.statementDay ?? ""} /></label>
-        <label className="v-field">Due day<input name="dueDay" inputMode="numeric" maxLength={2} defaultValue={card.dueDay ?? ""} /></label>
+        <label className="v-field"><span className="v-flab">Statement day</span><input name="statementDay" inputMode="numeric" maxLength={2} defaultValue={card.statementDay ?? ""} /></label>
+        <label className="v-field"><span className="v-flab">Due day</span><input name="dueDay" inputMode="numeric" maxLength={2} defaultValue={card.dueDay ?? ""} /></label>
       </div>
-      <label className="v-field">Warn me at this % of the limit (80 if empty)<input name="warnPct" inputMode="numeric" maxLength={3} defaultValue={card.warnPct ?? ""} /></label>
-      <label className="v-field">Spend target (₱, optional)<input name="spendTarget" inputMode="decimal" defaultValue={pesos(card.target)} /></label>
+      <label className="v-field"><span className="v-flab">Warn me at this % of the limit (80 if empty)</span><input name="warnPct" inputMode="numeric" maxLength={3} defaultValue={card.warnPct ?? ""} /></label>
+      <label className="v-field"><span className="v-flab">Spend target (₱, optional)</span><input name="spendTarget" inputMode="decimal" defaultValue={pesos(card.target)} /></label>
       <TargetDate key={card.id} initial={card.targetSince ?? ""} />
     </>
   );

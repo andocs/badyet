@@ -109,9 +109,9 @@ export function InboxEditForm({ t, accounts, categories, lending, refunds, today
 
   return (
     <div className="v-stack" style={{ gap: 12 }}>
-      <label className="v-field">Name<input value={merchant} maxLength={80} placeholder="Who it was with" onChange={(e) => setMerchant(e.target.value)} /></label>
+      <label className="v-field"><span className="v-flab">Name</span><input value={merchant} maxLength={80} placeholder="Who it was with" onChange={(e) => setMerchant(e.target.value)} /></label>
       <div className="v-grid2">
-        <label className="v-field">Amount (₱)<input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} /></label>
+        <label className="v-field"><span className="v-flab">Amount (₱)</span><input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} /></label>
         {isTransfer || filed !== "normal" ? null : (
           <div>
             <div className="v-lab">Money</div>
@@ -147,14 +147,14 @@ export function InboxEditForm({ t, accounts, categories, lending, refunds, today
       {lending && filed === "loan" ? <LendFields ctx={link?.role === "lent" ? { ...lending.lend, sources: withSource(lending.lend.sources, link.loan.from) } : lending.lend} draft={loanDraft!} onChange={setDraft} amount={centavos} minDue={date} /> : null}
       {lending && filed === "payback" && chosen ? (
         <>
-          <div className="v-field">Whose payback?<Pick label="Whose payback?" value={chosen.id} onChange={setLoanId} options={payable.map((l) => ({ value: l.id, label: outstandingOf(l) > 0 ? `${l.borrower} · ${pesoText(outstandingOf(l))} still owed` : `${l.borrower} · paid` }))} /></div>
-          {rest > 0 ? <div className="v-field">When will the other {pesoText(rest)} come?<DatePicker label="When the rest will come" value={nextDue} min={lending.lend.today} onChange={setRestDue} /></div> : null}
+          <div className="v-field"><span className="v-flab">Whose payback?</span><Pick label="Whose payback?" value={chosen.id} onChange={setLoanId} options={payable.map((l) => ({ value: l.id, label: outstandingOf(l) > 0 ? `${l.borrower} · ${pesoText(outstandingOf(l))} still owed` : `${l.borrower} · paid` }))} /></div>
+          {rest > 0 ? <div className="v-field"><span className="v-flab">When will the other {pesoText(rest)} come?</span><DatePicker label="When the rest will come" value={nextDue} min={lending.lend.today} onChange={setRestDue} /></div> : null}
         </>
       ) : null}
       {filed === "refund" ? (
         <>
-          <div className="v-field">Which purchase is it for?<Pick label="Which purchase is it for?" value={purchase?.id ?? NO_PURCHASE} onChange={setBoughtId} options={purchaseOptions(back, refunds, categoryNames, today, purchase).map((o) => ({ value: o.key, label: o.label }))} /></div>
-          {refundAsks ? <div className="v-field">{purchase ? "Category the purchase counts in" : "Money goes back to"}<Pick label="Category" value={categoryId || null} placeholder="Pick a category" onChange={setCategoryId} options={categories.filter((c) => c.name !== "Credit card payment").map((c) => ({ value: c.id, label: c.name }))} /></div> : null}
+          <div className="v-field"><span className="v-flab">Which purchase is it for?</span><Pick label="Which purchase is it for?" value={purchase?.id ?? NO_PURCHASE} onChange={setBoughtId} options={purchaseOptions(back, refunds, categoryNames, today, purchase).map((o) => ({ value: o.key, label: o.label }))} /></div>
+          {refundAsks ? <div className="v-field"><span className="v-flab">{purchase ? "Category the purchase counts in" : "Money goes back to"}</span><Pick label="Category" value={categoryId || null} placeholder="Pick a category" onChange={setCategoryId} options={categories.filter((c) => c.name !== "Credit card payment").map((c) => ({ value: c.id, label: c.name }))} /></div> : null}
           <div className="v-testbox"><div className="v-sm">{refundEffect(back.amount, purchase, categoryNames.get(purchase?.categoryId ?? categoryId) ?? null)}</div></div>
         </>
       ) : null}
@@ -170,12 +170,12 @@ export function InboxEditForm({ t, accounts, categories, lending, refunds, today
           {splitting ? <SplitFields total={centavos} rows={splitting} onRows={setSplitRows} dueOn={splitDueOn} onDueOn={setSplitDueOn} today={today} /> : null}
         </>
       ) : null}
-      {askOwner ? <label className="v-field">Others: whose account did it go to? (optional)<input value={otherOwner} maxLength={80} placeholder="Only for someone else's account" onChange={(e) => setOtherOwner(e.target.value)} /></label> : null}
+      {askOwner ? <label className="v-field"><span className="v-flab">Others: whose account did it go to? (optional)</span><input value={otherOwner} maxLength={80} placeholder="Only for someone else's account" onChange={(e) => setOtherOwner(e.target.value)} /></label> : null}
       <div className="v-grid2">
-        <div className="v-field">Date<DatePicker label="Date" value={date} onChange={setDate} /></div>
-        <label className="v-field">Time (24-hour, Philippine time)<input value={time} inputMode="numeric" maxLength={5} placeholder="14:05" onChange={(e) => setTime(e.target.value)} /></label>
+        <div className="v-field"><span className="v-flab">Date</span><DatePicker label="Date" value={date} onChange={setDate} /></div>
+        <label className="v-field"><span className="v-flab">Time (24-hour, Philippine time)</span><input value={time} inputMode="numeric" maxLength={5} placeholder="14:05" onChange={(e) => setTime(e.target.value)} /></label>
       </div>
-      <label className="v-field">Note<input value={note} maxLength={200} placeholder="Add a note (optional)" onChange={(e) => setNote(e.target.value)} /></label>
+      <label className="v-field"><span className="v-flab">Note</span><input value={note} maxLength={200} placeholder="Add a note (optional)" onChange={(e) => setNote(e.target.value)} /></label>
       {error ? <p className="v-flag v-bad" role="alert" style={{ margin: 0 }}>{error}</p> : null}
       <div className="v-row v-wrap" style={{ gap: 10 }}>
         <button type="button" className="v-btn v-pri v-grow" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save changes"}</button>

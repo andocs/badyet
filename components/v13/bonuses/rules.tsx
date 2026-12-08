@@ -107,34 +107,34 @@ export function RulesPanel({ rules }: { rules: BonusRule[] }) {
           <div className="v-grab" aria-hidden="true" />
           <div className="v-row v-sp"><h2 id="bre">{f.id ? "Edit bonus" : f.recurrence === "once" ? "Plan a one-off bonus" : "Plan a yearly bonus"}</h2><button type="button" className="v-iconbtn v-s" onClick={() => dialog.current?.close()} aria-label="Close"><V13Icon name="x" /></button></div>
           <div className="v-frm">
-            <label className="v-field">Name<input value={f.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} autoFocus /></label>
+            <label className="v-field"><span className="v-flab">Name</span><input value={f.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} autoFocus /></label>
             {f.recurrence === "yearly" ? (
               <div className="v-frm">
-                <div className="v-field">Kind
+                <div className="v-field"><span className="v-flab">Kind</span>
                   <Pick label="Kind" value={f.kind} options={[{ value: "thirteenth", label: "13th month" }, { value: "cip", label: "CIP" }, { value: "custom", label: "Other yearly bonus" }]} onChange={(v) => { const kind = v as Form["kind"]; set({ kind, formula: kind === "thirteenth" ? "base_multiple" : kind === "cip" ? "eligible_x_component_x_multiplier" : f.formula, deMinimis: kind === "thirteenth" ? "0" : f.deMinimis }); }} />
                 </div>
-                <div className="v-field">Lands in<MonthOfYear value={f.payMonth} label="Month it lands" onChange={(m) => set({ payMonth: m })} /></div>
+                <div className="v-field"><span className="v-flab">Lands in</span><MonthOfYear value={f.payMonth} label="Month it lands" onChange={(m) => set({ payMonth: m })} /></div>
               </div>
             ) : (
-              <div className="v-field">Month it lands<MonthPicker label="Month it lands" value={f.onceOn} min={`${thisYear - 5}-01`} max={`${thisYear + 10}-12`} onChange={(v) => set({ onceOn: v })} /></div>
+              <div className="v-field"><span className="v-flab">Month it lands</span><MonthPicker label="Month it lands" value={f.onceOn} min={`${thisYear - 5}-01`} max={`${thisYear + 10}-12`} onChange={(v) => set({ onceOn: v })} /></div>
             )}
-            <div className="v-field">Lands in the
+            <div className="v-field"><span className="v-flab">Lands in the</span>
               <div className="v-seg" role="group" aria-label="Cutoff it lands in" style={{ width: "100%" }}>
                 {([["first", "1st cutoff"], ["second", "2nd cutoff"]] as const).map(([v, l]) => <button key={v} type="button" style={{ flex: 1 }} aria-pressed={f.cutoff === v} onClick={() => set({ cutoff: v })}>{l}</button>)}
               </div>
             </div>
-            <div className="v-field">How it is worked out
+            <div className="v-field"><span className="v-flab">How it is worked out</span>
               <Pick label="How it is worked out" value={f.formula} options={[{ value: "base_multiple", label: "Months of base pay" }, { value: "eligible_x_component_x_multiplier", label: "Eligible earnings × component × multiplier (CIP)" }, { value: "fixed", label: "A fixed amount" }]} onChange={(v) => set({ formula: v as Form["formula"] })} />
             </div>
-            {f.formula === "base_multiple" ? <label className="v-field">Months of base pay<input value={f.months} inputMode="decimal" onChange={(e) => set({ months: e.target.value })} /></label> : null}
-            {f.formula === "fixed" ? <label className="v-field">Amount (₱)<input value={f.fixed} inputMode="decimal" onChange={(e) => set({ fixed: e.target.value })} /></label> : null}
+            {f.formula === "base_multiple" ? <label className="v-field"><span className="v-flab">Months of base pay</span><input value={f.months} inputMode="decimal" onChange={(e) => set({ months: e.target.value })} /></label> : null}
+            {f.formula === "fixed" ? <label className="v-field"><span className="v-flab">Amount (₱)</span><input value={f.fixed} inputMode="decimal" onChange={(e) => set({ fixed: e.target.value })} /></label> : null}
             {f.formula === "eligible_x_component_x_multiplier" ? (
               <div className="v-two">
-                <label className="v-field">Eligible earnings (₱)<input value={f.eligible} inputMode="decimal" onChange={(e) => set({ eligible: e.target.value })} /></label>
-                <label className="v-field">Your component (%)<input value={f.component} inputMode="decimal" placeholder="13.81505" onChange={(e) => set({ component: e.target.value })} /></label>
+                <label className="v-field"><span className="v-flab">Eligible earnings (₱)</span><input value={f.eligible} inputMode="decimal" onChange={(e) => set({ eligible: e.target.value })} /></label>
+                <label className="v-field"><span className="v-flab">Your component (%)</span><input value={f.component} inputMode="decimal" placeholder="13.81505" onChange={(e) => set({ component: e.target.value })} /></label>
               </div>
             ) : null}
-            <label className="v-field">De minimis (₱, tax-free part){f.kind === "thirteenth" ? " — none for the 13th month" : ""}
+            <label className="v-field"><span className="v-flab">De minimis (₱, tax-free part){f.kind === "thirteenth" ? " — none for the 13th month" : ""}</span>
               <input value={f.kind === "thirteenth" ? "0" : f.deMinimis} inputMode="decimal" disabled={f.kind === "thirteenth"} onChange={(e) => set({ deMinimis: e.target.value })} />
             </label>
             {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}

@@ -231,9 +231,9 @@ export function BonusCardView({ card, funds, colors, baseMultiplier, lent }: { c
           <div className="v-row v-sp"><h2 id={`rc-${card.key}`}>{card.name} arrived</h2><button type="button" className="v-iconbtn v-s" onClick={() => dialog.current?.close()} aria-label="Close"><V13Icon name="x" /></button></div>
           <p className="v-muted v-sm" style={{ margin: 0 }}>Enter what your payslip shows. This replaces the plan for this year and moves it to your history.</p>
           <div className="v-frm">
-            <label className="v-field">Gross (₱)<input value={rec.gross} inputMode="decimal" onChange={(e) => setRec({ ...rec, gross: e.target.value })} /></label>
-            <label className="v-field">De minimis (₱)<input value={rec.dm} inputMode="decimal" onChange={(e) => setRec({ ...rec, dm: e.target.value })} /></label>
-            <label className="v-field">Net received (₱)<input value={rec.net} inputMode="decimal" onChange={(e) => setRec({ ...rec, net: e.target.value })} /></label>
+            <label className="v-field"><span className="v-flab">Gross (₱)</span><input value={rec.gross} inputMode="decimal" onChange={(e) => setRec({ ...rec, gross: e.target.value })} /></label>
+            <label className="v-field"><span className="v-flab">De minimis (₱)</span><input value={rec.dm} inputMode="decimal" onChange={(e) => setRec({ ...rec, dm: e.target.value })} /></label>
+            <label className="v-field"><span className="v-flab">Net received (₱)</span><input value={rec.net} inputMode="decimal" onChange={(e) => setRec({ ...rec, net: e.target.value })} /></label>
             <button type="button" className="v-btn v-pri" disabled={busy} onClick={() => {
               const g = parsePesos(rec.gross), d = parsePesos(rec.dm), n = parsePesos(rec.net);
               if (g === undefined || d === undefined || n === undefined) return setError("Enter the three amounts, like 64,000.00.");

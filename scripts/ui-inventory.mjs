@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
- * Screenshots every screen and pop-up of the signed-in app into .private/ui-inventory/ (ignored by git: it holds real data).
- *   node scripts/ui-inventory.mjs [app-url]
- * A separate browser window opens; sign in there. From that moment every request that could write is aborted.
+ * Screenshots every screen and pop-up of a local app filled with sample data into docs/ui/inventory/.
+ *   node scripts/ui-inventory.mjs http://localhost:3100
+ * A separate browser window opens. From the moment the app shows, every request that could write is aborted.
  * The temporary browser profile (and so the sign-in) is deleted at the end.
  */
 import { spawn } from "node:child_process";
@@ -11,7 +11,12 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 
-const OUT = path.resolve(".private/ui-inventory");
+const OUT = path.resolve("docs/ui/inventory");
+// Made-up data only (docs/ui/README.md): the app must be a local instance filled with samples.
+if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(process.argv[2] ?? "")) {
+  console.error("Give the address of a local app running on sample data, like http://localhost:3100. Production is never captured.");
+  process.exit(1);
+}
 const PORT = 9333;
 const BROWSERS = [
   "C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe",
@@ -121,7 +126,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
   }
 }
 
-fs.writeFileSync(path.join(OUT, "INDEX.md"), `# UI inventory, ${new Date().toISOString().slice(0, 10)}\nFrom ${origin}. Real data: never commit. Phone app screenshots go in phone/ by hand.\n\n${index.map(([f, w]) => `- ${f}: ${w}`).join("\n")}\n`);
+fs.writeFileSync(path.join(OUT, "INDEX.md"), `# UI inventory, ${new Date().toISOString().slice(0, 10)}\nSample data only. Phone app screenshots go in phone/ by hand.\n\n${index.map(([f, w]) => `- ${f}: ${w}`).join("\n")}\n`);
 fs.mkdirSync(path.join(OUT, "phone"), { recursive: true });
 log(`done: ${index.length} pictures, ${blocked} writes blocked`);
 await browser.close().catch(() => {});

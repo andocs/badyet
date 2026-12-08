@@ -8,7 +8,7 @@ export function TargetDate({ initial }: { initial: string }) {
   const [value, setValue] = useState(initial);
   return (
     <div className="v-field">
-      Count the target from
+      <span className="v-flab">Count the target from</span>
       <DatePicker label="Count the target from" value={value} onChange={setValue} placeholder="Each billing period" />
       <input type="hidden" name="targetSince" value={value} />
       {value ? <button type="button" className="v-btn v-sm v-ghost" onClick={() => setValue("")}>Use each billing period</button> : null}

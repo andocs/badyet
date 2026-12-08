@@ -135,14 +135,14 @@ export function LineSheet({ draft: d, kind, color, categories, accounts, funds, 
   const months = savings && monthly && goal ? goalMonths(goal, monthly) : null;
 
   const rulePick = (
-    <div className="v-field">How it is set
+    <div className="v-field"><span className="v-flab">How it is set</span>
       <div className="v-seg" role="group" aria-label="How it is set">
         {rules.map(([v, l]) => <button key={v} type="button" aria-pressed={d.rule === v} onClick={() => set({ rule: v, tick: v === "rest" ? "none" : d.tick, value: (v === "pct") !== (d.rule === "pct") ? "" : d.value })}>{l}</button>)}
       </div>
     </div>
   );
   const big = (label: string, value: string, onChange: (v: string) => void, unit: "₱" | "%", placeholder = "0.00") => (
-    <label className="v-field">{label}
+    <label className="v-field"><span className="v-flab">{label}</span>
       <span className="v-ls-amt">{unit === "₱" ? <i>₱</i> : null}<input value={value} inputMode="decimal" placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />{unit === "%" ? <i>%</i> : null}</span>
     </label>
   );
@@ -159,19 +159,19 @@ export function LineSheet({ draft: d, kind, color, categories, accounts, funds, 
       </div>
     ) : big("Amount", d.value, (v) => set({ value: v }), "₱");
   const cutoffPick = (
-    <div className="v-field">Which cutoff
+    <div className="v-field"><span className="v-flab">Which cutoff</span>
       <div className="v-seg" role="group" aria-label="Which cutoff">
         {([["first", "1st"], ["second", "2nd"], ["both", "Both"]] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={d.cutoff === v} onClick={() => set({ cutoff: v })}>{l}</button>)}
       </div>
     </div>
   );
   const category = (
-    <div className="v-field">Category
+    <div className="v-field"><span className="v-flab">Category</span>
       <Pick label="Category" value={d.categoryId} options={categories.map((x) => ({ value: x.id, label: x.name }))} onChange={(v) => set({ categoryId: v })} />
     </div>
   );
   const account = (label: string) => (
-    <div className="v-field">{label}
+    <div className="v-field"><span className="v-flab">{label}</span>
       <Pick label={label} value={d.accountId} options={[{ value: "", label: "Nowhere, just a limit" }, ...accounts.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => set({ accountId: v })} />
     </div>
   );
@@ -196,10 +196,10 @@ export function LineSheet({ draft: d, kind, color, categories, accounts, funds, 
       {d.rbOn ? (
         <>
           <div className="v-grid2">
-            <label className="v-field">Each month (₱)<input value={d.rbAmount} inputMode="decimal" placeholder="0.00" onChange={(e) => set({ rbAmount: e.target.value })} /></label>
-            <label className="v-field">Deposit day (optional)<input value={d.rbDay} inputMode="numeric" maxLength={2} placeholder="17" onChange={(e) => set({ rbDay: e.target.value })} /></label>
+            <label className="v-field"><span className="v-flab">Each month (₱)</span><input value={d.rbAmount} inputMode="decimal" placeholder="0.00" onChange={(e) => set({ rbAmount: e.target.value })} /></label>
+            <label className="v-field"><span className="v-flab">Deposit day (optional)</span><input value={d.rbDay} inputMode="numeric" maxLength={2} placeholder="17" onChange={(e) => set({ rbDay: e.target.value })} /></label>
           </div>
-          <div className="v-field">Deposited in
+          <div className="v-field"><span className="v-flab">Deposited in</span>
             <div className="v-seg" role="group" aria-label="Deposited in">
               {([["first", "1st cutoff"], ["second", "2nd cutoff"]] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={d.rbCutoff === v} onClick={() => set({ rbCutoff: v })}>{l}</button>)}
             </div>
@@ -211,8 +211,8 @@ export function LineSheet({ draft: d, kind, color, categories, accounts, funds, 
   const dates = (
     <>
       <div className="v-grid2 v-keep2">
-        <div className="v-field">Starts<MonthPicker label="Starts" value={d.startsOn} min={`${thisYear - 5}-01`} max={`${thisYear + 15}-12`} clearable placeholder="No start" onChange={(v) => set({ startsOn: v })} /></div>
-        <div className="v-field">Ends<MonthPicker label="Ends" value={d.endsOn} min={`${thisYear - 5}-01`} max={`${thisYear + 15}-12`} clearable placeholder="No end" onChange={(v) => set({ endsOn: v })} /></div>
+        <div className="v-field"><span className="v-flab">Starts</span><MonthPicker label="Starts" value={d.startsOn} min={`${thisYear - 5}-01`} max={`${thisYear + 15}-12`} clearable placeholder="No start" onChange={(v) => set({ startsOn: v })} /></div>
+        <div className="v-field"><span className="v-flab">Ends</span><MonthPicker label="Ends" value={d.endsOn} min={`${thisYear - 5}-01`} max={`${thisYear + 15}-12`} clearable placeholder="No end" onChange={(v) => set({ endsOn: v })} /></div>
       </div>
       <Switch label="Draft" hint="Left out of every total until turned off." on={d.isDraft} onChange={(v) => set({ isDraft: v })} />
     </>
@@ -224,7 +224,7 @@ export function LineSheet({ draft: d, kind, color, categories, accounts, funds, 
   );
   const fundArea = d.rule === "rest" ? null : (
     <>
-      <div className="v-field">Which fund is this for?
+      <div className="v-field"><span className="v-flab">Which fund is this for?</span>
         <div className="v-ls-funds" role="group" aria-label="Savings fund">
           {funds.map((f, i) => fundCard(f.id, <i className="v-dot" style={{ background: f.color ?? FUND_COLORS[i % FUND_COLORS.length] }} />, f.name, f.target ? `${peso(f.balance)} of ${peso(f.target)}` : `${peso(f.balance)} saved`))}
           {fundCard(FUND_NEW, <span className="v-pos" aria-hidden="true"><b>+</b></span>, "Create a new fund", "Named after this line")}
@@ -233,8 +233,8 @@ export function LineSheet({ draft: d, kind, color, categories, accounts, funds, 
       </div>
       {d.fund === FUND_NEW ? (
         <div className="v-grid2">
-          <label className="v-field">Fund name<input value={d.fundName} placeholder={d.name || "Same as the line"} maxLength={40} onChange={(e) => set({ fundName: e.target.value })} /></label>
-          <label className="v-field">Goal (₱, optional)<input value={d.fundCap} inputMode="decimal" placeholder="No goal" onChange={(e) => set({ fundCap: e.target.value })} /></label>
+          <label className="v-field"><span className="v-flab">Fund name</span><input value={d.fundName} placeholder={d.name || "Same as the line"} maxLength={40} onChange={(e) => set({ fundName: e.target.value })} /></label>
+          <label className="v-field"><span className="v-flab">Goal (₱, optional)</span><input value={d.fundCap} inputMode="decimal" placeholder="No goal" onChange={(e) => set({ fundCap: e.target.value })} /></label>
         </div>
       ) : d.fund !== "" && d.fund !== FUND_NONE ? <div className="v-xs v-muted">The same line in your other budgets is linked too, if it has no fund yet.</div> : null}
     </>
@@ -249,7 +249,7 @@ export function LineSheet({ draft: d, kind, color, categories, accounts, funds, 
         <button type="button" className="v-iconbtn v-s" onClick={onClose} aria-label="Close"><V13Icon name="x" /></button>
       </div>
       <div className="v-ls-body">
-        <label className="v-field">{words.nameLabel}<input value={d.name} maxLength={60} placeholder={words.example} onChange={(e) => set({ name: e.target.value })} autoFocus={!d.id} /></label>
+        <label className="v-field"><span className="v-flab">{words.nameLabel}</span><input value={d.name} maxLength={60} placeholder={words.example} onChange={(e) => set({ name: e.target.value })} autoFocus={!d.id} /></label>
         {savings ? (
           <>
             {amounts}
