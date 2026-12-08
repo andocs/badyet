@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bill splitter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@500;600;700&family=Gabarito:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../v13-shared.css"><link rel="stylesheet" href="motion.css">
+<style>
+.drawer{width:480px;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
+.drawer .body{padding:16px;display:flex;flex-direction:column;gap:14px;min-height:520px}
+.foot{background:var(--soft);padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.cols{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(300px,1fr);align-items:start}
+@media(max-width:1180px){.cols{grid-template-columns:1fr}}
+.card2{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.item{background:var(--soft);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.item .u,.person .u{padding-top:12px}.item .u input,.person .u input{font-size:16px}.item .u label{top:15px;font-size:13px}.item .u input:focus~label,.item .u input:not(:placeholder-shown)~label{top:-2px;font-size:11px}
+.person{display:flex;align-items:center;gap:10px}
+.who{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{display:inline-flex;align-items:center;gap:6px;border:2px solid transparent;border-radius:99px;background:var(--surface);color:var(--muted);padding:3px 10px 3px 3px;font:800 12px inherit;cursor:pointer;transition:all .2s var(--ease)}
+.pchip .av{width:22px;height:22px;font-size:11px;opacity:.45;transition:opacity .2s}.pchip.on{color:var(--ink);border-color:var(--accent)}.pchip.on .av{opacity:1;animation:pop .28s var(--ease)}
+.item .chip{background:var(--surface)}.item .chip.on{background:var(--accent)}
+.mini-step{display:inline-flex;align-items:center;gap:4px}.mini-step button{width:20px;height:20px;border-radius:99px;border:0;background:var(--line);color:var(--ink);font-weight:800;cursor:pointer;line-height:1}
+.res{border:1px solid var(--line);border-radius:10px}.res>button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px}.res b.num{margin-left:auto}
+.res .kv{display:flex;justify-content:space-between;font-size:13px;padding:2px 12px}.res .kv span{color:var(--muted)}
+.warn{background:var(--gold-tint);color:var(--gold-text);border-radius:8px;padding:8px 12px;font-weight:700;font-size:13px}
+.ok{background:var(--tint);color:var(--accent-text);border-radius:8px;padding:8px 12px;font-weight:700;font-size:13px}
+.prog{display:flex;gap:6px}.prog button{flex:1;border:0;background:none;color:var(--muted);font:800 12px inherit;cursor:pointer;padding:0}.prog i{display:block;height:4px;border-radius:2px;background:var(--line);margin-bottom:5px;overflow:hidden;position:relative}.prog i::after{content:"";position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .4s var(--ease)}.prog .done i::after{transform:scaleX(1)}.prog .on{color:var(--accent-text)}
+.x{width:28px;height:28px;border-radius:99px;border:0;background:var(--surface);color:var(--muted);cursor:pointer;font-weight:800;flex:none}
+.phone{width:390px;height:760px;border:1px solid var(--line);border-radius:28px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.phone .sc{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}.phone .sc>*{flex:none}
+</style>
+</head>
+<body data-shell="none">
+<div class="page">
+  <div><a href="index.html">← All</a><h1>Bill splitter</h1><div class="lbl">It calculates: type your own receipt. First person is you. Made-up sample dinner.</div></div>
+  <div class="slide" id="layout" style="max-width:560px"><i></i><button type="button" class="on">Inside Quick add</button><button type="button">Its own screen</button><button type="button">Phone</button></div>
+  <div id="stage"></div>
+</div>
+<script src="engine.js"></script>
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const COL=["#087A5A","#2F5BD7","#7A3FB8","#B83A86","#EA580C","#0F7A95","#CA8A04","#B03030"];
+let nextId=5;
+const P=(id,name)=>({id,name,senior:false,shares:1,percent:"",amount:"",paid:""});
+const S={title:"Dinner",mode:"items",subtotal:"",receipt:"",round:true,service:10,serviceOn:"after",delivery:"",deliveryHow:"equal",tip:"",tipHow:"proportional",due:0,
+ people:[P(1,"You"),P(2,"Ana"),P(3,"Ben"),P(4,"Cy")],discounts:[],
+ items:[{name:"Pizza to share",price:"650",qty:1,who:{1:1,2:1,3:1,4:1}},{name:"Sisig",price:"420",qty:1,who:{1:1,3:1}},{name:"Pasta",price:"380",qty:1,who:{2:1}},{name:"Rice",price:"45",qty:4,who:{1:1,2:1,3:2}},{name:"Drinks",price:"110",qty:3,who:{3:2,4:1}}]};
+let layout=0,step=0,openRes={1:true};
+const peso=(c)=>(c<0?"−₱":"₱")+(Math.abs(c)/100).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=(s)=>String(s).replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const av=(p)=>`<span class="av" style="background:${COL[(p.id-1)%COL.length]}">${esc((p.name||"?")[0].toUpperCase())}</span>`;
+const u=(label,value,path,money)=>`<div class="u${money?" money":""}" style="flex:1;min-width:0"><input placeholder=" " value="${esc(value)}" data-path="${path}"${money?' inputmode="decimal"':""}><label>${label}</label><i></i></div>`;
+const step_=(value,act,suffix="")=>`<div class="step"><button type="button" data-act="${act}" data-by="-1">−</button><b>${value}${suffix}</b><button type="button" data-act="${act}" data-by="1">+</button></div>`;
+const seg=(key,options)=>`<div class="chips">${options.map(([v,l])=>`<button type="button" class="chip${String(S[key])===String(v)?" on":""}" data-set="${key}" data-val="${v}">${l}</button>`).join("")}</div>`;
+const sw=(on,act,title,sub)=>`<div class="row2"><span><b>${title}</b><br><span class="why">${sub}</span></span><button type="button" class="sw${on?" on":""}" data-act="${act}" aria-label="${title}"></button></div>`;
+
+function people(){return `<div>${u("What was it?",S.title,"title")}</div>
+ <h3>Who is in</h3>${S.people.map((p,i)=>`<div class="person enter">${av(p)}${u(i?"Name":"This is you",p.name,`people.${i}.name`)}${i?`<button type="button" class="x" data-act="removePerson" data-i="${i}" aria-label="Remove">✕</button>`:""}</div>${i?`<div class="row2" style="padding-left:40px"><span class="why">Senior or PWD discount</span><button type="button" class="sw${p.senior?" on":""}" data-act="senior" data-i="${i}" aria-label="Senior or PWD"></button></div>`:`<div class="row2" style="padding-left:40px"><span class="why">Senior or PWD discount</span><button type="button" class="sw${p.senior?" on":""}" data-act="senior" data-i="0" aria-label="Senior or PWD"></button></div>`}`).join("")}
+ <div class="chips"><button type="button" class="chip" data-act="addPerson">+ Add person</button><button type="button" class="chip" data-act="recent">+ Dee (split with before)</button></div>`}
+
+function items(){const modes=seg("mode",[["items","By item"],["equal","Equally"],["shares","By shares"],["percent","By %"],["amount","By amount"]]);
+ if(S.mode!=="items")return `<h3>How to split</h3>${modes}${u("Bill before charges",S.subtotal||"",'subtotal',true)}<div class="why">Empty uses the items total.</div>${S.people.map((p,i)=>`<div class="person">${av(p)}<b style="flex:1">${esc(p.name)}</b>${S.mode==="shares"?step_(p.shares,`shares:${i}`):S.mode==="percent"?`<div style="width:110px">${u("%",p.percent,`people.${i}.percent`)}</div>`:S.mode==="amount"?`<div style="width:130px">${u("Amount",p.amount,`people.${i}.amount`,true)}</div>`:`<span class="why">an equal part</span>`}</div>`).join("")}`;
+ return `<h3>How to split</h3>${modes}<h3>What was ordered</h3>${S.items.map((it,n)=>`<div class="item enter"><div class="row2">${u("Item",it.name,`items.${n}.name`)}<div style="width:100px">${u("Each",it.price,`items.${n}.price`,true)}</div><button type="button" class="x" data-act="removeItem" data-i="${n}" aria-label="Remove item">✕</button></div>
+  <div class="row2"><span class="why">Quantity</span>${step_(it.qty,`qty:${n}`)}</div>
+  <div class="who">${S.people.map((p)=>{const w=it.who[p.id]||0;return `<span class="pchip${w?" on":""}" role="button" tabindex="0" data-act="who" data-i="${n}" data-p="${p.id}">${av(p)}${esc(p.name)}${w?`<span class="mini-step"><button type="button" data-act="portion" data-i="${n}" data-p="${p.id}" data-by="-1" aria-label="Less">−</button>${w}×<button type="button" data-act="portion" data-i="${n}" data-p="${p.id}" data-by="1" aria-label="More">+</button></span>`:""}</span>`}).join("")}<button type="button" class="chip" data-act="everyone" data-i="${n}">Everyone</button></div></div>`).join("")}
+ <div class="chips"><button type="button" class="chip" data-act="addItem">+ Add item</button><button type="button" class="chip">Scan receipt (later)</button></div>`}
+
+function charges(){return `<h3>Charges</h3>
+ <div class="row2"><span><b>Service charge</b><br><span class="why">Percent of the food</span></span>${step_(S.service,"service","%")}</div>
+ <div class="row2"><span class="why">Worked on the price</span>${seg("serviceOn",[["after","After discounts"],["before","Before discounts"]])}</div>
+ <div class="row2">${u("Delivery or other fee",S.delivery,"delivery",true)}</div>${seg("deliveryHow",[["equal","Split fee equally"],["proportional","By what each ordered"]])}
+ <div class="row2">${u("Tip",S.tip,"tip",true)}</div>${seg("tipHow",[["equal","Split tip equally"],["proportional","By what each ordered"]])}
+ <h3>Discounts and vouchers</h3>${S.discounts.map((d,i)=>`<div class="item enter"><div class="row2">${u("Name",d.label,`discounts.${i}.label`)}<div style="width:100px">${u(d.type==="pct"?"Percent":"Amount",d.value,`discounts.${i}.value`,d.type!=="pct")}</div><button type="button" class="x" data-act="removeDiscount" data-i="${i}" aria-label="Remove discount">✕</button></div>
+  <div class="chips"><button type="button" class="chip${d.type==="pct"?" on":""}" data-act="dtype" data-i="${i}" data-val="pct">% off</button><button type="button" class="chip${d.type==="amt"?" on":""}" data-act="dtype" data-i="${i}" data-val="amt">₱ off</button></div>
+  <div class="who"><button type="button" class="chip${d.scope==="all"?" on":""}" data-act="scope" data-i="${i}" data-val="all">Whole bill</button>${S.people.map((p)=>`<button type="button" class="chip${d.scope===p.id?" on":""}" data-act="scope" data-i="${i}" data-val="${p.id}">Only ${esc(p.name)}</button>`).join("")}</div></div>`).join("")}
+ <div class="chips"><button type="button" class="chip" data-act="addDiscount">+ Discount or voucher</button></div>
+ <h3>Receipt check</h3>${u("Total printed on the receipt (optional)",S.receipt,"receipt",true)}
+ ${sw(S.round,"round","Round others to whole pesos","You take the odd centavos")}`}
+
+function results(){const r=BillEngine.compute(S),name=(id)=>esc(S.people.find((p)=>p.id===id).name);
+ const owedToYou=r.settle.filter((t)=>t.to===1),youOwe=r.settle.filter((t)=>t.from===1),others=r.settle.filter((t)=>t.to!==1&&t.from!==1);
+ const kv=(a,v)=>v?`<div class="kv"><span>${a}</span><b class="num">${peso(v)}</b></div>`:"";
+ return `<div class="band"><span class="k">Your share, counts as spending</span><span class="v bump">${peso(r.owes[0])}</span><span class="s">of a ${peso(r.grand)} bill</span></div>
+ ${r.unassigned?`<div class="warn">${peso(r.unassigned)} ${r.unassigned>0?"is not assigned to anyone yet":"too much is assigned"}.</div>`:""}
+ ${r.difference===null?"":r.difference===0?`<div class="ok">✓ Matches the receipt.</div>`:`<div class="warn">${peso(Math.abs(r.difference))} ${r.difference>0?"short of":"over"} the receipt. Check items and charges.</div>`}
+ ${S.people.map((p,i)=>`<div class="res"><button type="button" class="reset" data-act="open" data-p="${p.id}">${av(p)}<b>${esc(p.name)}</b><b class="num">${peso(r.owes[i])}</b><span class="chev" style="transform:rotate(${openRes[p.id]?180:0}deg)">▾</span></button>
+  ${openRes[p.id]?`<div class="enter" style="padding-bottom:8px">${r.lines[i].map(([n,v])=>kv(esc(n),v)).join("")||kv("Share of the bill",r.base[i])}${kv("VAT exemption",-r.vatExempt[i])}${kv("Senior or PWD 20%",-r.senior[i])}${kv("Discounts",-r.discount[i])}${kv("Service charge",r.service[i])}${kv("Delivery or fee",r.delivery[i])}${kv("Tip",r.tip[i])}</div>`:""}</div>`).join("")}
+ <h3>Who paid</h3><div class="why">You paid what is left. Add what others put in.</div>
+ <div class="row2"><b>You</b><b class="num">${peso(r.paid[0])}</b></div>${S.people.slice(1).map((p,i)=>`<div class="row2"><span style="flex:1">${esc(p.name)}</span><div style="width:130px">${u("Paid",p.paid,`people.${i+1}.paid`,true)}</div></div>`).join("")}
+ <h3>Settle up</h3>${owedToYou.map((t)=>`<div class="ok">${name(t.from)} owes you ${peso(t.amount)} · tracked in Lending</div>`).join("")}${youOwe.map((t)=>`<div class="warn">You owe ${name(t.to)} ${peso(t.amount)}</div>`).join("")}${others.map((t)=>`<div class="why">${name(t.from)} pays ${name(t.to)} ${peso(t.amount)} (not tracked)</div>`).join("")}${r.settle.length?"":`<div class="why">Everyone is square.</div>`}
+ <div class="why">Expect it back by</div>${seg("due",[[0,"In 1 week"],[1,"Payday"],[2,"Pick a day"]])}
+ <div class="chips"><button type="button" class="chip">Copy summary to send</button><button type="button" class="chip">Show my receive QR</button><button type="button" class="chip">Save this group</button></div>`}
+
+const saveLine=()=>{const r=BillEngine.compute(S);const owed=r.settle.filter((t)=>t.to===1).reduce((a,t)=>a+t.amount,0);return `<div class="sm"><b>${peso(r.owes[0])}</b> to your spending${owed?` · <b>${peso(owed)}</b> owed to you`:""}</div>`};
+const STEPS=["People","Items","Charges","Summary"];
+function render(){const stage=$("#stage"),y=window.scrollY,sc=$(".phone .sc"),py=sc?sc.scrollTop:0;
+ const body=[people,items,charges,results];
+ if(layout===0)stage.innerHTML=`<div class="grid"><div class="drawer"><div class="body"><div class="row2"><h2>Split this bill</h2><span class="why">from Quick add</span></div><div class="prog">${STEPS.map((s,i)=>`<button type="button" class="${i<=step?"done":""} ${i===step?"on":""}" data-act="step" data-i="${i}"><i></i>${s}</button>`).join("")}</div><div class="enter" style="display:flex;flex-direction:column;gap:12px">${body[step]()}</div></div><div class="foot"><div id="save">${saveLine()}</div><div class="row2">${step?`<button type="button" class="btnx ghost" data-act="step" data-i="${step-1}">Back</button>`:""}<button type="button" class="btnx" style="flex:1" data-act="step" data-i="${Math.min(3,step+1)}">${step<3?`Next: ${STEPS[step+1]}`:"Save expense"}</button></div></div></div></div>`;
+ else if(layout===1)stage.innerHTML=`<div class="cols"><div class="card2">${people()}${charges()}</div><div class="card2">${items()}</div><div class="card2" style="position:sticky;top:12px"><div id="results" style="display:flex;flex-direction:column;gap:10px">${results()}</div><div id="save">${saveLine()}</div><button type="button" class="btnx">Save expense</button></div></div>`;
+ else stage.innerHTML=`<div class="phone"><div class="sc"><h2>Split a bill</h2>${people()}${items()}${charges()}<div id="results" style="display:flex;flex-direction:column;gap:10px">${results()}</div></div><div class="foot"><div id="save">${saveLine()}</div><button type="button" class="btnx">Save expense</button></div></div>`;
+ window.scrollTo(0,y);const n=$(".phone .sc");if(n)n.scrollTop=py;}
+/* typing: keep the field, refresh only the numbers */
+function totals(){const el=$("#results");if(el&&!el.contains(document.activeElement))el.innerHTML=results();const sv=$("#save");if(sv)sv.innerHTML=saveLine()}
+$("#stage").addEventListener("input",(e)=>{const path=e.target.dataset.path;if(!path)return;const keys=path.split("."),last=keys.pop();keys.reduce((o,k)=>o[k],S)[last]=e.target.value;totals()});
+$("#stage").addEventListener("click",(e)=>{const t=e.target.closest("[data-act],[data-set]");if(!t)return;
+ if(t.dataset.set){const k=t.dataset.set;S[k]=k==="due"?+t.dataset.val:t.dataset.val;return render()}
+ const a=t.dataset.act,i=+t.dataset.i,by=+t.dataset.by,pid=+t.dataset.p;
+ if(a==="step")step=i;else if(a==="addPerson")S.people.push(P(nextId++,"Guest "+(S.people.length)));else if(a==="recent"){if(!S.people.some((p)=>p.name==="Dee"))S.people.push(P(nextId++,"Dee"))}
+ else if(a==="removePerson"){const gone=S.people.splice(i,1)[0].id;S.items.forEach((it)=>delete it.who[gone]);S.discounts.forEach((d)=>{if(d.scope===gone)d.scope="all"})}
+ else if(a==="senior")S.people[i].senior=!S.people[i].senior;else if(a==="addItem")S.items.push({name:"",price:"",qty:1,who:{}});else if(a==="removeItem")S.items.splice(i,1);
+ else if(a==="who"){const w=S.items[i].who;if(w[pid])delete w[pid];else w[pid]=1}
+ else if(a==="portion"){const w=S.items[i].who;w[pid]=(w[pid]||0)+by;if(w[pid]<1)delete w[pid]}
+ else if(a==="everyone")S.people.forEach((p)=>{S.items[i].who[p.id]=S.items[i].who[p.id]||1});
+ else if(a.startsWith("qty:")){const it=S.items[+a.slice(4)];it.qty=Math.max(1,it.qty+by)}
+ else if(a.startsWith("shares:")){const p=S.people[+a.slice(7)];p.shares=Math.max(0,p.shares+by)}
+ else if(a==="service")S.service=Math.max(0,S.service+by);else if(a==="round")S.round=!S.round;
+ else if(a==="addDiscount")S.discounts.push({label:"Voucher",type:"amt",value:"100",scope:"all"});else if(a==="removeDiscount")S.discounts.splice(i,1);
+ else if(a==="dtype")S.discounts[i].type=t.dataset.val;else if(a==="scope")S.discounts[i].scope=t.dataset.val==="all"?"all":+t.dataset.val;
+ else if(a==="open")openRes[pid]=!openRes[pid];
+ render()});
+const lay=$("#layout"),ind=lay.querySelector("i"),bs=$$("button",lay);const place=()=>{const on=lay.querySelector("button.on");ind.style.width=on.offsetWidth+"px";ind.style.transform=`translateX(${on.offsetLeft-4}px)`;lay.classList.add("ready")};
+bs.forEach((b,i)=>b.addEventListener("click",()=>{bs.forEach((x)=>x.classList.toggle("on",x===b));place();layout=i;render()}));
+render();requestAnimationFrame(place);document.fonts&&document.fonts.ready.then(place);
+</script>
+</body>
+</html>

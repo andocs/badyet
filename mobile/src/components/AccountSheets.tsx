@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ACCOUNT_COLORS, ACCOUNT_KINDS, creditOwed, type AccountKind } from '@/lib/accounts/v13';
 import { money, parsePesos } from '@/lib/domain/money';
+import { AccountTile } from '~/components/AccountTile';
+import { CardStack, type StackAccount } from '~/components/CardStack';
 import { Chip } from '~/components/ui';
 import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
 import type { AccountCard } from '~/lib/accounts';
@@ -13,22 +15,25 @@ import { fonts, useTheme } from '~/lib/theme';
 
 const KIND_LABEL: Record<AccountKind, string> = { debit: 'Debit', ewallet: 'E-wallet', savings: 'Savings', credit: 'Credit', cash: 'Cash' };
 
-function useSave(onSaved: () => void) {
+/** `onSaved` gets the words for the toast; the screen shows it once the sheet is gone. */
+type Saved = (message: string) => void;
+
+function useSave(onSaved: Saved) {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const run = async (fn: () => Promise<{ ok: true } | { error: string }>) => {
+  const run = async (fn: () => Promise<{ ok: true } | { error: string }>, message: string) => {
     setBusy(true);
     setProblem(null);
     const r = await fn();
     setBusy(false);
     if ('error' in r) setProblem(r.error);
-    else onSaved();
+    else onSaved(message);
   };
   return { problem, busy, run };
 }
 
 /** Type the balance your bank shows; the difference from the app's number is shown before you save. */
-export function ReconcileSheet({ a, onClose, onSaved }: { a: AccountCard; onClose: () => void; onSaved: () => void }) {
+export function ReconcileSheet({ a, onClose, onSaved }: { a: AccountCard; onClose: () => void; onSaved: Saved }) {
   const c = useTheme();
   const { hide } = useHide();
   const [text, setText] = useState('');
@@ -44,38 +49,49 @@ export function ReconcileSheet({ a, onClose, onSaved }: { a: AccountCard; onClos
       </Field>
       <View style={[s.calc, { backgroundColor: c.soft }]}>
         <Row left="Balance in the app" right={peso(shown, hide)} />
-        {diff !== null ? <Row left="Difference" right={`${diff > 0 ? '+' : ''}${peso(diff, hide)}`} bold /> : null}
+        {diff !== null ? <Row left="Difference" right={diff === 0 ? 'None: it matches' : `${diff > 0 ? '+' : ''}${peso(diff, hide)}`} bold /> : null}
       </View>
-      <SheetActions onClose={onClose} onSave={() => run(() => reconcileAccount(supabase, { accountId: a.id, balance: text }))} busy={busy} saveLabel="Reconcile" problem={problem} />
+      <SheetActions onClose={onClose} onSave={() => run(() => reconcileAccount(supabase, { accountId: a.id, balance: text }), `${a.name} reconciled.`)} busy={busy} saveLabel="Reconcile" problem={problem} />
     </Sheet>
   );
 }
 
-export function MoveSheet({ accounts, from, onClose, onSaved }: { accounts: AccountCard[]; from: AccountCard; onClose: () => void; onSaved: () => void }) {
-  const [fromId, setFromId] = useState(from.id);
-  const [toId, setToId] = useState<string | null>(null);
+/** `to` is set when recording a card payment: the card is the target and the money comes from one of your other accounts. */
+export function MoveSheet({ accounts, from, to, onClose, onSaved }: { accounts: AccountCard[]; from: AccountCard; to?: string; onClose: () => void; onSaved: Saved }) {
+  const c = useTheme();
+  const { hide } = useHide();
+  const [fromId, setFromId] = useState(to ? (accounts.find((x) => x.id !== to && x.kind !== 'credit')?.id ?? '') : from.id);
+  const [toId, setToId] = useState<string | null>(to ?? null);
   const [amount, setAmount] = useState('');
   const { problem, busy, run } = useSave(onSaved);
+  const stack = (x: AccountCard): StackAccount => ({
+    id: x.id,
+    name: x.name,
+    kind: KIND_LABEL[x.kind as AccountKind] ?? x.kind,
+    color: x.color,
+    balanceText: x.kind === 'credit' ? `${peso(creditOwed(x.balance), hide)} owed` : peso(x.balance, hide),
+  });
+  const source = accounts.find((x) => x.id === fromId);
+  const target = accounts.find((x) => x.id === toId && x.id !== fromId);
+  const centavos = parsePesos(amount.trim()) ?? null;
+  const after = (x: AccountCard, by: number) => {
+    const balance = money(x.balance + by);
+    return x.kind === 'credit' ? peso(creditOwed(balance), hide) : peso(balance, hide);
+  };
   return (
-    <Sheet title="Move money" onClose={onClose}>
-      <Field label="From">
-        <View style={s.chips}>
-          {accounts.map((x) => (
-            <Chip key={x.id} label={x.name} on={fromId === x.id} onPress={() => setFromId(x.id)} />
-          ))}
-        </View>
-      </Field>
-      <Field label="To">
-        <View style={s.chips}>
-          {accounts.filter((x) => x.id !== fromId).map((x) => (
-            <Chip key={x.id} label={x.name} on={toId === x.id} onPress={() => setToId(x.id)} />
-          ))}
-        </View>
-      </Field>
+    <Sheet title={to ? 'Record a payment' : 'Move money'} onClose={onClose}>
+      <CardStack label="From" value={fromId} onChange={setFromId} accounts={accounts.map(stack)} />
+      <CardStack label="To" noneLabel="Pick an account" value={target?.id ?? null} onChange={(v) => setToId(v || null)} accounts={accounts.filter((x) => x.id !== fromId).map(stack)} />
       <Field label="Amount (₱)">
         <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
       </Field>
-      <SheetActions onClose={onClose} onSave={() => run(() => moveMoney(supabase, { from: fromId, to: toId ?? '', amount }))} busy={busy} saveLabel="Move" problem={problem} />
+      {centavos !== null && centavos > 0 && source && target ? (
+        <View style={[s.calc, { backgroundColor: c.soft }]}>
+          <Row left={`${source.name}${source.kind === 'credit' ? ' owed' : ''} after`} right={after(source, -centavos)} />
+          <Row left={`${target.name}${target.kind === 'credit' ? ' owed' : ''} after`} right={after(target, centavos)} bold />
+        </View>
+      ) : null}
+      <SheetActions onClose={onClose} onSave={() => run(() => moveMoney(supabase, { from: fromId, to: target?.id ?? '', amount }), `Moved ${centavos === null ? 'the money' : peso(money(centavos), hide)} to ${target?.name ?? 'the other account'}.`)} busy={busy} saveLabel="Move money" problem={problem} />
     </Sheet>
   );
 }
@@ -98,16 +114,29 @@ function Swatches({ value, onPick }: { value: string; onPick: (c: string) => voi
   );
 }
 
-export function AddAccountSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+/** The card as it will look on the Accounts screen. */
+function Preview({ name, kind, last4, color, balanceText, sub }: { name: string; kind: AccountKind; last4: string; color: string; balanceText: string; sub: string }) {
+  return (
+    <View style={s.preview} pointerEvents="none">
+      <AccountTile name={name.trim() || 'New account'} kind={`${KIND_LABEL[kind] ?? kind}${last4 ? ` ·· ${last4}` : ''}`} color={color} fund={false} balanceText={balanceText} sub={sub} onPress={() => {}} />
+    </View>
+  );
+}
+
+export function AddAccountSheet({ onClose, onSaved }: { onClose: () => void; onSaved: Saved }) {
+  const { hide } = useHide();
   const [name, setName] = useState('');
   const [kind, setKind] = useState<AccountKind>('debit');
   const [opening, setOpening] = useState('');
   const [last4, setLast4] = useState('');
   const [color, setColor] = useState<string>(ACCOUNT_COLORS[0]);
   const [limit, setLimit] = useState('');
+  const [statementDay, setStatementDay] = useState('');
+  const [dueDay, setDueDay] = useState('');
   const { problem, busy, run } = useSave(onSaved);
   return (
     <Sheet title="Add account" onClose={onClose}>
+      <Preview name={name} kind={kind} last4={last4} color={color} balanceText={`${peso(money(parsePesos(opening.trim()) ?? 0), hide)}${kind === 'credit' ? ' owed' : ''}`} sub={kind === 'credit' ? 'owed' : 'Starting balance'} />
       <Field label="Name">
         <Input value={name} onChangeText={setName} maxLength={30} placeholder="Bank" />
       </Field>
@@ -122,9 +151,17 @@ export function AddAccountSheet({ onClose, onSaved }: { onClose: () => void; onS
         <Input value={opening} onChangeText={setOpening} keyboardType="decimal-pad" placeholder="0.00" />
       </Field>
       {kind === 'credit' ? (
-        <Field label="Credit limit (₱)">
-          <Input value={limit} onChangeText={setLimit} keyboardType="decimal-pad" placeholder="50,000" />
-        </Field>
+        <>
+          <Field label="Credit limit (₱)">
+            <Input value={limit} onChangeText={setLimit} keyboardType="decimal-pad" placeholder="50,000" />
+          </Field>
+          <Field label="Statement day (1 to 31)">
+            <Input value={statementDay} onChangeText={setStatementDay} keyboardType="number-pad" maxLength={2} />
+          </Field>
+          <Field label="Due day (1 to 31)">
+            <Input value={dueDay} onChangeText={setDueDay} keyboardType="number-pad" maxLength={2} />
+          </Field>
+        </>
       ) : null}
       <Field label="Last four digits (optional)">
         <Input value={last4} onChangeText={setLast4} keyboardType="number-pad" maxLength={4} placeholder="0000" />
@@ -134,7 +171,7 @@ export function AddAccountSheet({ onClose, onSaved }: { onClose: () => void; onS
       </Field>
       <SheetActions
         onClose={onClose}
-        onSave={() => run(() => addAccount(supabase, { name, kind, opening, last4, color, creditLimit: limit }))}
+        onSave={() => run(() => addAccount(supabase, { name, kind, opening, last4, color, creditLimit: limit, statementDay, dueDay }), `${name.trim()} added.`)}
         busy={busy}
         saveLabel="Add"
         problem={problem}
@@ -143,14 +180,17 @@ export function AddAccountSheet({ onClose, onSaved }: { onClose: () => void; onS
   );
 }
 
-export function EditAccountSheet({ a, onClose, onSaved }: { a: AccountCard; onClose: () => void; onSaved: () => void }) {
+export function EditAccountSheet({ a, onClose, onSaved }: { a: AccountCard; onClose: () => void; onSaved: Saved }) {
+  const { hide } = useHide();
   const [name, setName] = useState(a.name);
   const [institution, setInstitution] = useState(a.institution ?? '');
   const [last4, setLast4] = useState(a.last4 ?? '');
   const [color, setColor] = useState(a.color);
   const { problem, busy, run } = useSave(onSaved);
+  const owed = a.kind === 'credit';
   return (
     <Sheet title={`Edit ${a.name}`} onClose={onClose}>
+      <Preview name={name} kind={a.kind as AccountKind} last4={last4} color={color} balanceText={`${peso(owed ? creditOwed(a.balance) : a.balance, hide)}${owed ? ' owed' : ''}`} sub={institution.trim() || 'Balance now'} />
       <Field label="Name">
         <Input value={name} onChangeText={setName} maxLength={30} />
       </Field>
@@ -163,7 +203,7 @@ export function EditAccountSheet({ a, onClose, onSaved }: { a: AccountCard; onCl
       <Field label="Colour">
         <Swatches value={color} onPick={setColor} />
       </Field>
-      <SheetActions onClose={onClose} onSave={() => run(() => editAccount(supabase, { id: a.id, name, institution, last4, color }))} busy={busy} problem={problem} />
+      <SheetActions onClose={onClose} onSave={() => run(() => editAccount(supabase, { id: a.id, name, institution, last4, color }), `${name.trim()} saved.`)} busy={busy} problem={problem} />
     </Sheet>
   );
 }
@@ -183,5 +223,5 @@ const s = StyleSheet.create({
   calc: { borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 4 },
   swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 3 },
+  preview: { flexDirection: 'row', justifyContent: 'center' },
 });
-

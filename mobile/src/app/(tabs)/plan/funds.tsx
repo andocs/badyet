@@ -14,6 +14,7 @@ import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
+import { useToast } from '~/components/Toast';
 
 const FUND_COLORS = ['#34D399', '#7FA8FF', '#F6C453', '#C4A0FF', '#5CD0E6', '#F28BC8'];
 const RULE: Record<Fund['rule'], string> = { steps: 'In steps', cap: 'Fills to a target', reset: 'Resets every year', fixed: 'Fixed a month' };
@@ -21,6 +22,7 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 
 export default function Funds() {
   const c = useTheme();
+  const toast = useToast();
   const { hide } = useHide();
   const { data, error, refreshing, reload } = useLoad(() => loadFunds(supabase));
   const [open, setOpen] = useState<{ fund: Fund | null } | null>(null);
@@ -40,6 +42,7 @@ export default function Funds() {
   }
   const done = () => {
     setOpen(null);
+    toast('Fund saved.');
     void reload();
   };
 

@@ -54,16 +54,16 @@ export function PatternsSection({ patterns: patternsIn, only, seed }: { patterns
       <div className="v-cappanel">
         <div className="v-grid2">
           {only ? null : (
-            <div className="v-field">For
+            <div className="v-field"><span className="v-flab">For</span>
               <Pick label="For" value={source} options={SOURCES.map((k) => ({ value: k, label: SOURCE_INFO[k].label }))} onChange={(v) => setSource(v as SourceKey)} />
             </div>
           )}
-          <div className="v-field">Money
+          <div className="v-field"><span className="v-flab">Money</span>
             <Pick label="Money" value={direction} options={[{ value: "in", label: "Comes in" }, { value: "out", label: "Goes out" }]} onChange={(v) => setDirection(v as "in" | "out")} />
           </div>
         </div>
-        <label className="v-field">Wording<input value={template} maxLength={200} onChange={(e) => setTemplate(e.target.value)} placeholder="You received {amount} from {name}" /></label>
-        <label className="v-field">Try it on a real message<textarea rows={2} value={sample} maxLength={400} onChange={(e) => setSample(e.target.value)} placeholder="Paste a notification here to see what the pattern reads" /></label>
+        <label className="v-field"><span className="v-flab">Wording</span><input value={template} maxLength={200} onChange={(e) => setTemplate(e.target.value)} placeholder="You received {amount} from {name}" /></label>
+        <label className="v-field"><span className="v-flab">Try it on a real message</span><textarea rows={2} value={sample} maxLength={400} onChange={(e) => setSample(e.target.value)} placeholder="Paste a notification here to see what the pattern reads" /></label>
         {result ? (
           <p className="v-sm" role="status" style={{ margin: 0 }}>
             {!result.ok ? <span className="v-bad">{result.error}</span> : result.parsed ? (
@@ -75,7 +75,7 @@ export function PatternsSection({ patterns: patternsIn, only, seed }: { patterns
           </p>
         ) : null}
         <div className="v-row">
-          <button type="button" className="v-btn v-sm v-pri" disabled={add.busy} onClick={() => add.act(async () => {
+          <button type="button" className="v-btn v-sm v-pri" disabled={add.busy} aria-busy={add.busy} onClick={() => add.act(async () => {
             const r = await addCapturePattern({ source, template, direction });
             if (!r.error) { setTemplate(""); setSample(""); }
             return r;

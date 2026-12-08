@@ -19,10 +19,12 @@ export function Popover({ anchor, open, onClose, label, variant = "panel", child
     }
     const place = () => {
       const r = btn.getBoundingClientRect();
-      const width = Math.min(variant === "list" ? Math.max(r.width, 220) : 320, window.innerWidth - 16);
+      // A dropdown's pill grows to its field's width as it opens, so the list takes that width from the start.
+      const box = (variant === "list" ? btn.closest(".v-field")?.getBoundingClientRect() : null) ?? r;
+      const width = Math.min(variant === "list" ? Math.max(box.width, 220) : 320, window.innerWidth - 16);
       el.style.width = `${width}px`;
       const height = el.offsetHeight || 340;
-      const left = Math.min(Math.max(8, r.left), window.innerWidth - width - 8);
+      const left = Math.min(Math.max(8, box.left), window.innerWidth - width - 8);
       const below = r.bottom + 6;
       const top = below + height > window.innerHeight - 8 ? Math.max(8, r.top - height - 6) : below;
       el.style.left = `${left}px`;

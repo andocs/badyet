@@ -38,11 +38,11 @@ export function PaydayCard({ amount, cutoff, bonuses, accountId, accounts }: { a
       </p>
       <div className="v-row v-wrap" style={{ gap: 10 }}>
         <div className="v-field v-grow">
-          Went into
+          <span className="v-flab">Went into</span>
           <Pick label="Went into" value={account || null} options={accounts.filter((a) => a.kind !== "credit").map((a) => ({ value: a.id, label: a.name }))} onChange={setAccount} placeholder="Pick an account" />
         </div>
         <label className="v-field" style={{ width: 160 }}>
-          Take-home
+          <span className="v-flab">Take-home</span>
           <input inputMode="decimal" value={typed} placeholder="0.00" onChange={(e) => setTyped(e.target.value)} />
         </label>
       </div>

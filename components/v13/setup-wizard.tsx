@@ -146,10 +146,10 @@ export function SetupWizard({ thisMonth, rerun, existing }: { thisMonth: YearMon
                 <p className="v-muted">Add the accounts you use. Each balance becomes the first anchor, as of today. Last four digits only, never a full number.</p>
                 {accts.map((a, i) => (
                   <div key={i} className="v-rowf">
-                    <label className="v-field">Name<input value={a.name} maxLength={30} aria-invalid={acctClash.has(i)} onChange={(e) => setAccts((x) => x.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} />{acctClash.has(i) ? <span className="v-flag v-bad" role="alert">You already have an account called {a.name.trim()}.</span> : null}</label>
-                    <div className="v-field">Type<Pick label="Type" value={a.kind} options={ACCOUNT_KINDS.map((k) => ({ value: k, label: k === "ewallet" ? "e-wallet" : k }))} onChange={(v) => setAccts((x) => x.map((y, j) => (j === i ? { ...y, kind: v } : y)))} /></div>
-                    <label className="v-field">Last 4<input value={a.last4} maxLength={4} inputMode="numeric" onChange={(e) => setAccts((x) => x.map((y, j) => (j === i ? { ...y, last4: e.target.value } : y)))} /></label>
-                    <label className="v-field">{a.kind === "credit" ? "You owe today (₱)" : "Balance today (₱)"}<input value={a.balance} inputMode="decimal" onChange={(e) => setAccts((x) => x.map((y, j) => (j === i ? { ...y, balance: e.target.value } : y)))} /></label>
+                    <label className="v-field"><span className="v-flab">Name</span><input value={a.name} maxLength={30} aria-invalid={acctClash.has(i)} onChange={(e) => setAccts((x) => x.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} />{acctClash.has(i) ? <span className="v-flag v-bad" role="alert">You already have an account called {a.name.trim()}.</span> : null}</label>
+                    <div className="v-field"><span className="v-flab">Type</span><Pick label="Type" value={a.kind} options={ACCOUNT_KINDS.map((k) => ({ value: k, label: k === "ewallet" ? "e-wallet" : k }))} onChange={(v) => setAccts((x) => x.map((y, j) => (j === i ? { ...y, kind: v } : y)))} /></div>
+                    <label className="v-field"><span className="v-flab">Last 4</span><input value={a.last4} maxLength={4} inputMode="numeric" onChange={(e) => setAccts((x) => x.map((y, j) => (j === i ? { ...y, last4: e.target.value } : y)))} /></label>
+                    <label className="v-field"><span className="v-flab">{a.kind === "credit" ? "You owe today (₱)" : "Balance today (₱)"}</span><input value={a.balance} inputMode="decimal" onChange={(e) => setAccts((x) => x.map((y, j) => (j === i ? { ...y, balance: e.target.value } : y)))} /></label>
                     <button type="button" className="v-iconbtn v-s v-rm" aria-label={`Remove ${a.name || "account"}`} onClick={() => setAccts((x) => x.filter((_, j) => j !== i))}>×</button>
                   </div>
                 ))}
@@ -163,16 +163,16 @@ export function SetupWizard({ thisMonth, rerun, existing }: { thisMonth: YearMon
                 <p className="v-muted">Base pay per month before deductions. This creates your starting salary.</p>
                 <div className="v-frm">
                   <div className="v-two">
-                    <label className="v-field">Base per month (₱)<input value={base} inputMode="decimal" onChange={(e) => setBase(e.target.value)} placeholder="58,000" /></label>
-                    <div className="v-field">Starting from<MonthPicker label="Starting from" value={start} min={addMonths(thisMonth, -60)} max={addMonths(thisMonth, 24)} onChange={(v) => v && setStart(v)} /></div>
+                    <label className="v-field"><span className="v-flab">Base per month (₱)</span><input value={base} inputMode="decimal" onChange={(e) => setBase(e.target.value)} placeholder="58,000" /></label>
+                    <div className="v-field"><span className="v-flab">Starting from</span><MonthPicker label="Starting from" value={start} min={addMonths(thisMonth, -60)} max={addMonths(thisMonth, 24)} onChange={(v) => v && setStart(v)} /></div>
                   </div>
                   <div className="v-two">
-                    <label className="v-field">Job title (optional)<input value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} /></label>
-                    <label className="v-field">Grade (optional)<input value={grade} maxLength={30} onChange={(e) => setGrade(e.target.value)} /></label>
+                    <label className="v-field"><span className="v-flab">Job title (optional)</span><input value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} /></label>
+                    <label className="v-field"><span className="v-flab">Grade (optional)</span><input value={grade} maxLength={30} onChange={(e) => setGrade(e.target.value)} /></label>
                   </div>
                   <div className="v-two">
-                    <label className="v-field">SSS per month, without the MPF part that is your PenBoost (₱, leave empty for the official table)<input value={sss} inputMode="decimal" onChange={(e) => setSss(e.target.value)} placeholder="From the SSS table" /></label>
-                    <label className="v-field">Pag-IBIG per month (₱, leave empty for the official rate)<input value={pagibig} inputMode="decimal" onChange={(e) => setPagibig(e.target.value)} placeholder="2% up to ₱200" /></label>
+                    <label className="v-field"><span className="v-flab">SSS per month, without the MPF part that is your PenBoost (₱, leave empty for the official table)</span><input value={sss} inputMode="decimal" onChange={(e) => setSss(e.target.value)} placeholder="From the SSS table" /></label>
+                    <label className="v-field"><span className="v-flab">Pag-IBIG per month (₱, leave empty for the official rate)</span><input value={pagibig} inputMode="decimal" onChange={(e) => setPagibig(e.target.value)} placeholder="2% up to ₱200" /></label>
                   </div>
                   <div className="v-note"><b>Your payslips differ between the 10th and the 25th?</b> You can place income tax, contributions and allowances on each cutoff in the payslip builder after setup. Raises and bonuses are added later from Salary and tax and Bonuses.</div>
                 </div>
@@ -185,8 +185,8 @@ export function SetupWizard({ thisMonth, rerun, existing }: { thisMonth: YearMon
                 <p className="v-muted">Cutoffs run payday to payday. The usual twice-a-month pattern is filled in.</p>
                 <div className="v-frm">
                   <div className="v-two">
-                    <div className="v-field">First payday<DayOfMonth label="First payday" value={p1} min={1} max={27} onChange={setP1} /></div>
-                    <div className="v-field">Second payday<DayOfMonth label="Second payday" value={p2} min={2} max={28} onChange={setP2} /></div>
+                    <div className="v-field"><span className="v-flab">First payday</span><DayOfMonth label="First payday" value={p1} min={1} max={27} onChange={setP1} /></div>
+                    <div className="v-field"><span className="v-flab">Second payday</span><DayOfMonth label="Second payday" value={p2} min={2} max={28} onChange={setP2} /></div>
                   </div>
                   <div className="v-pre" aria-live="polite">Paid the {ord(p1)} covers the {ord(p1 + 1)} to the {ord(p2 - 1)}. Paid the {ord(p2)} covers the {ord(p2)} to the {ord(p1)} of next month.</div>
                 </div>

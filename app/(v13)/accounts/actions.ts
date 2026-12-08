@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { anchorAmount, parseAccountEdit, parseNewAccount } from "@/lib/accounts/v13";
 import { requireAuthed } from "@/lib/auth/require";
+import { parseCardSettings, saveCardSettings } from "@/lib/cards/save";
 import { parsePesos } from "@/lib/domain/money";
 import type { FormState } from "@/lib/form-state";
 
@@ -17,6 +18,7 @@ const strings = (fd: FormData): Record<string, string> => {
 };
 const refresh = () => {
   revalidatePath("/accounts");
+  revalidatePath("/accounts/[id]", "page");
   revalidatePath("/");
 };
 
@@ -69,6 +71,18 @@ export async function editAccount(_prev: FormState, fd: FormData): Promise<FormS
   return { ok: true };
 }
 
+/** A credit card's limit, billing days, alerts and spend target. */
+export async function saveCard(_prev: FormState, fd: FormData): Promise<FormState> {
+  const supabase = await requireAuthed();
+  const id = String(fd.get("account") ?? "");
+  if (!UUID.test(id)) return { error: "That card was not found." };
+  const parsed = parseCardSettings(strings(fd));
+  if (!parsed.ok) return { error: parsed.error };
+  const saved = await saveCardSettings(supabase, id, parsed.value);
+  refresh();
+  return "error" in saved ? { error: saved.error } : { ok: true };
+}
+
 /** Sets the account's real balance now. It becomes the latest anchor; confirmed transactions after it move it from there. */
 export async function reconcileAccount(_prev: FormState, fd: FormData): Promise<FormState> {
   const supabase = await requireAuthed();
@@ -104,7 +118,8 @@ export async function moveMoney(_prev: FormState, fd: FormData): Promise<FormSta
   if ((owned.data ?? []).length !== 2) return { error: "One of those accounts was not found." };
 
   const now = new Date().toISOString();
-  const base = { occurred_at: now, kind: "transfer", source: "transfer", status: "confirmed", confirmed_at: now };
+  const note = String(fd.get("note") ?? "").trim().slice(0, 200) || null;
+  const base = { occurred_at: now, kind: "transfer", source: "transfer", status: "confirmed", confirmed_at: now, note };
   const { data, error } = await supabase
     .from("transactions")
     .insert([

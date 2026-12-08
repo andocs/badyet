@@ -18,7 +18,7 @@ const MORE: { title: string; icon: IconName; href: Href }[] = [
   { title: 'Budget', icon: 'pie-chart-outline', href: '/plan/budget' },
   { title: 'Bonuses', icon: 'gift-outline', href: '/plan/bonuses' },
   { title: 'Pay checklist', icon: 'checkmark-done-outline', href: '/plan/checklist' },
-  { title: 'Installments', icon: 'card-outline', href: '/plan/installments' },
+  { title: 'Loans', icon: 'card-outline', href: '/plan/installments' },
   { title: 'Funds', icon: 'flag-outline', href: '/plan/funds' },
   { title: 'Forecast', icon: 'trending-up-outline', href: '/plan/forecast' },
   { title: 'Lending', icon: 'people-outline', href: '/plan/lending' },
@@ -110,6 +110,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="plan/funds" options={HIDDEN} />
         <Tabs.Screen name="plan/forecast" options={HIDDEN} />
         <Tabs.Screen name="plan/lending" options={HIDDEN} />
+        <Tabs.Screen name="plan/history" options={HIDDEN} />
         <Tabs.Screen name="settings" options={HIDDEN} />
       </Tabs>
       <MoreSheet open={open} onClose={() => setOpen(false)} />

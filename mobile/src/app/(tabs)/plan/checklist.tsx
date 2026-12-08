@@ -187,7 +187,12 @@ function Wallet({ w, name, payrollId, busy, hide, c, onTick, run }: { w: WalletO
             {t.pending ? ' (waiting in Inbox)' : ''}
           </Text>
           <Pressable
-            onPress={() => void run(() => cancelTransfer(supabase, t.id))}
+            onPress={() =>
+              Alert.alert('Undo this transfer?', `The ${peso(t.amount, hide)} transfer is removed, and the balances go back.`, [
+                { text: 'Keep', style: 'cancel' },
+                { text: 'Undo', style: 'destructive', onPress: () => void run(() => cancelTransfer(supabase, t.id)) },
+              ])
+            }
             disabled={busy}
             accessibilityRole="button"
             accessibilityLabel="Undo this transfer"

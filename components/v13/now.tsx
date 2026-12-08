@@ -3,6 +3,7 @@ import { HideAmounts } from "@/components/hide-amounts";
 import { formatPesos, money, type Money as MoneyValue } from "@/lib/domain/money";
 import { isoDate } from "@/lib/domain/dates";
 import { cardView } from "@/lib/accounts/v13";
+import type { CardReminder } from "@/lib/cards/reminders";
 import type { AccountCard, NowData } from "@/lib/now/load";
 import { dayLabel, ordinalCutoff, rangeLabel, relativeDay, shortDate, weekdayName } from "@/lib/now/format";
 import { manilaDate, type Envelope, type NowTxn, type NowView } from "@/lib/now/summary";
@@ -16,6 +17,7 @@ import { BillList } from "./bill-list";
 import { PaydayCard, PanelPicker } from "./payday-card";
 import { DueCard } from "./lending/loan-actions";
 import type { PaybackChoice } from "@/lib/lending/load";
+import { RemindersBell } from "./accounts/reminders-bell";
 
 /** The envelopes you chose to show (all when you have not chosen). */
 const shownEnvelopes = (all: Envelope[], ids: string[] | null) => (ids ? all.filter((e) => ids.includes(e.categoryId)) : all);
@@ -23,7 +25,7 @@ const shownEnvelopes = (all: Envelope[], ids: string[] | null) => (ids ? all.fil
 type Ready = Extract<NowData, { kind: "ready" }>;
 const CARD_COLORS = ["#2F5BD7", "#087A5A", "#B03030", "#7A3FB8", "#0F7A95", "#B83A86"];
 
-export function NowPage({ data, pending, paybacks = [] }: { data: Ready; pending: number; paybacks?: PaybackChoice[] }) {
+export function NowPage({ data, pending, paybacks = [], reminders = [] }: { data: Ready; pending: number; paybacks?: PaybackChoice[]; reminders?: CardReminder[] }) {
   const { view, today } = data;
   return (
     <main className="v-main">
@@ -36,6 +38,7 @@ export function NowPage({ data, pending, paybacks = [] }: { data: Ready; pending
             </div>
           </div>
           <div className="v-row v-wrap">
+            <RemindersBell reminders={reminders} today={today} />
             <HideAmounts className="v-btn" withIcon />
             <Link className="v-btn" href="/inbox">
               Inbox {pending > 0 ? <span className="v-pill v-ok">{pending} to check</span> : null}
@@ -290,6 +293,13 @@ function Envelopes({ envelopes, dayNumber, daysTotal }: { envelopes: Envelope[];
                 <span>of <Money value={e.plan} /> · marker = pace</span>
               </div>
             </summary>
+            {e.parts && e.parts.length > 0 ? (
+              <div className="v-calc" aria-label="Wants by category">
+                {e.parts.map((part) => (
+                  <div className="v-r" key={part.categoryId}><span>{part.name}</span><Money value={part.spent} /></div>
+                ))}
+              </div>
+            ) : null}
             <ul className="v-list v-tx">
               {e.txns.length === 0 ? (
                 <li className="v-muted">Nothing yet. Pip is proud.</li>

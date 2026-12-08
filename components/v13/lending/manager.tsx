@@ -9,6 +9,7 @@ import { dueLoans, outstandingOf, postponedTimes, sortLoans, writtenOffOf, type 
 import { sourceOfKey } from "@/lib/lending/sources";
 import { relativeDay } from "@/lib/now/format";
 import { manilaDate } from "@/lib/now/summary";
+import { useConfirm, useToast } from "../feedback";
 import { Money } from "../money";
 import { LendFields, newDraft, type LendContext, type LendDraft } from "./fields";
 import { LoanActions, type PaybackContext } from "./loan-actions";
@@ -25,6 +26,7 @@ function LendForm({ ctx, accounts, outgoing, onClose }: { ctx: LendContext; acco
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const toast = useToast();
   const picked = outgoing.find((o) => o.id === recorded);
   const centavos = picked ? -picked.amount : (parsePesos(amount.trim()) ?? null);
 
@@ -36,36 +38,39 @@ function LendForm({ ctx, accounts, outgoing, onClose }: { ctx: LendContext; acco
         ...(picked ? { txnId: picked.id } : { manual: { amount, accountId: accountId || null, date } }),
       });
       if (r.error) setError(r.error);
-      else onClose();
+      else {
+        onClose();
+        toast("Loan saved.");
+      }
     });
 
   return (
-    <section className="v-card v-stack" style={{ gap: 10 }} aria-label="Lend money">
+    <section className="v-card v-stack" style={{ gap: 10 }} aria-label="Lend money" inert={busy}>
       <h2>Lend money</h2>
       {outgoing.length > 0 ? (
         <div className="v-field">
-          Is it already recorded?
+          <span className="v-flab">Is it already recorded?</span>
           <Pick label="Is it already recorded?" value={recorded} onChange={setRecorded} options={[{ value: "", label: "No, add it now" }, ...outgoing.map((o) => ({ value: o.id, label: `${pesoText(o.amount)} from ${o.accountName}${o.merchant ? ` · ${o.merchant}` : ""} · ${relativeDay(manilaDate(o.occurredAt), ctx.today)}` }))]} />
         </div>
       ) : null}
       {picked ? null : (
         <>
           <div className="v-grid2">
-            <label className="v-field">Amount (₱)<input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} /></label>
-            <div className="v-field">Lent on<DatePicker label="Lent on" value={date} max={ctx.today} onChange={setDate} /></div>
+            <label className="v-field"><span className="v-flab">Amount (₱)</span><input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} /></label>
+            <div className="v-field"><span className="v-flab">Lent on</span><DatePicker label="Lent on" value={date} max={ctx.today} onChange={setDate} /></div>
           </div>
           <div className="v-field">
-            Money left from
+            <span className="v-flab">Money left from</span>
             <Pick label="Money left from" value={accountId} onChange={setAccountId} options={[...accounts.map((a) => ({ value: a.id, label: a.name })), { value: "", label: "Cash that no account tracks" }]} />
           </div>
         </>
       )}
       <LendFields ctx={ctx} draft={draft} onChange={setDraft} amount={centavos} />
-      <label className="v-field">Note (optional)<input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
+      <label className="v-field"><span className="v-flab">Note (optional)</span><input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
       {error ? <p className="v-flag v-bad" role="alert" style={{ margin: 0 }}>{error}</p> : null}
       <div className="v-row v-wrap" style={{ justifyContent: "flex-end", gap: 8 }}>
         <button type="button" className="v-btn v-sm" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="button" className="v-btn v-sm v-pri" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save loan"}</button>
+        <button type="button" className="v-btn v-sm v-pri" disabled={busy} aria-busy={busy} onClick={save}>{busy ? "Saving…" : error ? "Try again" : "Save loan"}</button>
       </div>
     </section>
   );
@@ -76,9 +81,10 @@ export function LendingManager({ loans, lend, payback, outgoing, ready }: { loan
   const [adding, setAdding] = useState(false);
   const [updating, setUpdating] = useState<string | null>(null);
   const [shownId, setShownId] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const ask = useConfirm();
+  const toast = useToast();
   const shown = loans.find((l) => l.id === shownId) ?? open[0] ?? paid[0] ?? null;
   const total = sum(open.map(outstandingOf));
   const due = dueLoans(loans, lend.today).length;
@@ -87,7 +93,16 @@ export function LendingManager({ loans, lend, payback, outgoing, ready }: { loan
     return <section className="v-card"><p className="v-xs v-muted" style={{ margin: 0 }}>Lending needs a database update first: apply supabase/migrations/20261230000000_lending.sql, then reload.</p></section>;
   }
 
-  const show = (id: string) => { setShownId(id); setAsking(false); setError(null); };
+  const show = (id: string) => { setShownId(id); setError(null); };
+  const remove = async (l: Loan) => {
+    if (!(await ask({ title: `Remove the loan to ${l.borrower}?`, message: "For a loan entered by mistake.", goes: "The loan and the entries added here", stays: "Entries from your bank, back in the Inbox", confirmLabel: "Remove loan", danger: true }))) return;
+    setError(null);
+    start(async () => {
+      const r = await deleteLoan(l.id);
+      if (r.error) setError(r.error);
+      else toast("Loan removed.");
+    });
+  };
   const row = (l: Loan) => {
     const owed = outstandingOf(l);
     const badge = dueBadge(l, lend.today);
@@ -146,17 +161,7 @@ export function LendingManager({ loans, lend, payback, outgoing, ready }: { loan
             ))}
           </ul>
           {error ? <p className="v-flag v-bad" role="alert" style={{ margin: 0 }}>{error}</p> : null}
-          {asking ? (
-            <div className="v-stack" style={{ gap: 8 }}>
-              <div className="v-sm">Remove this loan? Entries added here are deleted. Ones from your bank go back to the Inbox.</div>
-              <div className="v-row" style={{ gap: 8 }}>
-                <button type="button" className="v-btn v-sm" disabled={busy} onClick={() => start(async () => { const r = await deleteLoan(shown.id); if (r.error) setError(r.error); else setAsking(false); })}>{busy ? "Removing…" : "Yes, remove it"}</button>
-                <button type="button" className="v-btn v-sm" disabled={busy} onClick={() => setAsking(false)}>Keep it</button>
-              </div>
-            </div>
-          ) : (
-            <div><button type="button" className="v-btn v-sm" onClick={() => setAsking(true)}>Remove loan (entered by mistake)</button></div>
-          )}
+          <div><button type="button" className="v-btn v-sm" disabled={busy} aria-busy={busy} onClick={() => remove(shown)}>{busy ? "Removing…" : "Remove loan (entered by mistake)"}</button></div>
         </section>
       ) : null}
     </div>

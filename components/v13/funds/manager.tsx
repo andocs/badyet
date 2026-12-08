@@ -5,7 +5,7 @@ import { archiveFund, reorderFunds, saveFund } from "@/app/(v13)/funds/actions";
 import { money, parsePesos } from "@/lib/domain/money";
 import { FUND_COLORS as COLORS } from "@/lib/bonuses/colors";
 import type { FedBy } from "@/lib/budget/fund-link";
-import { useConfirm } from "../feedback";
+import { useConfirm, useToast } from "../feedback";
 import { Money } from "../money";
 import { MonthOfYear } from "../pickers";
 import { Pick } from "../pick";
@@ -93,6 +93,8 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
   const [note, setNote] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const ask = useConfirm();
+  const toast = useToast();
+  const [archiving, setArchiving] = useState(false);
   const byId = new Map(funds.map((f) => [f.id, f]));
   const list = order.map((id) => byId.get(id)).filter((f): f is FundCard => !!f);
   const set = (c: Partial<Draft>) => setD((x) => ({ ...x, ...c }));
@@ -123,6 +125,7 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
     const target = money1(d.target), max = money1(d.max), fixed = money1(d.fixed), startBalance = money1(d.startBalance);
     if ([target, max, fixed, startBalance].some((x) => x === undefined)) return setError("Check the amounts: pesos like 1,250.50.");
     const tranches = d.rule === "steps" ? d.tranches.split(",").map((t) => parsePesos(t.trim())).filter((t): t is NonNullable<typeof t> => t !== undefined && t > 0) : null;
+    setArchiving(false);
     start(async () => {
       const r = await saveFund({
         id: d.id, name: d.name, color: d.color, rule: d.rule, target, tranches, maxPerMonth: max, fixedAmount: d.rule === "fixed" ? fixed : null,
@@ -130,16 +133,23 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
         shareBp: d.linked && d.shareBp.trim() !== "" ? Math.round(Number(d.shareBp) * 100) : null, startBalance: d.linked ? null : startBalance,
       });
       if (r.error) setError(r.error);
-      else setNote("Saved.");
+      else {
+        setNote("Saved.");
+        toast("Fund saved.");
+      }
     });
   };
   const archive = async () => {
     if (!d.id) return;
-    if (!(await ask({ title: "Archive this fund?", message: "It leaves the forecast.", confirmLabel: "Archive", danger: true }))) return;
+    if (!(await ask({ title: `Archive “${byId.get(d.id)?.name ?? d.name}”?`, goes: "The fund, from the forecast", stays: "Its linked account and your spending", confirmLabel: "Archive", danger: true }))) return;
+    setArchiving(true);
     start(async () => {
       const r = await archiveFund(d.id!);
       if (r.error) setError(r.error);
-      else pick("new");
+      else {
+        pick("new");
+        toast("Fund archived.");
+      }
     });
   };
 
@@ -175,14 +185,14 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
         <div className="v-row v-sp"><h2 id="edh">{d.id ? d.name || "Fund" : "New fund"}</h2>{d.id ? <span className="v-pill">Priority {order.indexOf(d.id) + 1} of {order.length}</span> : null}</div>
         <div className="v-stack" style={{ marginTop: 14 }}>
           <div className="v-grid2">
-            <label className="v-field">Name<input value={d.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} /></label>
-            <div className="v-field">Colour
+            <label className="v-field"><span className="v-flab">Name</span><input value={d.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} /></label>
+            <div className="v-field"><span className="v-flab">Colour</span>
               <div className="v-row v-wrap" style={{ gap: 8, paddingTop: 8 }} role="group" aria-label="Colour">
                 {COLORS.map((c) => <button key={c} type="button" className="v-sw-c" style={{ background: c }} aria-label={`Colour ${c}`} aria-pressed={d.color === c} onClick={() => set({ color: c })} />)}
               </div>
             </div>
           </div>
-          <div className="v-field">Starting balance
+          <div className="v-field"><span className="v-flab">Starting balance</span>
             <div className="v-seg" role="group" aria-label="Starting balance" style={{ width: "100%" }}>
               <button type="button" style={{ flex: 1 }} aria-pressed={d.linked} onClick={() => set({ linked: true })}>Linked to an account</button>
               <button type="button" style={{ flex: 1 }} aria-pressed={!d.linked} onClick={() => set({ linked: false })}>Typed in</button>
@@ -190,15 +200,15 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
           </div>
           {d.linked ? (
             <div className="v-grid2">
-              <div className="v-field">Account
+              <div className="v-field"><span className="v-flab">Account</span>
                 <Pick label="Account" value={d.accountId || null} options={accounts.map((x) => ({ value: x.id, label: x.name }))} onChange={(v) => set({ accountId: v })} placeholder="Pick an account" />
               </div>
-              <label className="v-field">Share of it (%) <span className="v-xs v-muted">leave empty if this fund is the whole account</span>
+              <label className="v-field"><span className="v-flab">Share of it (%) <span className="v-xs v-muted">leave empty if this fund is the whole account</span></span>
                 <input value={d.shareBp} inputMode="decimal" onChange={(e) => set({ shareBp: e.target.value })} placeholder="100" />
               </label>
             </div>
           ) : (
-            <label className="v-field">Balance today (₱)<input value={d.startBalance} inputMode="decimal" onChange={(e) => set({ startBalance: e.target.value })} /></label>
+            <label className="v-field"><span className="v-flab">Balance today (₱)</span><input value={d.startBalance} inputMode="decimal" onChange={(e) => set({ startBalance: e.target.value })} /></label>
           )}
           <div className="v-row v-sp" style={{ gap: 12 }}>
             <div>
@@ -232,16 +242,16 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
             </div>
           </fieldset>
           <div className="v-grid2">
-            <label className="v-field">{d.rule === "steps" ? "Hard cap (optional, ₱)" : d.rule === "cap" ? "Cap (₱, empty = no cap)" : d.rule === "fixed" ? "Cap (optional, ₱)" : "Target or cap (₱)"}<input value={d.target} inputMode="decimal" placeholder={d.rule === "fixed" || d.rule === "cap" ? "no cap" : undefined} onChange={(e) => set({ target: e.target.value })} /></label>
-            <label className="v-field">Most per month (optional, ₱)<input value={d.max} inputMode="decimal" placeholder="no limit" onChange={(e) => set({ max: e.target.value })} /></label>
+            <label className="v-field"><span className="v-flab">{d.rule === "steps" ? "Hard cap (optional, ₱)" : d.rule === "cap" ? "Cap (₱, empty = no cap)" : d.rule === "fixed" ? "Cap (optional, ₱)" : "Target or cap (₱)"}</span><input value={d.target} inputMode="decimal" placeholder={d.rule === "fixed" || d.rule === "cap" ? "no cap" : undefined} onChange={(e) => set({ target: e.target.value })} /></label>
+            <label className="v-field"><span className="v-flab">Most per month (optional, ₱)</span><input value={d.max} inputMode="decimal" placeholder="no limit" onChange={(e) => set({ max: e.target.value })} /></label>
           </div>
-          {d.rule === "steps" ? <label className="v-field">Tranches (₱, comma separated)<input value={d.tranches} onChange={(e) => set({ tranches: e.target.value })} placeholder="100,000.00" /><span className="v-xs" style={{ fontWeight: 500 }}>Fills the first one, then the next; the last repeats.</span></label> : null}
-          {d.rule === "fixed" ? <label className="v-field">Fixed amount per month (₱)<input value={d.fixed} inputMode="decimal" onChange={(e) => set({ fixed: e.target.value })} /></label> : null}
-          {d.rule === "reset" ? <div className="v-field">Starts again in<MonthOfYear value={d.resetMonth} label="Month it starts again" onChange={(m) => set({ resetMonth: m })} /></div> : null}
+          {d.rule === "steps" ? <label className="v-field"><span className="v-flab">Tranches (₱, comma separated)</span><input value={d.tranches} onChange={(e) => set({ tranches: e.target.value })} placeholder="100,000.00" /><span className="v-xs" style={{ fontWeight: 500 }}>Fills the first one, then the next; the last repeats.</span></label> : null}
+          {d.rule === "fixed" ? <label className="v-field"><span className="v-flab">Fixed amount per month (₱)</span><input value={d.fixed} inputMode="decimal" onChange={(e) => set({ fixed: e.target.value })} /></label> : null}
+          {d.rule === "reset" ? <div className="v-field"><span className="v-flab">Starts again in</span><MonthOfYear value={d.resetMonth} label="Month it starts again" onChange={(m) => set({ resetMonth: m })} /></div> : null}
           <div className="v-note"><b>{EFFECT[d.rule]!.split(":")[0]}:</b>{EFFECT[d.rule]!.slice(EFFECT[d.rule]!.indexOf(":") + 1)}</div>
           {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
           {note ? <p className="v-flag" role="status" style={{ background: "var(--tint)", color: "var(--accent-text)" }}>{note}</p> : null}
-          <div className="v-row"><button type="button" className="v-btn v-pri" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save fund"}</button>{d.id ? <button type="button" className="v-btn" disabled={busy} onClick={archive}>Archive</button> : null}</div>
+          <div className="v-row"><button type="button" className="v-btn v-pri" disabled={busy} aria-busy={busy && !archiving} onClick={save}>{busy && !archiving ? "Saving…" : "Save fund"}</button>{d.id ? <button type="button" className="v-btn" disabled={busy} aria-busy={busy && archiving} onClick={archive}>Archive</button> : null}</div>
         </div>
       </section>
     </div>

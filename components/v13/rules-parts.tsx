@@ -59,7 +59,7 @@ export function Reading({ source, setSource, options, configs, patterns, channel
   return (
     <div className="v-shared">
       {options && setSource && options.length > 1 ? (
-        <div className="v-field">Try reading as
+        <div className="v-field"><span className="v-flab">Try reading as</span>
           <Pick label="Try reading as" value={source} options={options.map((k) => ({ value: k, label: labelOf(configs, k) }))} onChange={(v) => setSource(v as SourceKey)} />
         </div>
       ) : null}
@@ -81,7 +81,7 @@ export function Reading({ source, setSource, options, configs, patterns, channel
           </div>
         </details>
       ))}
-      <label className="v-field">Sample message<textarea rows={3} maxLength={1500} value={sample} onChange={(e) => setSample(e.target.value)} placeholder="Paste a notification or email here. It stays on this page." /></label>
+      <label className="v-field"><span className="v-flab">Sample message</span><textarea rows={3} maxLength={1500} value={sample} onChange={(e) => setSample(e.target.value)} placeholder="Paste a notification or email here. It stays on this page." /></label>
       {sample.trim() === "" ? null : <ReadPills source={source} label={label} text={sample} patterns={patterns} channels={channels} />}
       {unreadable ? (
         <div className="v-stack" style={{ gap: 8 }}>
@@ -137,7 +137,7 @@ export function Result({ setup, sample, configs, allPatterns, ruleId, ruleNames,
   const otherBox = otherSetup && otherConfig ? describeOther(outcome, otherText, otherSetup, otherConfig.label, arrive) : null;
   const arrives = (label: string, value: Recent["origin"], set: (v: Recent["origin"]) => void) => (
     <div className="v-field">
-      {label}
+      <span className="v-flab">{label}</span>
       <div className="v-seg" role="group" aria-label={label} style={{ alignSelf: "flex-start" }}>
         {([["notification", "Notification"], ["import", "Email"]] as const).map(([v, text]) => <button key={v} type="button" aria-pressed={value === v} onClick={() => set(v)}>{text}</button>)}
       </div>
@@ -149,12 +149,12 @@ export function Result({ setup, sample, configs, allPatterns, ruleId, ruleNames,
       {outcome.kind === "kept" ? (
         <div className="v-shared">
           <div className="v-grid2">
-            <div className="v-field">Second message from
+            <div className="v-field"><span className="v-flab">Second message from</span>
               <Pick label="Second message from" value={otherSource} options={configs.map((c) => ({ value: c.source, label: `${c.label}${c.source === setup.source ? " (this source)" : ""}` }))} onChange={(v) => setOtherSource(v as SourceKey)} />
             </div>
             <div className="v-xs v-muted" style={{ alignSelf: "end", paddingBottom: 6 }}>Each message is read by its own source&apos;s patterns and reader.</div>
           </div>
-          <label className="v-field">A second message (optional)<textarea rows={3} maxLength={1500} value={otherText} onChange={(e) => setOtherText(e.target.value)} placeholder="The other account&apos;s message, or another one about the same payment" /></label>
+          <label className="v-field"><span className="v-flab">A second message (optional)</span><textarea rows={3} maxLength={1500} value={otherText} onChange={(e) => setOtherText(e.target.value)} placeholder="The other account&apos;s message, or another one about the same payment" /></label>
           {second ? (
             <div className="v-grid2">
               {arrives("The first one arrives as", arrive.first, setFirstArrives)}

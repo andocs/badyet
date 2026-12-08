@@ -10,7 +10,7 @@ import { CARD_PAYMENT_CATEGORY, CARD_PAYMENT_HOW, isMoveCategory } from "@/lib/c
 import { normalizePattern } from "@/lib/inbox/rules";
 import { transferHoldUntil, type HoldAccount } from "@/lib/capture/hold";
 import { editTransaction, type EditInput } from "@/lib/inbox/edit";
-import { confirmRefund, undoRefund, type RefundInput } from "@/lib/refunds/write";
+import { confirmRefund, refundsOf, undoRefund, type RefundInput } from "@/lib/refunds/write";
 import { isoDate } from "@/lib/domain/dates";
 import { todayManila } from "@/lib/plans/validate";
 
@@ -118,10 +118,28 @@ export async function resolveHeldCapture(input: { hash: string; accountId: strin
   return { ok: true };
 }
 
-/** Changes an Inbox item (pending or confirmed): name, amount, direction, account, date and time, note. */
-export async function editInboxItem(input: EditInput): Promise<FormState> {
+/**
+ * Changes an Inbox item (pending or confirmed): name, amount, direction, account, date and time, note. With `transferTo` it is
+ * filed as a transfer: an account of yours on the other side, or null for only this side.
+ */
+export async function editInboxItem(input: EditInput & { transferTo?: string | null }): Promise<FormState> {
   const supabase = await requireAuthed();
-  const r = await editTransaction(supabase, input, { today: isoDate(todayManila()), newId: () => crypto.randomUUID() });
+  const { transferTo, ...edit } = input;
+  // Checked before anything changes.
+  if (transferTo !== undefined) {
+    if (!UUID.test(edit.id)) return { error: "That item was not found." };
+    if (transferTo !== null) {
+      const ok = await checkOtherAccount(supabase, edit.accountId, transferTo);
+      if ("error" in ok) return { error: ok.error };
+    }
+    if ((await refundsOf(supabase, edit.id)).ids.length > 0) return { error: "This purchase has a refund. Open the refund and choose Not a refund first." };
+  }
+  let r: { error: string } | { ok: true } = await editTransaction(supabase, edit, { today: isoDate(todayManila()), newId: () => crypto.randomUUID() });
+  if (!("error" in r) && transferTo !== undefined) {
+    const moved = await supabase.from("transactions").update({ kind: "transfer", category_id: null, budget_line_id: null }).eq("id", edit.id).is("transfer_peer_id", null);
+    if (moved.error) r = { error: "Your other changes were saved, but it was not filed as a transfer." };
+    else if (transferTo !== null) r = await addOtherSide(supabase, { id: edit.id, otherAccountId: transferTo, newId: crypto.randomUUID() });
+  }
   // A loan edit also changes the budget, funds and forecast.
   for (const path of ["/lending", "/budget", "/funds", "/forecast", "/bonuses"]) revalidatePath(path);
   refresh();

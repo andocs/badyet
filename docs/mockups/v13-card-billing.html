@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Card billing periods</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@500;600;700&family=Gabarito:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="v13-shared.css"><script src="v13-shared.js"></script>
+<style>
+.cols{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}@media(min-width:1000px){.cols{grid-template-columns:minmax(0,1fr) 400px;align-items:start}}
+.calc{background:var(--soft);border-radius:8px;padding:12px 14px;margin:12px 0}
+.calc .r{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px}
+.calc .r.t{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-weight:800}
+.acard[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.pick{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;padding:10px 12px;background:var(--soft);border:1px solid var(--line);border-radius:8px;color:var(--ink);font:inherit;font-weight:600}
+.pick span{color:var(--muted)}
+.modal{position:fixed;inset:40px 0 0 0;z-index:60;background:rgba(5,10,18,.6);display:grid;place-items:center;padding:16px}
+.modal .sheet{width:min(500px,100%);max-height:100%;overflow:auto;border-radius:14px}
+.person{display:grid;grid-template-columns:40px minmax(0,1fr) 130px 36px;gap:10px;align-items:center}
+.x{width:36px;height:36px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--muted);font-weight:700}
+.cat{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;font-size:14px}
+.num{font-variant-numeric:tabular-nums}
+.months{display:flex;align-items:flex-end;gap:14px;height:110px;margin-top:14px}
+.months div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%;font-size:12px;font-weight:700;color:#B9C9DD}
+.months i{width:100%;max-width:44px;background:rgba(255,255,255,.22);border-radius:3px}.months .on i{background:#5EE6B4}.months .on{color:#fff}
+details.card>summary{list-style:none;cursor:pointer}details.card>summary::-webkit-details-marker{display:none}
+
+</style></head><body data-nav="accounts">
+<main><div class="stack">
+ <div class="row sp wrap"><div><h1>Accounts</h1><div class="lbl">Balances move when you confirm a transaction. Tap a card to see the math and its QR.</div></div>
+  <div class="row wrap"><button class="btn">+ Add account</button><button class="btn">Move money</button></div></div>
+ <section class="hero"><div class="lbl">What I have right now</div><div class="big xl num">₱60,500.00</div></section>
+ <div class="cols"><div class="stack"><section><h2 style="margin-bottom:8px">Spending accounts</h2><div class="acards">
+   <div class="acard" style="--c:#087A5A"><span class="an">Bank</span><span class="ak">debit ·· 0000</span><span class="ab">₱18,400.00</span><span class="as">Confirmed Tue 8 Dec</span></div>
+   <div class="acard" style="--c:#2F5BD7"><span class="an">Wallet</span><span class="ak">e-wallet</span><span class="ab">₱2,100.00</span><span class="as">Confirmed Tue 8 Dec</span></div>
+   <div class="acard" style="--c:#B03030" aria-pressed="true"><span class="an">Bank card</span><span class="ak">credit ·· 1111</span><span class="ab">₱20,450.00 owed</span><span class="as">Available ₱29,550.00</span></div></div></section></div>
+  <aside class="card" aria-label="Account details">
+   <div class="row"><span class="av" style="background:#B03030">B</span><div class="grow"><h2>Bank card</h2><div class="xs muted">credit ·· 1111 · statement day 20 · due day 10</div></div><b class="num" style="font:800 20px Gabarito">₱20,450.00</b></div>
+   <div class="pace" style="margin-top:14px"><div class="bar t"><i style="width:41%"></i></div><u style="left:80%"></u></div>
+   <div class="row sp xs muted" style="margin-top:6px"><span>41% of ₱50,000.00 limit</span><span>marker = warn at 80%</span></div>
+   <h3 style="margin-top:16px">This period · Nov 21 to Dec 20</h3>
+   <div class="calc"><div class="r"><span class="muted">Spent so far</span><span class="num">₱8,450.00</span></div><div class="r"><span class="muted">Paid in this period</span><span class="num">₱2,000.00</span></div><div class="r t"><span>Owed now</span><span class="num">₱20,450.00</span></div></div>
+   <h3>Earlier statements</h3>
+   <ul class="list"><li><div class="grow"><b>Oct 21 to Nov 20</b><div class="xs muted">Statement ₱14,000.00 · Paid ₱2,000.00</div></div><b class="num">₱12,000.00</b><span class="pill warn">due Dec 10</span></li>
+    <li><div class="grow"><b>Sep 21 to Oct 20</b><div class="xs muted">Spent ₱9,300.00 · Paid ₱9,300.00</div></div><b class="num">₱0.00</b><span class="pill ok">paid</span></li></ul>
+   <div class="row wrap" style="gap:8px;margin-top:10px"><button class="btn sm">Card settings</button><button class="btn sm ghost">Reconcile with real balance</button></div>
+  </aside></div></div></main>
+<script>
+/* the app's sidebar has more pages than the early mockup shell */
+document.addEventListener('DOMContentLoaded',()=>{const r=document.querySelector('.rail');if(!r)return;const foot=r.querySelector('.foot');
+ const add=(l,ic,on)=>{const a=document.createElement('a');a.href='#';a.innerHTML=icon(ic)+l;if(on)a.setAttribute('aria-current','page');r.insertBefore(a,foot)};
+ add('Lending','wallet');add('Past months','cal',false);});
+</script></body></html>

@@ -12,6 +12,7 @@ import type { Allowance, PayCutoff, SalaryEvent } from "@/lib/engine/types";
 import type { RaisePayload } from "@/lib/salary/event-input";
 import type { PlaceableLine } from "@/lib/salary/load";
 import { eventEffect, salaryAt, type SalaryInput } from "@/lib/salary/view";
+import { useToast } from "../feedback";
 import { Money } from "../money";
 import { MonthOfYear, MonthPicker } from "../pickers";
 import { Pick } from "../pick";
@@ -56,6 +57,7 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
   const [allocs, setAllocs] = useState<Alloc[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const toast = useToast();
 
   // What the form says, as numbers. null means not filled in properly yet.
   const parsed = useMemo(() => {
@@ -138,7 +140,10 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
     start(async () => {
       const r = await addSalaryEvent(payload());
       if (r.error) setError(r.error);
-      else router.push("/pay");
+      else {
+        toast("Salary event saved.");
+        router.push("/pay");
+      }
     });
   };
 
@@ -196,31 +201,31 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
                     </div>
                   ) : null}
                   <div className="v-two">
-                    {kind === "merit" && mode === "pct" ? <label className="v-field">Raise %<input inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} /></label> : null}
-                    {(kind === "merit" && mode === "amt") || kind === "promotion" ? <label className="v-field">New base per month (₱)<input inputMode="decimal" value={newBase} onChange={(e) => setNewBase(e.target.value)} placeholder="80,000" /></label> : null}
-                    {kind === "allowance" ? <label className="v-field">Name<input value={alName} maxLength={60} onChange={(e) => setAlName(e.target.value)} placeholder="Transport allowance" /></label> : null}
-                    {kind === "allowance" ? <label className="v-field">Amount (₱)<input inputMode="decimal" value={alAmount} onChange={(e) => setAlAmount(e.target.value)} /></label> : null}
-                    {kind === "adjustment" ? <label className="v-field">Amount (₱, negative for a deduction)<input inputMode="decimal" value={adj} onChange={(e) => setAdj(e.target.value)} placeholder="5,000" /></label> : null}
-                    <div className="v-field">{kind === "allowance" ? "Started or starts in" : "Effective month"}
+                    {kind === "merit" && mode === "pct" ? <label className="v-field"><span className="v-flab">Raise %</span><input inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} /></label> : null}
+                    {(kind === "merit" && mode === "amt") || kind === "promotion" ? <label className="v-field"><span className="v-flab">New base per month (₱)</span><input inputMode="decimal" value={newBase} onChange={(e) => setNewBase(e.target.value)} placeholder="80,000" /></label> : null}
+                    {kind === "allowance" ? <label className="v-field"><span className="v-flab">Name</span><input value={alName} maxLength={60} onChange={(e) => setAlName(e.target.value)} placeholder="Transport allowance" /></label> : null}
+                    {kind === "allowance" ? <label className="v-field"><span className="v-flab">Amount (₱)</span><input inputMode="decimal" value={alAmount} onChange={(e) => setAlAmount(e.target.value)} /></label> : null}
+                    {kind === "adjustment" ? <label className="v-field"><span className="v-flab">Amount (₱, negative for a deduction)</span><input inputMode="decimal" value={adj} onChange={(e) => setAdj(e.target.value)} placeholder="5,000" /></label> : null}
+                    <div className="v-field"><span className="v-flab">{kind === "allowance" ? "Started or starts in" : "Effective month"}</span>
                       <MonthPicker label="Effective month" value={month} min={months[0]!} max={months[months.length - 1]!} onChange={(v) => v && setMonth(v)} />
                     </div>
                   </div>
                   {kind === "allowance" ? <p className="v-xs v-muted" style={{ margin: 0 }}>Already getting this allowance? Pick the month it started, up to three years back. It then shows in your earlier payslips and the timeline too.</p> : null}
                   {kind === "promotion" ? (
                     <div className="v-two">
-                      <label className="v-field">New title<input value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} /></label>
-                      <label className="v-field">Grade<input value={grade} maxLength={30} onChange={(e) => setGrade(e.target.value)} /></label>
+                      <label className="v-field"><span className="v-flab">New title</span><input value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} /></label>
+                      <label className="v-field"><span className="v-flab">Grade</span><input value={grade} maxLength={30} onChange={(e) => setGrade(e.target.value)} /></label>
                     </div>
                   ) : null}
                   {kind === "allowance" ? (
                     <div className="v-two">
-                      <div className="v-field">How often
+                      <div className="v-field"><span className="v-flab">How often</span>
                         <Pick label="How often" value={alFreq} options={[{ value: "monthly", label: "Every month" }, { value: "yearly", label: "Once a year" }]} onChange={(v) => setAlFreq(v as "monthly" | "yearly")} />
                       </div>
                       {alFreq === "yearly" ? (
-                        <div className="v-field" style={{ gridColumn: "1 / -1" }}>Month it lands<MonthOfYear value={alMonth} label="Month it lands" onChange={setAlMonth} /></div>
+                        <div className="v-field" style={{ gridColumn: "1 / -1" }}><span className="v-flab">Month it lands</span><MonthOfYear value={alMonth} label="Month it lands" onChange={setAlMonth} /></div>
                       ) : null}
-                      <div className="v-field">Lands in the
+                      <div className="v-field"><span className="v-flab">Lands in the</span>
                         <Pick label="Lands in the" value={alCutoff} options={[{ value: "first", label: "1st cutoff" }, { value: "second", label: "2nd cutoff" }]} onChange={(v) => setAlCutoff(v as PayCutoff)} />
                       </div>
                     </div>
@@ -305,7 +310,7 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
                 {overPlaced ? <p className="v-flag v-bad" role="alert">The budget top-ups are more than the extra take-home. Go back and lower them.</p> : null}
                 {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
                 <div className="v-row v-wrap" style={{ gap: 10 }}>
-                  <button type="button" className="v-btn v-pri" disabled={busy || !numbersOk || overPlaced} onClick={save}>{busy ? "Saving…" : "Save event"}</button>
+                  <button type="button" className="v-btn v-pri" disabled={busy || !numbersOk || overPlaced} aria-busy={busy} onClick={save}>{busy ? "Saving…" : "Save event"}</button>
                   <button type="button" className="v-btn" onClick={() => setStep(3)}>Back</button>
                 </div>
               </div>

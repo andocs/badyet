@@ -1,0 +1,65 @@
+/* Quick add, Inbox item, Edit item and the bill splitter (docs/mockups/final). Reduced motion is handled in v13.css. */
+.v13 .v-qa.v-qq{padding:0;gap:0}
+.v13 .v-qq .v-grab{margin:8px auto 0;flex:none}
+.v13 .v-qbody{padding:18px;display:flex;flex-direction:column;gap:14px;flex:1 0 auto}
+.v13 .v-qfoot{position:sticky;bottom:0;z-index:5;background:var(--soft);--fb:var(--soft);border-top:1px solid var(--line);padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
+.v13 .v-qfoot .v-flag{margin:0}
+.v13 .v-qpanel{display:flex;flex-direction:column;gap:14px;animation:v13fall .24s cubic-bezier(.16,1,.3,1) both}
+
+.v13 .v-shh{display:flex;align-items:center;gap:12px}
+.v13 .v-shh h2{overflow-wrap:anywhere}
+.v13 .v-shic{width:40px;height:40px;border-radius:999px;display:grid;place-items:center;font:800 16px var(--font-display);color:#fff;flex:none}
+
+.v13 .v-band{display:flex;flex-direction:column;gap:4px;border-radius:14px;padding:14px 16px;background:linear-gradient(135deg,var(--hero-a),var(--hero-b));color:#E8EEF7}
+.v13 .v-bandk,.v13 .v-bands{font-size:12px;font-weight:700;color:#B9C9DD}
+.v13 .v-bandv{font:800 32px var(--font-display);font-variant-numeric:tabular-nums}
+.v13 .v-band input{width:100%;background:transparent;border:0;border-bottom:2px solid rgba(255,255,255,.3);color:#E8EEF7;font:800 32px var(--font-display);padding:2px 0 6px}
+.v13 .v-band input:focus{outline:none;border-bottom-color:#5EE6B4}
+
+.v13 .v-cats.v-tight{margin:0}
+.v13 .v-sec{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.v13 .v-calc{background:var(--soft);border-radius:10px;padding:10px 14px;margin:0}
+.v13 .v-okb,.v13 .v-warnb{border-radius:8px;padding:8px 12px;font-weight:700;font-size:13px}
+.v13 .v-okb{background:var(--tint);color:var(--accent-text)}
+.v13 .v-warnb{background:var(--gold-tint);color:var(--gold-text)}
+.v13 .v-note2{border:1px dashed var(--line);border-radius:10px;padding:10px 12px;color:var(--muted);font-size:13px}
+
+/* ---- splitter ---- */
+.v13 .v-split,.v13 .v-splitbody{display:flex;flex-direction:column;gap:12px}
+.v13 .v-splitbody{animation:v13fall .24s cubic-bezier(.16,1,.3,1) both}
+.v13 .v-prog{display:flex;gap:6px}
+.v13 .v-prog button{flex:1;border:0;background:none;color:var(--muted);font:800 12px var(--font-body),system-ui,sans-serif;cursor:pointer;padding:0;min-height:32px}
+.v13 .v-prog i{display:block;height:4px;border-radius:2px;background:var(--line);margin-bottom:5px}
+.v13 .v-prog button[data-done=true] i{background:var(--accent)}
+.v13 .v-prog button[aria-current]{color:var(--accent-text)}
+.v13 .v-prow{display:flex;align-items:center;gap:8px}
+.v13 .v-sharestp .v-kitlab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.v13 .v-ini{width:34px;height:34px;border-radius:999px;display:grid;place-items:center;color:#fff;font:800 14px var(--font-display);flex:none}
+.v13 .v-mini{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 10px;min-height:32px;font-weight:800;font-size:12px;cursor:pointer;flex:none}
+.v13 .v-itm{background:var(--soft);--fb:var(--soft);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+.v13 .v-itm .v-stpc button{background:var(--surface)}
+.v13 .v-pickitm{border:0;width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer;opacity:.6}
+.v13 .v-pickitm[aria-pressed=true]{opacity:1;box-shadow:inset 0 0 0 2px var(--accent)}
+.v13 .v-faces{display:flex;flex-wrap:wrap;gap:8px}
+.v13 .v-face{position:relative;width:56px;border:0;background:none;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:800;font-size:11px;padding:0}
+.v13 .v-face>span:not(.v-ini){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v13 .v-face .v-ini{opacity:.28;filter:grayscale(.6);transition:opacity .2s,filter .2s}
+.v13 .v-face[aria-pressed=true]{color:var(--ink)}
+.v13 .v-face[aria-pressed=true] .v-ini{opacity:1;filter:none}
+.v13 .v-face em{position:absolute;top:-3px;right:4px;min-width:18px;height:18px;border-radius:999px;background:var(--accent);color:var(--on-accent);font:800 11px/18px var(--font-display);font-style:normal;padding:0 3px}
+.v13 .v-each{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;font-size:12px;font-weight:700;color:var(--muted)}
+.v13 .v-peeps{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 6px}
+.v13 .v-peep{flex:none;width:66px;border:0;background:none;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:800;font-size:12px}
+.v13 .v-peep .v-ini{width:44px;height:44px;border:3px solid transparent}
+.v13 .v-peep[aria-pressed=true] .v-ini{border-color:var(--ink)}
+.v13 .v-peep small{color:var(--muted);font-variant-numeric:tabular-nums;font-size:11px}
+.v13 .v-res{border:1px solid var(--line);border-radius:10px}
+.v13 .v-res>button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;background:none;color:var(--ink);cursor:pointer;font-weight:800;font-size:14px}
+.v13 .v-res>button>b{margin-left:auto}
+.v13 .v-kvl{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:2px 12px;color:var(--muted)}
+.v13 .v-kvl b{color:var(--ink)}
+
+/* ---- an Inbox row that is being saved ---- */
+.v13 .v-busyrow{opacity:.55;pointer-events:none}
+.v13 .v-spin{display:inline-block;width:14px;height:14px;border-radius:999px;border:2px solid currentColor;border-right-color:transparent;animation:v13spin .7s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes v13spin{to{transform:rotate(360deg)}}

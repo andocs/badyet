@@ -17,6 +17,8 @@ import { addWord, ruleTitle, windowMinutes, windowParts } from "@/lib/rules/help
 import { SourcesArea } from "./capture-rules";
 import { useConfirm, useToast } from "./feedback";
 import { Pick } from "./pick";
+import { SheetHead } from "./sheet";
+import { splitMoneyApps } from "@/lib/ui/popups";
 
 export interface DeviceApp { package: string; label: string | null; seen: "installed" | "notified" }
 export interface SeenSender { address: string; emails: number }
@@ -43,7 +45,7 @@ function useRun() {
   return { busy, run };
 }
 
-function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+function Modal({ open, onClose, title, icon, color, sub, children }: { open: boolean; onClose: () => void; title: string; icon: string; color: string; sub: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -54,7 +56,7 @@ function Modal({ open, onClose, title, children }: { open: boolean; onClose: () 
   return (
     <dialog ref={ref} className="v-xdlg" aria-label={title} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
       <div className="v-qa">
-        <div className="v-row v-sp"><h2>{title}</h2><button type="button" className="v-btn v-sm" onClick={onClose}>Close</button></div>
+        <SheetHead icon={icon} color={color} title={title} sub={sub} onClose={onClose} />
         {open ? children : null}
       </div>
     </dialog>
@@ -103,6 +105,7 @@ function AppPicker({ open, onClose, apps, lastSynced, picked, onChange }: { open
   const rows: DeviceApp[] = [...picked.filter((p) => !known.has(p)).map((p) => ({ package: p, label: null, seen: "installed" as const })), ...apps];
   const needle = q.trim().toLowerCase();
   const shown = rows.filter((a) => needle === "" || a.package.toLowerCase().includes(needle) || (a.label ?? "").toLowerCase().includes(needle));
+  const grouped = splitMoneyApps(shown);
   const toggle = (p: string) => {
     const key = p.toLowerCase();
     if (picked.includes(key)) return onChange(picked.filter((x) => x !== key));
@@ -117,35 +120,40 @@ function AppPicker({ open, onClose, apps, lastSynced, picked, onChange }: { open
     if (!picked.includes(p)) toggle(p); else setErr("");
   };
   return (
-    <Modal open={open} onClose={onClose} title="Pick apps">
+    <Modal open={open} onClose={onClose} title="Pick apps" icon="▦" color="#0F7A95" sub={`${picked.length} picked`}>
       <div className="v-seg v-fit" role="group" aria-label="Where to find the app">
         <button type="button" aria-pressed={tab === "phone"} onClick={() => setTab("phone")}>From your phone</button>
         <button type="button" aria-pressed={tab === "type"} onClick={() => setTab("type")}>Type a package id</button>
       </div>
       {tab === "phone" ? (
         <>
-          <label className="v-field">Search apps<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or package" /></label>
+          <label className="v-field"><span className="v-flab">Search apps</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or package" /></label>
           <div className="v-xs v-muted">
             {lastSynced ? `These are the apps your phone has reported. The web cannot see your phone directly, so the list is saved to your account. Last synced ${when || "recently"}.` : "No apps yet. Open the phone app's Rules page so it can send its list here."}
           </div>
           <div className="v-plistbox">
-            {shown.map((a) => (
-              <label key={a.package} className="v-plist">
-                <input type="checkbox" checked={picked.includes(a.package.toLowerCase())} onChange={() => toggle(a.package)} />
-                <span style={{ flex: 1, minWidth: 0 }}><b>{a.label || a.package}</b><span className="v-xs v-muted" style={{ display: "block", overflowWrap: "anywhere" }}>{a.package}{a.seen === "notified" ? " · sent a notification lately" : ""}</span></span>
-              </label>
-            ))}
+            {([["Money apps", grouped.money], ["All other apps", grouped.other]] as const).map(([heading, list]) => (list.length === 0 ? null : (
+              <div key={heading} role="group" aria-label={heading}>
+                <div className="v-kitlab">{heading}</div>
+                {list.map((a) => (
+                  <label key={a.package} className="v-plist">
+                    <input type="checkbox" checked={picked.includes(a.package.toLowerCase())} onChange={() => toggle(a.package)} />
+                    <span style={{ flex: 1, minWidth: 0 }}><b>{a.label || a.package}</b><span className="v-xs v-muted" style={{ display: "block", overflowWrap: "anywhere" }}>{a.package}{a.seen === "notified" ? " · sent a notification lately" : ""}</span></span>
+                  </label>
+                ))}
+              </div>
+            )))}
             {shown.length === 0 ? <p className="v-muted v-sm">Nothing matches.</p> : null}
           </div>
         </>
       ) : (
         <div className="v-stack">
-          <label className="v-field">Package id<input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="com.example.app" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } }} /></label>
+          <label className="v-field"><span className="v-flab">Package id</span><input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="com.example.app" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } }} /></label>
           <div className="v-row"><button type="button" className="v-btn v-sm" onClick={addTyped}>Add</button></div>
         </div>
       )}
       {err ? <p className="v-sm v-bad" role="alert" style={{ margin: 0 }}>{err}</p> : null}
-      <div className="v-row v-sp"><span className="v-xs v-muted">{picked.length} picked</span><button type="button" className="v-btn v-pri" onClick={onClose}>Done</button></div>
+      <button type="button" className="v-btn v-pri" onClick={onClose}>Done</button>
     </Modal>
   );
 }
@@ -172,8 +180,8 @@ function SenderPicker({ open, onClose, seen, picked, onChange }: { open: boolean
     if (!picked.includes(s)) toggle(s); else setErr("");
   };
   return (
-    <Modal open={open} onClose={onClose} title="Pick senders">
-      <label className="v-field">Search senders<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Address" /></label>
+    <Modal open={open} onClose={onClose} title="Pick senders" icon="@" color="#7A3FB8" sub={`${picked.length} picked`}>
+      <label className="v-field"><span className="v-flab">Search senders</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Address" /></label>
       <div className="v-lab">Recent senders in your Gmail</div>
       <div className="v-plistbox">
         {shown.map((s) => (
@@ -184,11 +192,11 @@ function SenderPicker({ open, onClose, seen, picked, onChange }: { open: boolean
         ))}
         {shown.length === 0 ? <p className="v-muted v-sm">{seen.length === 0 ? "No senders yet. They appear after the phone checks your Gmail." : "Nothing matches."}</p> : null}
       </div>
-      <label className="v-field">Or type one<input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="name@bank.com or @bank.com" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } }} /></label>
+      <label className="v-field"><span className="v-flab">Or type one</span><input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="name@bank.com or @bank.com" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } }} /></label>
       <div className="v-row"><button type="button" className="v-btn v-sm" onClick={addTyped}>Add</button></div>
       <div className="v-xs v-muted">A whole domain such as @bpi.com.ph matches every address at it.</div>
       {err ? <p className="v-sm v-bad" role="alert" style={{ margin: 0 }}>{err}</p> : null}
-      <div className="v-row v-sp"><span className="v-xs v-muted">{picked.length} picked</span><button type="button" className="v-btn v-pri" onClick={onClose}>Done</button></div>
+      <button type="button" className="v-btn v-pri" onClick={onClose}>Done</button>
     </Modal>
   );
 }
@@ -281,7 +289,7 @@ function Editor({ rule, accounts, categories, apps, lastSynced, seenSenders, tes
           </span>
         </div>
       ) : null}
-      <label className="v-field">What is it for<input value={d.name} maxLength={60} onChange={(e) => set("name", e.target.value)} placeholder="Credit card payment" /></label>
+      <label className="v-field"><span className="v-flab">What is it for</span><input value={d.name} maxLength={60} onChange={(e) => set("name", e.target.value)} placeholder="Credit card payment" /></label>
 
       <Step n={1} title="Where to listen">
         <Seg label="Listen on" value={d.channel} options={RULE_CHANNELS.map((c) => ({ value: c, label: c === "both" ? "Both" : CHANNEL_LABEL[c] }))} onChange={(v) => set("channel", v)} />
@@ -318,13 +326,13 @@ function Editor({ rule, accounts, categories, apps, lastSynced, seenSenders, tes
           <>
             <Seg label="What it is" value={d.kind} options={RULE_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} onChange={(v) => set("kind", v)} />
             {d.kind === "spending" ? (
-              <div className="v-field">Category
+              <div className="v-field"><span className="v-flab">Category</span>
                 <Pick label="Category" value={d.categoryId} options={[{ value: "", label: "Decide in the Inbox" }, ...categories.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => set("categoryId", v)} />
               </div>
             ) : null}
             {d.kind === "spending" ? (
               <>
-                <div className="v-field">Money leaves
+                <div className="v-field"><span className="v-flab">Money leaves</span>
                   <Pick label="Money leaves" value={d.fromId} options={[{ value: "", label: "Read from the message" }, ...accounts.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => set("fromId", v)} />
                 </div>
                 <div className="v-xs v-muted">{'Leave it on "Read from the message" to use the card digits or account name in the message. Choose an account when the message names none.'}</div>
@@ -332,7 +340,7 @@ function Editor({ rule, accounts, categories, apps, lastSynced, seenSenders, tes
             ) : null}
             {d.kind === "income" || d.kind === "refund" ? (
               <>
-                <div className="v-field">Money arrives in
+                <div className="v-field"><span className="v-flab">Money arrives in</span>
                   <Pick label="Money arrives in" value={d.toId === "others" ? "" : d.toId} options={[{ value: "", label: "Read from the message" }, ...accounts.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => set("toId", v)} />
                 </div>
                 {d.kind === "refund" ? <div className="v-xs v-muted">{'For wording like "refunded" or "reversal". A clear match is filed for you. Otherwise it waits in the Inbox as a refund, and is never counted as income.'}</div> : null}
@@ -341,15 +349,15 @@ function Editor({ rule, accounts, categories, apps, lastSynced, seenSenders, tes
             {moves ? (
               <>
                 <div className="v-grid2">
-                  <div className="v-field">Money leaves
+                  <div className="v-field"><span className="v-flab">Money leaves</span>
                     <Pick label="Money leaves" value={d.fromId} options={[{ value: "", label: "Ask in the Inbox" }, ...accounts.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => set("fromId", v)} />
                   </div>
-                  <div className="v-field">Money arrives in
-                    <Pick label="Money arrives in" value={d.toId} options={[{ value: "", label: "Ask in the Inbox" }, ...accounts.map((x) => ({ value: x.id, label: x.name })), { value: "others", label: "Others (someone else's account)" }]} onChange={(v) => set("toId", v)} />
+                  <div className="v-field"><span className="v-flab">Money arrives in</span>
+                    <Pick label="Money arrives in" value={d.toId}options={[{ value: "", label: "Ask in the Inbox" }, ...accounts.map((x) => ({ value: x.id, label: x.name })), { value: "others", label: "Others (someone else's account)" }]} onChange={(v) => set("toId", v)} />
                   </div>
                 </div>
                 {d.toId === "others" ? (
-                  <label className="v-field">Whose account is it?
+                  <label className="v-field"><span className="v-flab">Whose account is it?</span>
                     <input value={d.toOther} maxLength={80} placeholder="Name, bank and last digits" onChange={(e) => set("toOther", e.target.value)} />
                     <span className="v-xs" style={{ fontWeight: 500 }}>It waits in the Inbox, where you choose: a loan, spending or not spending.</span>
                   </label>
@@ -376,12 +384,12 @@ function Editor({ rule, accounts, categories, apps, lastSynced, seenSenders, tes
       <div className="v-row v-sp v-wrap">
         {rule ? (
           <button type="button" className="v-btn v-sm" disabled={s.busy} style={{ color: "var(--red)" }} onClick={async () => {
-            if (await ask({ title: "Delete this rule?", message: `"${ruleTitle(rule)}" will stop being applied.`, confirmLabel: "Delete", danger: true })) s.run(() => deleteCaptureRule(rule.id), "Rule deleted.", onDone);
+            if (await ask({ title: `Delete “${ruleTitle(rule)}”?`, goes: "The rule: it stops being applied", stays: "What it already recorded", confirmLabel: "Delete", danger: true })) s.run(() => deleteCaptureRule(rule.id), "Rule deleted.", onDone);
           }}>Delete rule</button>
         ) : <span />}
         <div className="v-row">
           <button type="button" className="v-btn v-sm" onClick={onDone}>Cancel</button>
-          <button type="button" className="v-btn v-sm v-pri" disabled={s.busy} onClick={save}>Save</button>
+          <button type="button" className="v-btn v-sm v-pri" disabled={s.busy} aria-busy={s.busy} onClick={save}>Save</button>
         </div>
       </div>
       <AppPicker open={dlg === "apps"} onClose={() => setDlg("")} apps={apps} lastSynced={lastSynced} picked={d.packages} onChange={(l) => set("packages", l)} />
@@ -461,7 +469,7 @@ function SourceEditor({ cfg, patterns, accounts, categories, apps, lastSynced, s
     <section className="v-card v-stack" aria-labelledby="se" style={{ gap: 14 }}>
       <div className="v-row v-sp v-wrap"><h2 id="se">Everything else from {info.label}</h2><span className="v-pill">Fallback</span></div>
       <p className="v-xs v-muted" style={{ margin: 0 }}>Catches anything from {info.label} that no rule caught. {info.blurb}</p>
-      {isCustomSlot(cfg.source) ? <label className="v-field">Name<input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="e.g. ShopeePay" /></label> : null}
+      {isCustomSlot(cfg.source) ? <label className="v-field"><span className="v-flab">Name</span><input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="e.g. ShopeePay" /></label> : null}
 
       <Step n={1} title="Where to listen">
         <div className="v-lab">Notifications from these apps</div>
@@ -482,17 +490,17 @@ function SourceEditor({ cfg, patterns, accounts, categories, apps, lastSynced, s
 
       <Step n={4} title="What to do">
         <div className="v-grid2">
-          <div className="v-field">Account
+          <div className="v-field"><span className="v-flab">Account</span>
             <Pick label="Account" value={accountId} options={[{ value: "", label: "Read from the message, ask if unclear" }, ...accounts.map((x) => ({ value: x.id, label: x.name }))]} onChange={setAccountId} />
           </div>
-          <div className="v-field">Category
+          <div className="v-field"><span className="v-flab">Category</span>
             <Pick label="Category" value={categoryId} options={[{ value: "", label: "Ask me in the Inbox" }, ...categories.map((x) => ({ value: x.id, label: x.name }))]} onChange={setCategoryId} />
           </div>
         </div>
         {accountId ? <div className="v-note">Everything from {info.label} will go to this account, whatever the message says. Leave it on automatic if one app speaks for several accounts, such as a wallet and its card.</div> : null}
         <div className="v-shared">
           <div className="v-lab">Applies to all of {info.label}, including its rules</div>
-          <label className="v-field">Skip if under (₱)<input inputMode="decimal" value={minAmount} onChange={(e) => setMinAmount(e.target.value)} placeholder="No minimum" /></label>
+          <label className="v-field"><span className="v-flab">Skip if under (₱)</span><input inputMode="decimal" value={minAmount} onChange={(e) => setMinAmount(e.target.value)} placeholder="No minimum" /></label>
           <div className="v-row v-sp">
             <div><b>Confirm automatically</b><div className="v-xs v-muted">Only when it is safe. On here also confirms this source&apos;s rule matches.</div></div>
             <Switch on={autoConfirm} label={`Confirm ${info.label} automatically`} onChange={setAutoConfirm} />
@@ -507,7 +515,7 @@ function SourceEditor({ cfg, patterns, accounts, categories, apps, lastSynced, s
 
       <div className="v-row v-sp v-wrap">
         <button type="button" className="v-btn v-sm v-ghost" disabled={s.busy} onClick={remove}>Remove {info.label}</button>
-        <div className="v-row"><button type="button" className="v-btn v-sm" onClick={onDone}>Cancel</button><button type="button" className="v-btn v-sm v-pri" disabled={s.busy} onClick={save}>Save</button></div>
+        <div className="v-row"><button type="button" className="v-btn v-sm" onClick={onDone}>Cancel</button><button type="button" className="v-btn v-sm v-pri" disabled={s.busy} aria-busy={s.busy} onClick={save}>Save</button></div>
       </div>
       <AppPicker open={picker === "apps"} onClose={() => setPicker(null)} apps={apps} lastSynced={lastSynced} picked={packages} onChange={setPackages} />
       <SenderPicker open={picker === "senders"} onClose={() => setPicker(null)} seen={seenSenders} picked={senders} onChange={setSenders} />
@@ -636,7 +644,7 @@ function DuplicateTab({ dedupe }: { dedupe: { windowMinutes: number; matchSource
         <div className="v-stack" style={{ gap: 6 }}>
           <div className="v-lab">Within</div>
           <div className="v-row">
-            <label className="v-field" style={{ width: 110 }}><span className="v-lab">Amount of time</span><input inputMode="numeric" maxLength={3} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+            <label className="v-field" style={{ width: 110 }}><span className="v-flab">Amount of time</span><input inputMode="numeric" maxLength={3} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
             <Seg label="Time unit" value={unit} options={[{ value: "min", label: "min" }, { value: "hours", label: "hours" }]} onChange={setUnit} />
           </div>
           <div className="v-xs v-muted">From 1 minute to 4 hours.</div>
@@ -647,7 +655,7 @@ function DuplicateTab({ dedupe }: { dedupe: { windowMinutes: number; matchSource
           <div className="v-xs v-muted">{matchSource ? "Only when both come from the same bank or wallet." : "Whichever app or email reported it."}</div>
         </div>
       </div>
-      <div className="v-row"><button type="button" className="v-btn v-sm v-pri" disabled={s.busy} onClick={() => s.run(() => saveDedupeRule({ windowMinutes: minutes, matchSource }), "Duplicate rule saved.")}>Save</button></div>
+      <div className="v-row"><button type="button" className="v-btn v-sm v-pri" disabled={s.busy} aria-busy={s.busy} onClick={() => s.run(() => saveDedupeRule({ windowMinutes: minutes, matchSource }), "Duplicate rule saved.")}>Save</button></div>
     </section>
   );
 }

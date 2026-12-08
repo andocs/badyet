@@ -31,7 +31,7 @@ export function validateInstallment(input: unknown): Checked<InstallmentInput> {
   const p = input as Record<string, unknown>;
   const name = typeof p.name === 'string' ? p.name.trim() : '';
   if (name.length < 1 || name.length > 60) return { ok: false, error: 'Give it a name of up to 60 characters, like "Phone on BPI card".' };
-  if (p.id != null && (typeof p.id !== 'string' || !UUID.test(p.id))) return { ok: false, error: 'That plan was not found.' };
+  if (p.id != null && (typeof p.id !== 'string' || !UUID.test(p.id))) return { ok: false, error: 'That loan was not found.' };
   if (p.kind !== 'card' && p.kind !== 'loan') return { ok: false, error: 'Pick card plan or loan.' };
   if (!int(p.price, 1, 100_000_000_000)) return { ok: false, error: 'Enter the full price or loan amount, like 36,000.' };
   const down = p.downPayment == null ? 0 : p.downPayment;

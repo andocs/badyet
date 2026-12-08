@@ -5,9 +5,10 @@ import { archiveCategory, createPool, saveCategory, setOfficeDay, setUsualOffice
 import { money, parsePesos } from "@/lib/domain/money";
 import { ACCOUNT_COLORS } from "@/lib/accounts/v13";
 import type { FormState } from "@/lib/form-state";
-import { V13Icon } from "../icons";
+import { useConfirm, useToast } from "../feedback";
 import { Money } from "../money";
 import { Pick } from "../pick";
+import { Progress, SheetHead } from "../sheet";
 
 const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -56,6 +57,8 @@ export function RtoCard({ usual, days, today, dayBudget, contingency, extraUsed,
   // Skipping a usual office day frees its budget: ask where that money goes.
   const [prompt, setPrompt] = useState<{ date: string; label: string } | null>(null);
   const [, startTap] = useTransition();
+  const [placing, startPlace] = useTransition();
+  const toast = useToast();
   const toggleDay = (d: DayView) =>
     startTap(async () => {
       setTapErr(null);
@@ -66,12 +69,15 @@ export function RtoCard({ usual, days, today, dayBudget, contingency, extraUsed,
       else if (d.usual && d.office && dayBudget > 0) setPrompt({ date: d.date, label: dayText(d.date, d.weekday) });
     });
   const placeSkipped = (to: "wants" | "pool" | "savings") =>
-    startTap(async () => {
+    startPlace(async () => {
       if (!prompt) return;
       setTapErr(null);
       const r = await settleDay({ date: prompt.date, under: true, to, amount: dayBudget });
       if (r.error) setTapErr(r.error);
-      else setPrompt(null);
+      else {
+        setPrompt(null);
+        toast(`${prompt.label} settled.`);
+      }
     });
   const toggleWeekday = (day: number) =>
     startTap(async () => {
@@ -134,6 +140,7 @@ export function RtoCard({ usual, days, today, dayBudget, contingency, extraUsed,
           </div>
         ) : null}
         <Err error={tapErr} />
+        <Progress show={placing} title="Settling the day…" />
       </div>
     </section>
   );
@@ -146,7 +153,8 @@ export function SettleCard({ rows, excess }: { rows: SettleView[]; excess: numbe
   // Choosing where a day's difference goes (or undoing it) shows at once; the server catches up behind it.
   const [list, apply] = useOptimistic(rows, (cur, c: { date: string; settledTo: string | null }) => cur.map((r) => (r.date === c.date ? { ...r, settledTo: c.settledTo } : r)));
   const [error, setError] = useState<string | null>(null);
-  const [, start] = useTransition();
+  const [settling, start] = useTransition();
+  const toast = useToast();
   const WHERE = { pool: "contingency pool", wants: "Wants", savings: "savings", excess: "contingency excess" } as const;
   const settle = (date: string, under: boolean, to: "pool" | "wants" | "savings" | "excess", amount: number) =>
     start(async () => {
@@ -154,6 +162,7 @@ export function SettleCard({ rows, excess }: { rows: SettleView[]; excess: numbe
       apply({ date, settledTo: WHERE[to] });
       const r = await settleDay({ date, under, to, amount });
       if (r.error) setError(r.error);
+      else toast(`Settled: ${WHERE[to]}.`);
     });
   const undo = (date: string) =>
     start(async () => {
@@ -161,6 +170,7 @@ export function SettleCard({ rows, excess }: { rows: SettleView[]; excess: numbe
       apply({ date, settledTo: null });
       const r = await undoSettle(date);
       if (r.error) setError(r.error);
+      else toast("Settlement undone.");
     });
   const open = list.filter((r) => !r.settledTo).length;
   if (list.length === 0) return null;
@@ -201,6 +211,7 @@ export function SettleCard({ rows, excess }: { rows: SettleView[]; excess: numbe
         );
       })}
       <Err error={error} />
+      <Progress show={settling} title="Settling the day…" />
     </section>
   );
 }
@@ -224,6 +235,7 @@ export function PoolsCard({ pools, lines }: { pools: PoolView[]; lines: { id: st
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const dialog = useRef<HTMLDialogElement>(null);
   const [form, setForm] = useState({ name: "", lineId: "", keep: "" });
+  const toast = useToast();
   const take = (p: PoolView, to: "use" | "to_wants") => {
     const v = parsePesos(amounts[p.id] ?? "");
     if (v === undefined || v <= 0) return;
@@ -236,6 +248,7 @@ export function PoolsCard({ pools, lines }: { pools: PoolView[]; lines: { id: st
       setAmounts((a) => ({ ...a, [p.id]: "" }));
       const r = await takeFromPool({ poolId: p.id, amount, to });
       if (r.error) setTakeErr(r.error);
+      else toast(to === "use" ? "Taken from the pool." : "Moved to Wants.");
     });
   };
   return (
@@ -264,20 +277,22 @@ export function PoolsCard({ pools, lines }: { pools: PoolView[]; lines: { id: st
         );
       })}
       <Err error={error} />
-      <dialog ref={dialog} className="v-fdlg" aria-labelledby="np" onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
-        <div className="v-qa">
-          <div className="v-row v-sp"><h2 id="np">New pool</h2><button type="button" className="v-iconbtn v-s" onClick={() => dialog.current?.close()} aria-label="Close"><V13Icon name="x" /></button></div>
+      <dialog ref={dialog} className="v-fdlg" aria-labelledby="np" onClick={(e) => e.target === dialog.current && !busy && dialog.current?.close()} onCancel={(e) => { if (busy) e.preventDefault(); }}>
+        <div className="v-qa" inert={busy}>
+          <SheetHead icon="◔" color="#0F7A95" title="New pool" titleId="np" sub="Money that builds up across cutoffs, for the unplanned" onClose={() => dialog.current?.close()} />
           <div className="v-frm">
-            <label className="v-field">Name<input value={form.name} maxLength={40} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Car maintenance" /></label>
-            <div className="v-field">Funded each cutoff by
+            <label className="v-field"><span className="v-flab">Name</span><input value={form.name} maxLength={40} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Car maintenance" /></label>
+            <div className="v-field"><span className="v-flab">Funded each cutoff by</span>
               <Pick label="Funded each cutoff by" value={form.lineId} options={[{ value: "", label: "No line (I add to it by hand)" }, ...lines.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => setForm({ ...form, lineId: v })} />
             </div>
-            <label className="v-field">Keep up to (₱, optional)<input value={form.keep} inputMode="decimal" onChange={(e) => setForm({ ...form, keep: e.target.value })} /></label>
-            <button type="button" className="v-btn v-pri" disabled={busy} onClick={() => {
+            <label className="v-field"><span className="v-flab">Keep up to (₱, optional)</span><input value={form.keep} inputMode="decimal" placeholder="No limit" onChange={(e) => setForm({ ...form, keep: e.target.value })} /></label>
+            <div className="v-note">Take from it when something unplanned comes up, or move the excess to Wants.</div>
+            <Err error={createError} />
+            <button type="button" className="v-btn v-pri" disabled={busy} aria-busy={busy} onClick={() => {
               const keep = form.keep.trim() === "" ? null : parsePesos(form.keep);
-              if (keep === undefined) return;
-              act(() => createPool({ name: form.name, lineId: form.lineId || null, keepUpTo: keep }), () => { setForm({ name: "", lineId: "", keep: "" }); dialog.current?.close(); });
-            }}>Create pool</button>
+              if (keep === undefined) return toast("Enter the limit like 3,000, or leave it empty.", "bad");
+              act(() => createPool({ name: form.name, lineId: form.lineId || null, keepUpTo: keep }), () => { setForm({ name: "", lineId: "", keep: "" }); dialog.current?.close(); toast("Pool created."); });
+            }}>{busy ? "Saving…" : createError ? "Try again" : "Create pool"}</button>
           </div>
         </div>
       </dialog>
@@ -292,6 +307,22 @@ export function CategoriesCard({ categories, groups }: { categories: CategoryVie
   const { error, busy, act } = useAct();
   const dialog = useRef<HTMLDialogElement>(null);
   const [f, setF] = useState<{ id?: string; name: string; groupId: string; color: string; lines: number }>({ name: "", groupId: groups[0]?.id ?? "", color: ACCOUNT_COLORS[0], lines: 0 });
+  const ask = useConfirm();
+  const toast = useToast();
+  const [archiving, setArchiving] = useState(false);
+  const done = (text: string) => () => {
+    dialog.current?.close();
+    toast(text);
+  };
+  const save = () => {
+    setArchiving(false);
+    act(() => saveCategory({ id: f.id, name: f.name, groupId: f.groupId, color: f.color }), done("Category saved."));
+  };
+  const archive = async () => {
+    if (!(await ask({ title: `Archive “${f.name}”?`, goes: "The category, from your pickers", stays: "Its past spending and history", confirmLabel: "Archive", danger: true }))) return;
+    setArchiving(true);
+    act(() => archiveCategory(f.id!), done("Category archived."));
+  };
   const open = (c?: CategoryView) => {
     setF(c ? { id: c.id, name: c.name, groupId: c.groupId, color: c.color, lines: c.lines } : { name: "", groupId: groups[0]?.id ?? "", color: ACCOUNT_COLORS[0], lines: 0 });
     dialog.current?.showModal();
@@ -310,15 +341,20 @@ export function CategoriesCard({ categories, groups }: { categories: CategoryVie
       </div>
       <div className="v-xs v-muted" style={{ marginTop: 6 }}>Archived categories keep their history.</div>
       <Err error={error} />
-      <dialog ref={dialog} className="v-fdlg" aria-labelledby="cd" onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
-        <div className="v-qa">
-          <div className="v-row v-sp"><h2 id="cd">{f.id ? "Edit category" : "New category"}</h2><button type="button" className="v-iconbtn v-s" onClick={() => dialog.current?.close()} aria-label="Close"><V13Icon name="x" /></button></div>
+      <dialog ref={dialog} className="v-fdlg" aria-labelledby="cd" onClick={(e) => e.target === dialog.current && !busy && dialog.current?.close()} onCancel={(e) => { if (busy) e.preventDefault(); }}>
+        <div className="v-qa" inert={busy}>
+          <SheetHead icon="◆" color={f.color} title={f.id ? "Edit category" : "New category"} titleId="cd" sub={f.id ? `${f.lines} line${f.lines === 1 ? "" : "s"}` : "Groups your spending and budget lines"} onClose={() => dialog.current?.close()} />
           <div className="v-frm">
-            <label className="v-field">Name<input value={f.name} maxLength={60} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-            <div className="v-field">Group<Pick label="Group" value={f.groupId} options={groups.map((x) => ({ value: x.id, label: x.name }))} onChange={(v) => setF({ ...f, groupId: v })} /></div>
-            <div className="v-chips" role="group" aria-label="Colour">{ACCOUNT_COLORS.map((c) => <button key={c} type="button" className="v-swatch" style={{ background: c }} aria-pressed={f.color === c} aria-label={c} onClick={() => setF({ ...f, color: c })} />)}</div>
-            <div className="v-row"><button type="button" className="v-btn v-pri v-grow" disabled={busy} onClick={() => act(() => saveCategory({ id: f.id, name: f.name, groupId: f.groupId, color: f.color }), () => dialog.current?.close())}>Save</button>
-              {f.id ? <button type="button" className="v-btn" disabled={busy} onClick={() => act(() => archiveCategory(f.id!), () => dialog.current?.close())}>Archive</button> : null}</div>
+            <label className="v-field"><span className="v-flab">Name</span><input value={f.name} maxLength={60} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+            <div><div className="v-kitlab" style={{ marginBottom: 8 }}>Group</div>
+              <div className="v-chips" role="group" aria-label="Group">{groups.map((x) => <button key={x.id} type="button" className="v-chipb" aria-pressed={f.groupId === x.id} onClick={() => setF({ ...f, groupId: x.id })}>{x.name}</button>)}</div>
+            </div>
+            <div><div className="v-kitlab" style={{ marginBottom: 8 }}>Colour</div>
+              <div className="v-colors" role="group" aria-label="Colour">{ACCOUNT_COLORS.map((c) => <button key={c} type="button" className="v-swatch" style={{ background: c }} aria-pressed={f.color === c} aria-label={c} onClick={() => setF({ ...f, color: c })} />)}</div>
+            </div>
+            <Err error={error} />
+            <div className="v-row"><button type="button" className="v-btn v-pri v-grow" disabled={busy} aria-busy={busy && !archiving} onClick={save}>{busy && !archiving ? "Saving…" : error ? "Try again" : "Save"}</button>
+              {f.id ? <button type="button" className="v-btn" disabled={busy} aria-busy={busy && archiving} onClick={archive}>Archive</button> : null}</div>
             {f.id && f.lines > 0 ? <p className="v-xs v-muted" style={{ margin: 0 }}>A category with budget lines cannot be archived until they move.</p> : null}
           </div>
         </div>

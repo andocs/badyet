@@ -64,6 +64,8 @@ export interface Envelope {
   /** spent minus pace: positive = over pace. */
   overPace: Money;
   txns: NowTxn[];
+  /** Wants only: what each of its categories took, biggest first. */
+  parts?: { categoryId: string; name: string; spent: Money }[];
 }
 
 /** The Wants row of Planned vs spent is not a category, so it has an id of its own (shaped like one, so a saved choice can name it). */
@@ -203,8 +205,9 @@ export function buildNowView(input: NowInput): NowView {
   });
 
   // Wants: what is left after every line ("Whatever is left"), plus what office days sent to Wants and less what they took from it.
-  // Spent is what you spent in the categories of the Wants group.
-  const wantsIds = new Set(input.categories.filter((c) => (c.groupName ?? "").trim().toLowerCase() === "wants").map((c) => c.id));
+  // Spent is what you spent in the categories of the Wants group, except one with its own envelope: that money is already
+  // counted there, and its plan is already out of what is left.
+  const wantsIds = new Set(input.categories.filter((c) => (c.groupName ?? "").trim().toLowerCase() === "wants" && !planByCategory.has(c.id)).map((c) => c.id));
   const wantsTxns = input.txns.filter((t) => t.categoryId !== null && wantsIds.has(t.categoryId) && t.kind === "expense" && t.status !== "ignored");
   const wantsPlan = atLeastZero(sub(((budget.rest[cutoff] ?? ZERO) + (input.movedToWants ?? ZERO) + wantsDraw) as Money, input.takenFromWants ?? ZERO));
   const wantsSpent = sum(wantsTxns.filter((t) => t.status === "confirmed").map((t) => (-t.amount) as Money));
@@ -220,6 +223,10 @@ export function buildNowView(input: NowInput): NowView {
       pace: wantsPace,
       overPace: sub(wantsSpent, wantsPace),
       txns: wantsTxns.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)),
+      parts: [...wantsIds]
+        .map((id) => ({ categoryId: id, name: catById.get(id)!.name, spent: sum(wantsTxns.filter((t) => t.categoryId === id && t.status === "confirmed").map((t) => (-t.amount) as Money)) }))
+        .filter((part) => part.spent !== 0)
+        .sort((a, b) => b.spent - a.spent),
     });
   }
 

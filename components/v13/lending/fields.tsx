@@ -42,7 +42,7 @@ export function DateChips({ ctx, value, onPick, weeks = 2 }: { ctx: Pick<LendCon
 export function SourceSelect({ ctx, value, onChange, label = "Take it from" }: { ctx: LendContext; value: string; onChange: (key: string) => void; label?: string }) {
   return (
     <div className="v-field">
-      {label}
+      <span className="v-flab">{label}</span>
       <Pick label={label} value={value} onChange={onChange} options={[{ value: NO_SOURCE, label: "No budget line" }, ...ctx.sources.flatMap((g) => g.options.map((o) => ({ value: o.key, label: o.label, group: g.title })))]} />
     </div>
   );
@@ -58,7 +58,7 @@ export function LendFields({ ctx, draft, onChange, amount, askWho = true, minDue
         {askWho ? (
           <div className="v-stack" style={{ gap: 8 }}>
             <label className="v-field">
-              Who are you lending to?
+              <span className="v-flab">Who are you lending to?</span>
               <input value={draft.borrower} maxLength={80} autoComplete="off" placeholder="Name" onChange={(e) => set({ borrower: e.target.value })} />
             </label>
             {ctx.people.length > 0 ? (
@@ -68,7 +68,7 @@ export function LendFields({ ctx, draft, onChange, amount, askWho = true, minDue
             ) : null}
           </div>
         ) : null}
-        <div className="v-field">Expected back on<DatePicker label="Expected back on" value={draft.dueOn} min={minDue ?? ctx.today} onChange={(dueOn) => set({ dueOn })} /></div>
+        <div className="v-field"><span className="v-flab">Expected back on</span><DatePicker label="Expected back on" value={draft.dueOn} min={minDue ?? ctx.today} onChange={(dueOn) => set({ dueOn })} /></div>
       </div>
       <DateChips ctx={ctx} value={draft.dueOn} onPick={(dueOn) => set({ dueOn })} />
       <SourceSelect ctx={ctx} value={draft.fromKey} onChange={(fromKey) => set({ fromKey })} />

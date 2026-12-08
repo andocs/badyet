@@ -1,14 +1,20 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { HistoryScreen } from '~/components/HistoryView';
+import { SlideSwitch } from '~/components/SlideSwitch';
+import { useToast } from '~/components/Toast';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { undoBillSent } from '@/lib/bills/send';
-import { isoDate } from '@/lib/domain/dates';
+import { isoDate } from '@/lib/domain/dates';
 import { cardView } from '@/lib/accounts/v13';
 import { money } from '@/lib/domain/money';
 import { dayLabel, ordinalCutoff, relativeDay, shortDate } from '@/lib/now/format';
 import { loadNow, type AccountCard } from '@/lib/now/load';
 import { loadLinkable } from '@/lib/lending/load';
+import { loadCards } from '@/lib/cards/load';
+import { cardReminders } from '@/lib/cards/reminders';
+import { ReminderBell } from '~/components/Reminders';
 import { DueCard } from '~/components/Lending';
 import { manilaDate, type Bill, type Envelope, type NowTxn, type NowView } from '@/lib/now/summary';
 import { BillSheet } from '~/components/BillSheet';
@@ -29,19 +35,30 @@ import { useLoad } from '~/lib/useLoad';
 const CARD_COLORS = ['#2F5BD7', '#087A5A', '#B03030', '#7A3FB8', '#0F7A95', '#B83A86'];
 const KIND: Record<string, string> = { ewallet: 'E-wallet', debit: 'Debit', savings: 'Savings', credit: 'Credit', cash: 'Cash' };
 
+const TABS = [{ value: 'today', label: 'Today' }, { value: 'history', label: 'History' }];
+
 export default function Now() {
+  const [tab, setTab] = useState('today');
+  const top = <SlideSwitch label="Now or history" options={TABS} value={tab} onChange={setTab} />;
+  return tab === 'history' ? <HistoryScreen top={top} /> : <Today top={top} />;
+}
+
+function Today({ top }: { top: ReactNode }) {
   const c = useTheme();
   const router = useRouter();
   const { data, error, refreshing, reload } = useLoad(async () => {
     const now = await loadNow(supabase);
     // Money in that a due loan could be paid with, only looked up when something is due.
     const paybacks = now.kind === 'ready' && now.dueLoans.length > 0 ? await loadLinkable(supabase, 'in') : [];
-    return { ...now, paybacks };
+    // A reminder that cannot be worked out must not take the screen down.
+    const reminders = now.kind === 'ready' ? cardReminders((await loadCards(supabase, now.today).catch(() => ({ cards: [] }))).cards, now.today) : [];
+    return { ...now, paybacks, reminders };
   });
 
   if (!data) {
     return (
       <Screen title="Now" refreshing={refreshing} onRefresh={reload}>
+        {top}
         {error ? <Notice tone="error">{error}</Notice> : <Notice>Loading…</Notice>}
       </Screen>
     );
@@ -49,6 +66,7 @@ export default function Now() {
   if (data.kind === 'setup') {
     return (
       <Screen title="Let’s get Now going" refreshing={refreshing} onRefresh={reload}>
+        {top}
         <Card>
           <Body>
             {data.reason === 'no-salary'
@@ -67,7 +85,17 @@ export default function Now() {
       subtitle={`${ordinalCutoff(view.cutoff)} cutoff · payday ${shortDate(view.nextPayday)}`}
       refreshing={refreshing}
       onRefresh={reload}
+      action={
+        <ReminderBell
+          key={today}
+          reminders={data.reminders}
+          today={today}
+          onPay={(card) => router.navigate({ pathname: '/accounts', params: { card, pay: '1', at: String(Date.now()) } })}
+          onCard={(card) => router.navigate({ pathname: '/accounts', params: { card, pay: '0', at: String(Date.now()) } })}
+        />
+      }
     >
+      {top}
       <GmailBanner />
       <HeldNotice />
       {data.payday ? <PaydayCard payday={data.payday} accounts={data.accounts} onSaved={reload} /> : null}
@@ -255,6 +283,16 @@ function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: nu
       </Pressable>
       {open ? (
         <View style={{ marginTop: 8, gap: 6 }}>
+          {e.parts && e.parts.length > 0 ? (
+            <View style={{ backgroundColor: c.soft, borderRadius: 8, padding: 10, gap: 4 }}>
+              {e.parts.map((part) => (
+                <View key={part.categoryId} style={s.between}>
+                  <Body style={{ flex: 1 }}>{part.name}</Body>
+                  <Amount value={part.spent} />
+                </View>
+              ))}
+            </View>
+          ) : null}
           {e.txns.length === 0 ? (
             <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>Nothing yet.</Text>
           ) : (
@@ -316,6 +354,7 @@ function Bills({ view, accounts, onChanged }: { view: NowView; accounts: Account
   const router = useRouter();
   const sent = view.bills.filter((b) => b.sent).length;
   const [paying, setPaying] = useState<Bill | null>(null);
+  const toast = useToast();
   const undo = (b: Bill) =>
     Alert.alert(`Undo ${b.name}?`, 'A payment made with Mark sent is cancelled. A captured payment stays, it just no longer marks the bill.', [
       { text: 'Keep', style: 'cancel' },
@@ -325,7 +364,10 @@ function Bills({ view, accounts, onChanged }: { view: NowView; accounts: Account
         onPress: async () => {
           const r = await undoBillSent(supabase, b.txnId!);
           if ('error' in r) Alert.alert('Could not undo', r.error);
-          else onChanged();
+          else {
+            toast(`${b.name} is not marked sent any more.`);
+            onChanged();
+          }
         },
       },
     ]);
@@ -377,6 +419,7 @@ function Bills({ view, accounts, onChanged }: { view: NowView; accounts: Account
           onClose={() => setPaying(null)}
           onSaved={() => {
             setPaying(null);
+            toast(`${paying.name} marked sent.`);
             onChanged();
           }}
         />

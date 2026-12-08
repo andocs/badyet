@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { CapturePattern } from '@/lib/capture/patterns';
 import { testPattern } from '@/lib/capture/parsers';
 import { SOURCES, SOURCE_INFO, type SourceKey, type SourceConfig } from '@/lib/capture/sources';
@@ -37,10 +37,19 @@ export function PatternsCard({ patterns: all, onChanged, sources = [], only, see
     setSample('');
     await onChanged();
   }
-  async function drop(p: CapturePattern) {
-    const r = await removePattern(supabase, p.id);
-    if ('error' in r) setProblem(r.error);
-    else await onChanged();
+  function drop(p: CapturePattern) {
+    Alert.alert('Delete this pattern?', `${p.template}\n\nMessages with this wording are no longer read by it.`, [
+      { text: 'Keep', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          const r = await removePattern(supabase, p.id);
+          if ('error' in r) setProblem(r.error);
+          else await onChanged();
+        },
+      },
+    ]);
   }
 
   const Wrap = only ? View : Card;
@@ -61,7 +70,7 @@ export function PatternsCard({ patterns: all, onChanged, sources = [], only, see
               {nameOf(p.source)} · money {p.direction === 'in' ? 'in' : 'out'}
             </Text>
           </View>
-          <Pressable onPress={() => void drop(p)} accessibilityRole="button" accessibilityLabel={`Delete pattern ${p.template}`} style={[s.small, { backgroundColor: c.soft }]}>
+          <Pressable onPress={() => drop(p)} accessibilityRole="button" accessibilityLabel={`Delete pattern ${p.template}`} style={[s.small, { backgroundColor: c.soft }]}>
             <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 13 }}>Delete</Text>
           </Pressable>
         </View>

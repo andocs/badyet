@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { addPlan, editPlan, removePlan } from "@/app/(v13)/budget/actions";
 import { cutoffRefLabel, type PlanSpan } from "@/lib/budget/plans";
+import { useToast } from "../feedback";
 import { Pick } from "../pick";
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -30,6 +31,7 @@ export function PlanBar({ plans, selected, activeNow, thisMonth }: { plans: Plan
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const toast = useToast();
   const months = monthsFrom(thisMonth);
   const sel = plans.find((p) => p.id === selected) ?? null;
 
@@ -43,6 +45,7 @@ export function PlanBar({ plans, selected, activeNow, thisMonth }: { plans: Plan
       const r = form.id ? await editPlan({ ...body, id: form.id }) : await addPlan(body);
       if (r.error) return setError(r.error);
       setForm(null);
+      toast(form.id ? "Plan saved." : "Plan created.");
       if (!form.id && "id" in r && r.id) router.push(`/budget?p=${r.id}`);
     });
   const del = (p: PlanSpan) =>
@@ -92,7 +95,7 @@ export function PlanBar({ plans, selected, activeNow, thisMonth }: { plans: Plan
       ) : null}
       {form ? (
         <div className="v-stack" style={{ gap: 10, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
-          <label className="v-field">Name<input value={form.name} maxLength={40} placeholder="e.g. Japan trip" onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <label className="v-field"><span className="v-flab">Name</span><input value={form.name} maxLength={40} placeholder="e.g. Japan trip" onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <div className="v-row v-wrap" style={{ gap: 16 }}>
             {cutPick("Starts", form.fromMonth, form.fromCut, (m, c) => setForm({ ...form, fromMonth: m, fromCut: c }))}
             {cutPick("Ends (included)", form.toMonth, form.toCut, (m, c) => setForm({ ...form, toMonth: m, toCut: c }))}
@@ -100,7 +103,7 @@ export function PlanBar({ plans, selected, activeNow, thisMonth }: { plans: Plan
           {!form.id ? <p className="v-xs v-muted" style={{ margin: 0 }}>Your current budget lines are copied into the plan. Change them after.</p> : null}
           {error ? <p className="v-flag v-bad" role="alert" style={{ margin: 0 }}>{error}</p> : null}
           <div className="v-row" style={{ gap: 8 }}>
-            <button type="button" className="v-btn v-pri v-sm" disabled={busy || form.name.trim() === ""} onClick={save}>{form.id ? "Save plan" : "Create plan"}</button>
+            <button type="button" className="v-btn v-pri v-sm" disabled={busy || form.name.trim() === ""} aria-busy={busy} onClick={save}>{form.id ? "Save plan" : "Create plan"}</button>
             <button type="button" className="v-btn v-sm" onClick={() => setForm(null)}>Cancel</button>
           </div>
         </div>

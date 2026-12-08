@@ -7,11 +7,12 @@ import { balanceNow } from "@/lib/engine/balances";
 import { shortDate } from "@/lib/now/format";
 import { manilaDate } from "@/lib/now/summary";
 import { createClient } from "@/lib/supabase/server";
-import { ColorPick, FormDialog, KindFields, QrViewer } from "@/components/v13/form-dialog";
+import { FormDialog, QrViewer, RemoveQr } from "@/components/v13/form-dialog";
 import { AccountsBoard } from "@/components/v13/accounts/board";
+import { AccountFields, MoveFields, QrDrop, ReconcileFields } from "@/components/v13/accounts/forms";
 import { Money } from "@/components/v13/money";
+import { loadCards } from "@/lib/cards/load";
 import { addAccount, editAccount, moveMoney, reconcileAccount, removeQr, uploadQr } from "./actions";
-import { FormPick } from "@/components/v13/pick";
 
 export const metadata = { title: "Accounts · Bad(yet)" };
 
@@ -60,6 +61,10 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
     }),
   );
 
+  // Move money offers a card's unpaid statement as a quick amount.
+  const cards = view.some((v) => v.kind === "credit") ? (await loadCards(supabase, isoDate(manilaDate(new Date().toISOString())))).cards : [];
+  const statementOf = (id: string) => cards.find((c) => c.id === id)?.periods.find((p) => !p.open)?.remaining ?? null;
+
   return (
     <main className="v-main">
       <div className="v-stack">
@@ -69,40 +74,12 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
             <div className="v-lbl">Balances move when you confirm a transaction. Tap a card to see the math and its QR.</div>
           </div>
           <div className="v-row v-wrap">
-            <FormDialog trigger="+ Add account" title="Add account" action={addAccount} submitLabel="Add account">
-              <label className="v-field">
-                Name
-                <input name="name" maxLength={30} required autoComplete="off" />
-              </label>
-              <label className="v-field">
-                Bank or wallet (optional)
-                <input name="institution" maxLength={40} autoComplete="off" />
-              </label>
-              <KindFields kinds={ACCOUNT_KINDS} />
-              <label className="v-field">
-                Last 4 digits (optional)
-                <input name="last4" inputMode="numeric" maxLength={4} autoComplete="off" />
-              </label>
-              <ColorPick colors={ACCOUNT_COLORS} />
-              <p className="v-xs v-muted" style={{ margin: 0 }}>Only the last four digits are kept. Never type a full card or account number.</p>
+            <FormDialog trigger="+ Add account" title="Add account" sub="The card below updates as you type" icon="+" action={addAccount} submitLabel="Add account" done="Account added.">
+              <AccountFields colors={ACCOUNT_COLORS} kinds={ACCOUNT_KINDS} />
             </FormDialog>
             {view.length >= 2 ? (
-              <FormDialog trigger="Move money" title="Move money" action={moveMoney} submitLabel="Move money">
-                <div className="v-two">
-                  <div className="v-field">
-                    From
-                    <FormPick label="From" name="from" defaultValue={view[0]!.id} options={view.map((v) => ({ value: v.id, label: v.name }))} />
-                  </div>
-                  <div className="v-field">
-                    To
-                    <FormPick label="To" name="to" defaultValue={view[1]!.id} options={view.map((v) => ({ value: v.id, label: v.name }))} />
-                  </div>
-                </div>
-                <label className="v-field">
-                  Amount (₱)
-                  <input name="amount" inputMode="decimal" autoComplete="off" required />
-                </label>
-                <p className="v-xs v-muted" style={{ margin: 0 }}>Counts as a transfer, not income or an expense.</p>
+              <FormDialog trigger="Move money" title="Move money" sub="Counts as a transfer, not income or an expense" icon="⇄" color="#7A3FB8" action={moveMoney} submitLabel="Move money" done="Money moved.">
+                <MoveFields accounts={view.map((v) => ({ id: v.id, name: v.name, kind: v.kind, color: v.color, balance: v.balance, statement: statementOf(v.id) }))} />
               </FormDialog>
             ) : null}
           </div>
@@ -170,32 +147,21 @@ function Panel({ selected, qrUrl }: { selected: View; qrUrl: string | null }) {
 
                 <Calc v={selected} />
 
+                {selected.kind === "credit" ? (
+                  <Link className="v-btn v-pri" href={`/accounts/${selected.id}`} style={{ width: "100%", marginBottom: 10 }}>Billing, payments and card settings →</Link>
+                ) : null}
+
                 <div className="v-row v-wrap" style={{ gap: 8, marginBottom: 14 }}>
-                  <FormDialog trigger="Reconcile with real balance" triggerClassName="v-btn v-sm" title={`Reconcile ${selected.name}`} action={reconcileAccount} submitLabel="Save balance">
+                  <FormDialog trigger="Reconcile with real balance" triggerClassName="v-btn v-sm" title={`Reconcile ${selected.name}`} sub={`${selected.kind}${selected.latest ? ` · last confirmed ${shortDate(isoDate(manilaDate(selected.latest.as_of)))}` : ""}`} color={selected.color} action={reconcileAccount} submitLabel="Save balance" done="Balance saved.">
                     <input type="hidden" name="account" value={selected.id} />
-                    <label className="v-field">
-                      {selected.kind === "credit" ? "What you owe right now (₱)" : "What the bank or wallet shows now (₱)"}
-                      <input name="balance" inputMode="decimal" autoComplete="off" required autoFocus />
-                    </label>
+                    <ReconcileFields credit={selected.kind === "credit"} app={selected.kind === "credit" ? creditOwed(selected.balance) : selected.balance}>
+                      <Calc v={selected} />
+                    </ReconcileFields>
                   </FormDialog>
-                  <FormDialog trigger="Edit account" triggerClassName="v-btn v-sm" title={`Edit ${selected.name}`} action={editAccount} submitLabel="Save">
-                    <input type="hidden" name="account" value={selected.id} />
-                    <label className="v-field">
-                      Name
-                      <input name="name" maxLength={30} required autoComplete="off" defaultValue={selected.name} />
-                    </label>
-                    <label className="v-field">
-                      Bank or wallet (optional)
-                      <input name="institution" maxLength={40} autoComplete="off" defaultValue={selected.institution ?? ""} />
-                    </label>
-                    <label className="v-field">
-                      Last 4 digits (optional)
-                      <input name="last4" inputMode="numeric" maxLength={4} autoComplete="off" defaultValue={selected.last4 ?? ""} />
-                    </label>
-                    <ColorPick key={selected.id} colors={ACCOUNT_COLORS} initial={selected.color} />
-                    <p className="v-xs v-muted" style={{ margin: 0 }}>Only the last four digits are kept. The kind and the balance do not change here.</p>
+                  <FormDialog trigger="Edit account" triggerClassName="v-btn v-sm" title={`Edit ${selected.name}`} sub={selected.kind} icon="✎" color={selected.color} action={editAccount} submitLabel="Save" done="Account saved.">
+                    <AccountFields colors={ACCOUNT_COLORS} account={{ id: selected.id, name: selected.name, kind: selected.kind, institution: selected.institution, last4: selected.last4, color: selected.color, figure: selected.kind === "credit" ? `${formatPesos(creditOwed(selected.balance))} owed` : formatPesos(selected.balance) }} />
                   </FormDialog>
-                                  {selected.fund ? <span className="v-pill v-ok">Linked to {selected.fund} fund</span> : null}
+                  {selected.fund ?<span className="v-pill v-ok">Linked to {selected.fund} fund</span> : null}
                 </div>
 
                 <div className="v-qrbox">
@@ -211,20 +177,14 @@ function Panel({ selected, qrUrl }: { selected: View; qrUrl: string | null }) {
                       {qrUrl ? "Saved so you can show it when someone pays you. Only the receive QR, never a card number." : selected.fund ? "Fund accounts rarely take payments, so no QR needed." : "Nothing saved yet. PNG, JPEG or WebP, up to 1 MB."}
                     </div>
                     <div className="v-row v-wrap" style={{ gap: 8 }}>
-                      {qrUrl ? <QrViewer url={qrUrl} caption={selected.name} /> : null}
-                      <FormDialog trigger={qrUrl ? "Replace" : "Add a QR image"} triggerClassName="v-btn v-sm" title="Receive QR image" action={uploadQr} submitLabel="Upload">
-                        <input type="hidden" name="account" value={selected.id} />
-                        <label className="v-field">
-                          Image of your receive QR
-                          <input name="file" type="file" accept="image/png,image/jpeg,image/webp" required />
-                        </label>
-                      </FormDialog>
                       {qrUrl ? (
-                        <FormDialog trigger="Remove" triggerClassName="v-btn v-sm v-ghost" title="Remove QR image" action={removeQr} submitLabel="Remove image">
-                          <input type="hidden" name="account" value={selected.id} />
-                          <p style={{ margin: 0 }}>Delete the saved QR image for {selected.name}?</p>
-                        </FormDialog>
+                        <QrViewer url={qrUrl} caption={selected.name}>
+                          <QrUpload account={selected} trigger="Replace" />
+                          <RemoveQr account={selected.id} name={selected.name} action={removeQr} />
+                        </QrViewer>
                       ) : null}
+                      <QrUpload account={selected} trigger={qrUrl ? "Replace" : "Add a QR image"} />
+                      {qrUrl ? <RemoveQr account={selected.id} name={selected.name} action={removeQr} /> : null}
                     </div>
                   </div>
                 </div>
@@ -232,7 +192,15 @@ function Panel({ selected, qrUrl }: { selected: View; qrUrl: string | null }) {
   );
 }
 
-/** "The sum that proves it": last confirmed balance, confirmed transactions after it, the balance now, and pending rows not counted. */
+function QrUpload({ account, trigger }: { account: View; trigger: string }) {
+  return (
+    <FormDialog trigger={trigger} triggerClassName="v-btn v-sm" title="Receive QR" sub={account.name} icon="▦" color="#0F7A95" action={uploadQr} submitLabel="Upload" done="QR image saved." progress="Uploading the image…">
+      <QrDrop account={account.id} />
+    </FormDialog>
+  );
+}
+
+/** "The sum that proves it":last confirmed balance, confirmed transactions after it, the balance now, and pending rows not counted. */
 function Calc({ v }: { v: View }) {
   const card = cardView(v.kind, v.balance);
   const after = v.latest ? v.own.filter((t) => t.status === "confirmed" && Date.parse(t.occurred_at) > Date.parse(v.latest!.as_of)) : [];

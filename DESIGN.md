@@ -95,7 +95,7 @@ Personality lives in copy and small details, never in the way of the money. Figu
 **Key Characteristics:**
 - Next action first (what to send, to which account), detail second.
 - Structure is nearly square; controls and marks are fully round.
-- One authored motion moment per screen; everything off under reduced motion.
+- Controls answer with small motion (switches slide, steppers roll, cards lift and tilt, bad amounts shake); one larger moment per screen; everything off under reduced motion. Standard controls: docs/ui/README.md.
 - Phone and desktop are both first-class; amounts can be blurred with Hide amounts.
 
 ## Colors
@@ -169,7 +169,7 @@ Flat. Dark uses 1px borders and tonal layers, no shadows. Light adds one soft sh
 - Show money as PHP with two decimals and tabular numbers; store centavos.
 - Keep copy playful and personal ("Go touch grass"), never jargon.
 - Make every control at least 44px tall on phone and keyboard-operable.
-- Keep one authored motion moment per screen; confetti only when all transfers are sent.
+- Keep motion short and purposeful; confetti only when all transfers are sent.
 
 **Don't**
 - Don't put a full card or account number, CVV or PIN anywhere in the UI or the database.

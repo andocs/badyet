@@ -16,6 +16,7 @@ import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
+import { useToast } from '~/components/Toast';
 
 const PALETTE = ['#34D399', '#7FA8FF', '#F6C453', '#C4A0FF', '#5CD0E6', '#F28BC8'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -107,6 +108,7 @@ function build(d: FundsData, budget: string) {
 
 export default function Forecast() {
   const c = useTheme();
+  const toast = useToast();
   const { hide } = useHide();
   const { data, error, refreshing, reload } = useLoad(() => loadFunds(supabase));
   const [view, setView] = useState<'chart' | 'years'>('chart');
@@ -327,6 +329,7 @@ export default function Forecast() {
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
+            toast('Month saved.');
             setSel(null);
             void reload();
           }}
@@ -339,6 +342,7 @@ export default function Forecast() {
           onClose={() => setBulk(false)}
           onSaved={() => {
             setBulk(false);
+            toast('Months saved.');
             void reload();
           }}
         />

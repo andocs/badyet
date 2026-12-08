@@ -35,7 +35,7 @@ export interface BudgetData {
   lines: LineRow[];
   /** Budget plans over date ranges; a line's planId says which one it belongs to (null = the normal budget). */
   plans: PlanSpan[];
-  accounts: { id: string; name: string }[];
+  accounts: { id: string; name: string; kind?: string; color?: string | null }[];
   allocations: RaiseAllocation[];
   officeDays: number[];
   officeDayAmount: Money;
@@ -76,7 +76,7 @@ export async function loadBudget(supabase: SupabaseClient): Promise<BudgetData> 
     supabase.from("category_groups").select("id, name, feeds_savings, sort").is("archived_at", null).neq("name", "Transfers").order("sort"),
     supabase.from("categories").select("id, name, color, group_id").is("archived_at", null).neq("name", "Transfer").neq("name", "Credit card payment").neq("name", "Lending").order("sort"),
     supabase.from("budget_lines_v2").select("id, category_id, name, rule, amount, pct_bp, amount_second, reimburse_amount, reimburse_cutoff, reimburse_day, cutoff, account_id, starts_on, ends_on, is_draft, sort, counts_to_daily, kind").order("sort"),
-    supabase.from("accounts").select("id, name").is("archived_at", null).order("sort"),
+    supabase.from("accounts").select("id, name, kind, color").is("archived_at", null).order("sort"),
     supabase.from("raise_allocations").select("salary_event_id, budget_line_id, mode, amount, pct_bp"),
     supabase.from("pools").select("id, name, budget_line_id, keep_up_to, created_on"),
     supabase.from("pool_entries").select("id, pool_id, occurred_on, kind, amount, note"),
@@ -153,7 +153,7 @@ export async function loadBudget(supabase: SupabaseClient): Promise<BudgetData> 
     categories,
     lines,
     plans,
-    accounts: rows<{ id: string; name: string }>(accts),
+    accounts: rows<{ id: string; name: string; kind: string; color: string | null }>(accts),
     allocations: rows<RaiseAllocationRow>(alloc).map(raiseAllocationOf),
     officeDays: settings.office_days,
     officeDayAmount: money(settings.rto_amount),

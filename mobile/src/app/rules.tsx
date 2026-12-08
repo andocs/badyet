@@ -18,6 +18,7 @@ import { useSession } from '~/lib/session';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
+import { useToast } from '~/components/Toast';
 
 type Tab = 'rules' | 'dedupe';
 
@@ -33,6 +34,7 @@ function fromSummary(r: CaptureRule): string {
 
 export default function Rules() {
   const c = useTheme();
+  const toast = useToast();
   const router = useRouter();
   const { session } = useSession();
   const { data, error, refreshing, reload } = useLoad(async () => {
@@ -56,6 +58,7 @@ export default function Rules() {
   const refreshAllowlist = () => void loadCapture(supabase).then((d) => applyAllowlist(d.configs, d.gmailAlert, d.rules)).catch(() => {});
   async function afterEdit() {
     setEditing(null);
+    toast('Rules updated.');
     await reload();
     refreshAllowlist();
   }
@@ -262,6 +265,7 @@ export default function Rules() {
           onClose={() => setEditingSource(null)}
           onSaved={() => {
             setEditingSource(null);
+            toast('Source saved.');
             void loadCapture(supabase).then((d) => applyAllowlist(d.configs, d.gmailAlert, d.rules)).catch(() => {});
             void reload();
           }}

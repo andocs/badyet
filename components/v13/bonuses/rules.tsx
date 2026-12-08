@@ -8,7 +8,8 @@ import { V13Icon } from "../icons";
 import { useConfirm, useToast } from "../feedback";
 import { Money } from "../money";
 import { MonthOfYear, MonthPicker } from "../pickers";
-import { Pick } from "../pick";
+import { SlideSwitch } from "../kit/slide-switch";
+import { Band, SheetHead } from "../sheet";
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const COMPONENT_DENOMINATOR = 10_000_000;
@@ -48,6 +49,7 @@ export function RulesPanel({ rules }: { rules: BonusRule[] }) {
   const [f, setF] = useState<Form>(blank("yearly"));
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const [removing, setRemoving] = useState(false);
   const ask = useConfirm();
   const toast = useToast();
   const thisYear = new Date().getFullYear();
@@ -64,6 +66,7 @@ export function RulesPanel({ rules }: { rules: BonusRule[] }) {
     const fixed = parsePesos(f.fixed);
     const dm = parsePesos(f.deMinimis || "0");
     if (dm === undefined) return setError("Enter the de minimis amount, or 0.");
+    setRemoving(false);
     start(async () => {
       const r = await saveRule({
         id: f.id, name: f.name, recurrence: f.recurrence, kind: f.kind, payMonth: f.payMonth, onceOn: f.recurrence === "once" ? f.onceOn : null, cutoff: f.cutoff, formula: f.formula,
@@ -77,6 +80,18 @@ export function RulesPanel({ rules }: { rules: BonusRule[] }) {
       else { dialog.current?.close(); toast("Bonus saved."); }
     });
   };
+
+  const remove = async () => {
+    if (!(await ask({ title: `Remove “${f.name || "this bonus"}”?`, goes: "The bonus, from your plans", stays: "The history of years already received", confirmLabel: "Remove", danger: true }))) return;
+    setRemoving(true);
+    start(async () => {
+      const r = await archiveRule(f.id!);
+      if (r.error) setError(r.error);
+      else { dialog.current?.close(); toast("Bonus removed."); }
+    });
+  };
+  // Only a typed amount is known here; the tax on it is worked out on the bonus cards.
+  const fixedAmount = f.formula === "fixed" ? parsePesos(f.fixed) : undefined;
 
   const row = (r: BonusRule, once: boolean) => (
     <div key={r.id} className="v-rule">
@@ -102,45 +117,48 @@ export function RulesPanel({ rules }: { rules: BonusRule[] }) {
         <div>{once.length === 0 ? <p className="v-muted v-sm">No one-offs.</p> : once.map((r) => row(r, true))}</div>
       </section>
 
-      <dialog ref={dialog} className="v-dlg" aria-labelledby="bre" onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
-        <div className="v-qa" style={{ maxHeight: "92vh", overflow: "auto" }}>
+      <dialog ref={dialog} className="v-dlg" aria-labelledby="bre" onClick={(e) => e.target === dialog.current && !busy && dialog.current?.close()} onCancel={(e) => { if (busy) e.preventDefault(); }}>
+        <div className="v-qa" style={{ maxHeight: "92vh", overflow: "auto" }} inert={busy}>
           <div className="v-grab" aria-hidden="true" />
-          <div className="v-row v-sp"><h2 id="bre">{f.id ? "Edit bonus" : f.recurrence === "once" ? "Plan a one-off bonus" : "Plan a yearly bonus"}</h2><button type="button" className="v-iconbtn v-s" onClick={() => dialog.current?.close()} aria-label="Close"><V13Icon name="x" /></button></div>
+          <SheetHead icon="★" color="#9A6A00" title={f.id ? "Edit bonus" : f.recurrence === "once" ? "Plan a one-off bonus" : "Plan a yearly bonus"} titleId="bre" sub={f.recurrence === "once" ? "Announced once" : `Every ${MON[f.payMonth - 1]}`} onClose={() => dialog.current?.close()} />
+          {fixedAmount !== undefined ? <Band label="Before tax" value={<Money value={fixedAmount} />} sub="The tax on it shows on the bonus card." /> : null}
           <div className="v-frm">
-            <label className="v-field">Name<input value={f.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} autoFocus /></label>
+            <label className="v-field"><span className="v-flab">Name</span><input value={f.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} autoFocus /></label>
             {f.recurrence === "yearly" ? (
               <div className="v-frm">
-                <div className="v-field">Kind
-                  <Pick label="Kind" value={f.kind} options={[{ value: "thirteenth", label: "13th month" }, { value: "cip", label: "CIP" }, { value: "custom", label: "Other yearly bonus" }]} onChange={(v) => { const kind = v as Form["kind"]; set({ kind, formula: kind === "thirteenth" ? "base_multiple" : kind === "cip" ? "eligible_x_component_x_multiplier" : f.formula, deMinimis: kind === "thirteenth" ? "0" : f.deMinimis }); }} />
+                <div><div className="v-kitlab" style={{ marginBottom: 8 }}>Kind</div>
+                  <div className="v-chips" role="group" aria-label="Kind">
+                    {([["thirteenth", "13th month"], ["cip", "CIP"], ["custom", "Other yearly bonus"]] as const).map(([kind, l]) => <button key={kind} type="button" className="v-chipb" aria-pressed={f.kind === kind} onClick={() => set({ kind, formula: kind === "thirteenth" ? "base_multiple" : kind === "cip" ? "eligible_x_component_x_multiplier" : f.formula, deMinimis: kind === "thirteenth" ? "0" : f.deMinimis })}>{l}</button>)}
+                  </div>
                 </div>
-                <div className="v-field">Lands in<MonthOfYear value={f.payMonth} label="Month it lands" onChange={(m) => set({ payMonth: m })} /></div>
+                <div className="v-field"><span className="v-flab">Lands in</span><MonthOfYear value={f.payMonth} label="Month it lands" onChange={(m) => set({ payMonth: m })} /></div>
               </div>
             ) : (
-              <div className="v-field">Month it lands<MonthPicker label="Month it lands" value={f.onceOn} min={`${thisYear - 5}-01`} max={`${thisYear + 10}-12`} onChange={(v) => set({ onceOn: v })} /></div>
+              <div className="v-field"><span className="v-flab">Month it lands</span><MonthPicker label="Month it lands" value={f.onceOn} min={`${thisYear - 5}-01`} max={`${thisYear + 10}-12`} onChange={(v) => set({ onceOn: v })} /></div>
             )}
-            <div className="v-field">Lands in the
-              <div className="v-seg" role="group" aria-label="Cutoff it lands in" style={{ width: "100%" }}>
-                {([["first", "1st cutoff"], ["second", "2nd cutoff"]] as const).map(([v, l]) => <button key={v} type="button" style={{ flex: 1 }} aria-pressed={f.cutoff === v} onClick={() => set({ cutoff: v })}>{l}</button>)}
+            <div><div className="v-kitlab" style={{ marginBottom: 8 }}>Lands in the</div>
+              <SlideSwitch label="Cutoff it lands in" value={f.cutoff} options={[{ value: "first", label: "1st cutoff" }, { value: "second", label: "2nd cutoff" }]} onChange={(v) => set({ cutoff: v as Form["cutoff"] })} />
+            </div>
+            <div><div className="v-kitlab" style={{ marginBottom: 8 }}>How it is worked out</div>
+              <div className="v-choice" role="group" aria-label="How it is worked out">
+                {([["base_multiple", "Months of base pay", "Like the 13th month"], ["eligible_x_component_x_multiplier", "Eligible × component × multiplier", "Like CIP"], ["fixed", "A fixed amount", "You type it"]] as const).map(([v, l, h]) => <button key={v} type="button" aria-pressed={f.formula === v} onClick={() => set({ formula: v })}><b>{l}</b><small>{h}</small></button>)}
               </div>
             </div>
-            <div className="v-field">How it is worked out
-              <Pick label="How it is worked out" value={f.formula} options={[{ value: "base_multiple", label: "Months of base pay" }, { value: "eligible_x_component_x_multiplier", label: "Eligible earnings × component × multiplier (CIP)" }, { value: "fixed", label: "A fixed amount" }]} onChange={(v) => set({ formula: v as Form["formula"] })} />
-            </div>
-            {f.formula === "base_multiple" ? <label className="v-field">Months of base pay<input value={f.months} inputMode="decimal" onChange={(e) => set({ months: e.target.value })} /></label> : null}
-            {f.formula === "fixed" ? <label className="v-field">Amount (₱)<input value={f.fixed} inputMode="decimal" onChange={(e) => set({ fixed: e.target.value })} /></label> : null}
+            {f.formula === "base_multiple" ? <label className="v-field"><span className="v-flab">Months of base pay</span><input value={f.months} inputMode="decimal" onChange={(e) => set({ months: e.target.value })} /></label> : null}
+            {f.formula === "fixed" ? <label className="v-field"><span className="v-flab">Amount (₱)</span><input value={f.fixed} inputMode="decimal" onChange={(e) => set({ fixed: e.target.value })} /></label> : null}
             {f.formula === "eligible_x_component_x_multiplier" ? (
               <div className="v-two">
-                <label className="v-field">Eligible earnings (₱)<input value={f.eligible} inputMode="decimal" onChange={(e) => set({ eligible: e.target.value })} /></label>
-                <label className="v-field">Your component (%)<input value={f.component} inputMode="decimal" placeholder="13.81505" onChange={(e) => set({ component: e.target.value })} /></label>
+                <label className="v-field"><span className="v-flab">Eligible earnings (₱)</span><input value={f.eligible} inputMode="decimal" onChange={(e) => set({ eligible: e.target.value })} /></label>
+                <label className="v-field"><span className="v-flab">Your component (%)</span><input value={f.component} inputMode="decimal" placeholder="13.81505" onChange={(e) => set({ component: e.target.value })} /></label>
               </div>
             ) : null}
-            <label className="v-field">De minimis (₱, tax-free part){f.kind === "thirteenth" ? " — none for the 13th month" : ""}
+            <label className="v-field"><span className="v-flab">De minimis (₱, tax-free part){f.kind === "thirteenth" ? " — none for the 13th month" : ""}</span>
               <input value={f.kind === "thirteenth" ? "0" : f.deMinimis} inputMode="decimal" disabled={f.kind === "thirteenth"} onChange={(e) => set({ deMinimis: e.target.value })} />
             </label>
             {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
             <div className="v-row">
-              <button type="button" className="v-btn v-pri v-grow" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save bonus"}</button>
-              {f.id ? <button type="button" className="v-btn" disabled={busy} onClick={async () => { if (await ask({ title: "Remove this bonus?", message: "It leaves your plans. Years already received keep their history.", confirmLabel: "Remove", danger: true })) start(async () => { const r = await archiveRule(f.id!); if (r.error) setError(r.error); else { dialog.current?.close(); toast("Bonus removed."); } }); }}>Remove</button> : null}
+              <button type="button" className="v-btn v-pri v-grow" disabled={busy} aria-busy={busy && !removing} onClick={save}>{busy && !removing ? "Saving…" : error ? "Try again" : "Save bonus"}</button>
+              {f.id ? <button type="button" className="v-btn" disabled={busy} aria-busy={busy && removing} onClick={remove}>Remove</button> : null}
             </div>
           </div>
         </div>

@@ -9,13 +9,15 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-77 published
+- **Active slice / milestone:** rev-84 Pop-ups, bill splitter, feedback
 - **Gate:** none
-- **Next action:** Hear back about the card payment (which account the item was on, what changed); user chooses web/phone parity gaps to close; emails/notifications still to confirm
-- **User to-do now:** Reopen the phone app twice; check the card on Now and Accounts; for a card payment use Transfer with the card as the other account
+- **Next action:** User asked (2026-12-08): finish rev-83 and rev-84 without gates, merge to main, publish OTA, delete revision branches
+- **User to-do now:** 
 
 ## 3. Execution log
 
+- earlier: 15 events (2026-12-04 to 2026-12-08) covering rev-76, rev-77, rev-78, rev-79, rev-80, rev-81, rev-82, mockups
+- earlier: 15 events (2026-11-30 to 2026-12-04) covering rev-70, rev-71, rev-72, rev-73, rev-74, rev-75, rev-76
 - earlier: 15 events (2026-11-29 to 2026-11-30) covering rev-64, rev-65, rev-66, rev-67, rev-68, rev-69
 - earlier: 15 events (2026-11-26 to 2026-11-29) covering rev-59, cleanup, rev-60, rev-61, rev-62, rev-63
 - earlier: 15 events (2026-11-26 to 2026-11-26) covering rev-52, rev-53, rev-54, rev-47..54, rev-55, rev-56, rev-56..57, rev-58, cleanup, rev-59
@@ -38,25 +40,22 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering slice-6, slice-7, slice-8, slice-9, phase3, rev-1, rev-2, rev-3, rev-4
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering phase1, slice-1, slice-2, slice-3, slice-4, slice-5
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering Phase 1, Phase 1 / Gate 1, phase1
-- 2026-11-30 21:20 | rev-70 | Report: no notifications/emails read after rev-67..69. Log shows empty queue; refunds migration (rev-63) never applied (42703 refund_of). Added capture diagnostics on rev/70, not published | 6396f9e
-- 2026-11-30 21:32 | rev-70 | Schema probe: refund_of, pair_skip, fund_id, top_up all exist (the 21:14 42703 is not current). Engine end-to-end sim passes (notification, emails, repeat runs); cause of capture report still unknown, needs device evidence. Diagnostics not published | 5443188
-- 2026-11-30 21:35 | rev-70 | Published: merged to main (Vercel success), OTA group e626d166; capture cause still open | a2ba5e5
-- 2026-11-30 21:46 | rev-71 | Server's last captured item 10:44 Manila, before the rev-67..69 OTA (~11:16). Restored capture files to rev-66 (rev-67 email timing removed); one-time email re-read after 10:44; capture logs; 730 web / 195 phone tests; Vercel success; root cause in rev-67 not identified | 99d1073
-- 2026-11-30 21:48 | rev-71 | Published: merged to main (Vercel success) and OTA to preview | 0028994
-- 2026-11-30 21:52 | rev-72 | After rev-71 re-read: 13 matched, 13 ignored, 3 unverified (rev-64 sender check rejects them). No queue lines (notifications still not arriving). Built per-email reason log, not published; Vercel success | 7c14803
-- 2026-11-30 21:56 | rev-72 | User's screenshot: 3 self-sent emails match the 3 unverified. rev-64 refused mail sent from your own account (no Authentication-Results). Fix: trust SENT label with no inbound headers; per-email reason log; one more re-read. Grab ride receipt wording likely unsupported (Booking ID / Total Paid); no built-in Maya email reader. Notifications still not arriving. Vercel success | 98dcf6b
-- 2026-11-30 22:00 | rev-72 | Published: merged to main (Vercel success) and OTA to preview; effect on real mail not yet confirmed | 2e9eb83
-- 2026-11-30 22:32 | rev-73 | Self-sent emails now read (user confirmed); other senders still not, cause unknown. No gmail-mail rows: log upload kept only newest 200 and skipped the rest (fixed). Added read-only on-phone email report; 200 phone tests; Vercel success; not published | adfe5b3
-- 2026-11-30 22:37 | rev-73 | Published: merged to main (Vercel success) and OTA to preview | 1090eda
-- 2026-11-30 22:45 | rev-74 | Reproduced: tester reads with notification readers + pasted text; live email read only email readers/patterns on layout lines. Live email now falls back to notification wording per line/sentence/flat; one more re-read (keeps recent). Notification path code identical to rev-65; Gmail app alerts reach app (22:00 queue n=2). 737 web / 200 phone; Vercel success; not published | 6419840
-- 2026-11-30 22:47 | rev-74 | Published: merged to main (Vercel success) and OTA to preview | 74fd4be
-- 2026-11-30 22:54 | rev-75 | Grab ride receipt: user's patterns match pasted text; built-in ride reader added (tolerant of glued words/masked card), htmlToLines strips comments and invisible chars, {any} needs one space, email report shows text read; real HTML not seen; 746 web / 200 phone; Vercel success; not published | 877c826
-- 2026-11-30 22:56 | rev-75 | Published: merged to main (Vercel success) and OTA to preview | 27bf944
-- 2026-12-04 14:48 | rev-76 | Write off a loan (web+phone): spending today in chosen category, matching entry keeps balances, Wants/line restored, fund stays down; needs migration 20261231000300_loan_writeoff.sql; 752 web / 200 phone tests; Vercel success | 486e665
-- 2026-12-04 14:53 | rev-76 | Published: migration run by user; merged to main (Vercel success) and OTA to preview | 328eeaa
-- 2026-12-06 19:28 | rev-77 | Credit cards: Now tiles and account proof now in 'owed' terms (payment lowers it); pending transfer pairs are one card on web+phone; web vs phone review (by reading code, not using apps): phone lacks receive QR, diagnostics viewer, future-years ladder and compare on Budget, read-only Inbox detail; 755 web / 200 phone tests; Vercel success; not published | 1cf9f63
-- 2026-12-06 19:44 | rev-77 | Card payment: marking an item with the 'Credit card payment' category saved only one side (card untouched); category no longer offered or suggested, confirm/edit refuse it and say to use Transfer with the card as other account; real 'doubling' not reproduced; Now/account proof in owed terms; pending transfer pairs one card; 755 web / 203 phone; Vercel success | f1904e4
-- 2026-12-06 19:46 | rev-77 | Published: merged to main (Vercel success) and OTA to preview | 91460b8
+- 2026-12-08 14:06 | mockups | Round 2 in docs/mockups/round2/index.html: 41 sheets before/after, card billing with multiple payments + settings, reminders as notifications, History with pie charts, Loans. No app code changed | -
+- 2026-12-08 14:16 | mockups | Screens approved; phone reminders use a bell icon. Sheets/pop-ups to be redone from the production UI (screenshots kept in gitignored .private/) | -
+- 2026-12-08 14:38 | mockups | Compared 18 real web pop-ups with targeted suggestions in .private/prod-ui/compare.html (gitignored, has real data). Web pop-ups are right drawers or centred dialogs; many editors are in-page. Phone sheets not yet checked against the device | -
+- 2026-12-08 14:47 | mockups | Pop-ups round 3 in .private/prod-ui/compare.html: app identity + round 2 elements, every field and 26 conditional states | -
+- 2026-12-08 15:08 | mockups | UI rules saved (docs/ui/README.md, AGENTS.md, memory); screenshot inventory scripts/ui-inventory.mjs (59 pictures in .private/ui-inventory); action/feedback inventory docs/ui/actions.md + docs/mockups/round2/feedback.html; pop-ups updated (compact account picker, separate not-spending block, underlined amounts, input styles board) | -
+- 2026-12-08 15:21 | mockups | Approved: loading/feedback states; most pop-ups. Not yet: account selection and transfer/refund/payback pickers. Asked: more text/dropdown styles with microanimations (loves stepper + underlined input); full bill splitting engine mockups (in expense split + a separate screen) | -
+- 2026-12-08 15:24 | mockups | docs/mockups/round3: account/type pickers, text+dropdown styles with microanimations, working bill splitter prototype (engine.js rules tested) inside Quick add, own screen and phone | -
+- 2026-12-08 15:38 | mockups | Round 3 feedback: splitter stays inside Quick add/Inbox edit (no own screen); better people presentation on items; flat service charge amount option. Card stack account picker (hover lift+tilt like pulling a folder) and sliding type switch chosen. Inputs: underline liked but NOT the standard yet, explore others; keep shake check, notched outline, icon style only where it fits, other text/amount styles; drop fill-in-sentence. Dropdowns liked: underline, growing pill, wheel, sliding switch | -
+- 2026-12-08 15:43 | mockups | User: no tracking of money you owe others; Quick add gets the type switch; proceed with final mockup revision | -
+- 2026-12-08 15:45 | mockups | Final revision in docs/mockups/final: six pop-ups with card stack, type switch and in-sheet splitter (new people view, percent or flat service charge); controls page to choose the standard text field. Today-vs-final copy in .private/final | -
+- 2026-12-08 16:02 | mockups | Chosen standards applied to final mockups: notched field with pressed-well type (incl. check-and-shake), growing pill with header as the only dropdown, more space around the card stack. Recorded in docs/ui/README.md | -
+- 2026-12-08 16:06 | mockups | Final mockups approved. User: group slices to lessen gates -> two gates: rev-83 screens, rev-84 pop-ups+splitter+feedback | -
+- 2026-12-08 16:09 | ui-rules | User: UI inventory is taken while building, with made-up data only (added to global CLAUDE.md). rev-83/84 must produce docs/ui/inventory from a sample-data instance; production captures in .private are not the inventory | -
+- 2026-12-08 16:12 | ui-rules | Deleted the real-data screenshots (.private/final, prod-ui, ui-inventory and temp copies); none were ever committed | -
+- 2026-12-08 16:14 | rev-83 | User approved running without gates: finish all revisions, merge, publish, delete revision branches | -
+- 2026-12-08 16:31 | rev-83 | Loans, History, card billing/settings, reminders; new splitter engine; sample-data screenshot inventory docs/ui/inventory (52 pictures, no page errors); all checks pass; migration 20261231000500_card_reminders.sql to run | d9b93cd
 
 ## 4. Open questions
 
@@ -98,7 +97,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 16,601,794 | 1,280,798,248 | 4,898,067 |  |
+| **Cumulative** | 7,258,975 | 31,049,875 | 1,080,913 | 18,116,502 | 1,388,540,803 | 5,498,764 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -189,6 +188,15 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 75 Grab receipt | 0 | 0 | 0 | 914,270 | 54,570,956 | 169,743 |  |
 | Rev 76 write off loans | 0 | 0 | 0 | 17,787 | 2,453,301 | 4,921 |  |
 | Rev 77 cards and transfers | 0 | 0 | 0 | 889,634 | 18,882,504 | 32,003 |  |
+| rev-78 | 78,166 | 670,927 | 16,290 | 73,631 | 1,867,592 | 23,285 |  |
+| rev-79 | 59,796 | 319,201 | 15,528 | 61,542 | 1,388,081 | 26,053 |  |
+| rev-80 | 5,578 | 12,964 | 666 | 38,995 | 1,748,355 | 10,746 |  |
+| rev-81 | 5,759 | 12,972 | 856 | 2,141 | 481,112 | 1,359 |  |
+| rev-82 | 6,015 | 12,943 | 1,142 | 6,484 | 979,329 | 3,739 |  |
+| mockups round 2 | 144,828 | 1,583,057 | 36,868 | 79,643 | 4,139,827 | 39,586 |  |
+| mockups round 4 | 0 | 0 | 0 | 53,277 | 3,747,833 | 19,266 |  |
+| mockups final | 0 | 0 | 0 | 42,006 | 2,728,700 | 3,463 |  |
+| rev-83 | 89,350 | 486,176 | 15,568 | 795,949 | 36,919,269 | 263,213 |  |
 
 <!-- END SUMMARY -->
 
@@ -196,10 +204,12 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 ## Slice plan
 
-Batch 5 (notes in docs/BATCH-5-notes.md, 2026-11-25). Decisions: necessary deductions = tax, SSS, PhilHealth, Pag-IBIG, SSS PenBoost; HMO / savings plan / other stay subtracted from take-home as now, shown in their own payslip section, plus a read-only "from your payslip" card on Budget (not part of the planned total); chart defaults to "saved so far" (never drops) with a balance switch; pay checklist gets mockups first.
-- rev-40 (one gate): (6) prompt when deselecting a usual RTO day (Wants / pool / savings); (7) hide the Transfer category and Transfers group everywhere, add an Inbox "Transfer" button; (4) SSS and Pag-IBIG from the official rules, shown as real values on web and phone; (9) Forecast chart default "saved so far" + balance switch; (2) late transfer emails attach to the existing Inbox item; (5) payslip deduction sections + Budget read-only card; (8) savings plan shown per fund in Forecast and Funds page; (1) Wants in Planned vs spent once the user says how Wants lines are set up (picker saved list? percent/rest lines? feeds-savings group?).
-- rev-41: pay checklist MOCKUPS (web + phone): per-cutoff checklist grouped by wallet with wallet totals, like the sheet's To Transfer tab.
-- rev-42: pay checklist build per the rev-41 choice.
+Approved scope 2026-12-08 (web + phone; reminders in-app only, no phone notifications)
+- rev-78 Split a bill: split a new or already captured expense by people/amounts; only my share counts in spend, envelopes and daily; others' shares are owed to me via lending (repayment is not income); account/card balance moves by the full amount.
+- rev-79 Cards setup + billing period: edit limit, statement day, due day; per period (current and past) spent, paid, remaining.
+- rev-80 Card reminders on Now: statement and due dates; new period started (best time to buy); warn at a set % of limit; near limit, remind to hold full payment until the statement is out, then pay in full by the due date; spend target progress.
+- rev-81 Past months: spending per month by category.
+- rev-82 Wants breakdown by category; fix double count when a Wants category has its own budget line.
 
 ## Decisions & architecture
 
@@ -236,6 +246,26 @@ Mobile (planned): cd mobile; npm install; npx expo start (dev client); npm test 
 Web tests (Windows): start from `cd "D:/projects/badyet"` with a capital D. With a lower-case drive letter, Vitest 4 loads twice and every file fails with "Cannot read properties of undefined (reading 'config')".
 
 ## Slice handoffs (what the user does after each slice)
+
+AFTER REV-78..82: what you do now
+1. Get the code:   branch rev/82-wants-breakdown holds all five (pushed; Vercel preview passed). Not merged
+2. Install deps:   no new deps
+3. Database:       run supabase/migrations/20261231000400_card_goals.sql in the Supabase SQL editor (adds 3 columns only; rollback is in the file)
+4. Config:         none
+5. Start the app:  Vercel preview of the branch, or npm run dev -> http://localhost:3000
+6. Check these:    docs/mockups/v13-splits-cards.html; split a 3000 bill; card settings and billing periods; card reminders on Now; Past months; Wants breakdown
+7. Known limits:   none of it clicked through in a running app; billing history only goes back to what the app has recorded; spend target "from" date is reset by hand each card year; split limits as noted for rev-78
+Reply: Approve / Request changes / Pause
+
+AFTER REV-78: what you do now
+1. Get the code:   branch rev/78-split-bill (pushed; Vercel preview passed). Merge to main + phone update after you approve
+2. Install deps:   no new deps
+3. Database:       no DB changes
+4. Config:         none
+5. Start the app:  Vercel preview of the branch, or npm run dev -> http://localhost:3000
+6. Check these:    Quick add 3000, Split this bill, 2 people -> Now counts 1000, account down 3000, Lending shows 2 x 1000; split a captured expense from Inbox edit; file a repayment as Loan payback (not income)
+7. Known limits:   phone split on add needs a connection (else split later from Inbox); no one-tap unsplit (remove the share on Lending, then file it again from Inbox); a late second bank message for the same payment might show again (not tested)
+Reply: Approve / Request changes / Pause
 
 AFTER REV-42: what you do now
 1. Get the code:   git fetch && git checkout rev/42-pay-checklist   (merge to main after you approve)

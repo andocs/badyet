@@ -1,0 +1,21 @@
+/* History (docs/mockups/round2/history.html). */
+.v13 .v-hmonth{min-width:130px;text-align:center}
+.v13 .v-hstep .v-iconbtn:disabled{opacity:.4;cursor:default}
+.v13 .v-hrange{width:100%;max-width:480px}
+.v13 .v-hpills{gap:8px;margin-top:6px}
+.v13 .v-hpills .v-pill{white-space:normal}
+.v13 .v-hgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));align-items:start}
+.v13 .v-hdonut{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.v13 .v-hdonut svg{flex:none}
+.v13 .v-hdonut text{font:700 11px var(--font-body),sans-serif;fill:var(--muted)}
+.v13 .v-hdonut text.v-hcentre{font:800 19px var(--font-display),sans-serif;fill:var(--ink)}
+.v13 .v-hlegend{display:flex;flex-direction:column;gap:2px;font-size:13px;flex:1;min-width:170px}
+.v13 .v-hlegend>*{display:flex;align-items:center;gap:8px;min-height:28px;padding:2px 6px;border-radius:8px}
+.v13 .v-hlegend>button{border:0;background:none;text-align:left;cursor:pointer;min-height:36px}
+.v13 .v-hlegend>button:hover{background:var(--soft)}
+.v13 .v-hlegend>button[aria-expanded=true]{background:var(--tint);color:var(--accent-text)}
+.v13 .v-hlegend i{width:10px;height:10px;border-radius:3px;flex:none}
+.v13 .v-hlegend span{flex:1;min-width:0}
+.v13 .v-hchart{width:100%;max-width:560px;height:auto;display:block;overflow:visible}
+.v13 .v-hchart text{font:700 11px var(--font-body),sans-serif;fill:var(--muted)}
+.v13 .v-hchart text.v-hvalue{font-weight:800;fill:var(--ink)}

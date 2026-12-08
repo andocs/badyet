@@ -50,7 +50,7 @@ export function Pick({ label, value, options, placeholder = "Pick one", disabled
           {options.map((o, i) => (
             <div key={o.value} role="presentation" style={{ display: "contents" }}>
               {o.group && o.group !== options[i - 1]?.group ? <div className="v-pkg" role="presentation">{o.group}</div> : null}
-              <button type="button" role="option" aria-selected={o.value === value} className="v-pko" onClick={() => { setOpen(false); if (o.value !== value) onChange(o.value); }}>
+              <button type="button" role="option" aria-selected={o.value === value} className="v-pko" style={{ "--i": Math.min(i, 8) } as React.CSSProperties} onClick={() => { setOpen(false); if (o.value !== value) onChange(o.value); }}>
                 <span>{o.label}</span>
                 {o.value === value ? <V13Icon name="check" /> : null}
               </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { confirmAsRefund, confirmTransaction, ignoreTransaction, notARefund, splitPair } from "@/app/(v13)/inbox/actions";
 import { canSplit, mergeTransfers } from "@/lib/inbox/transfer-rows";
 import { useConfirm, useToast } from "./feedback";
@@ -20,9 +20,11 @@ import { manilaDate } from "@/lib/now/summary";
 import { HeldCaptureCard, type HeldCapture } from "./held-capture-card";
 import { InboxEditForm } from "./inbox-edit";
 import { V13Icon } from "./icons";
+import { CardStack, type StackAccount } from "./kit/card-stack";
+import { SlideSwitch } from "./kit/slide-switch";
 import { Money } from "./money";
 import { Pick } from "./pick";
-import { DatePicker } from "./pickers";
+import { Band, Chips, DueChips, fromText, SheetHead, SwitchRow, TYPE_ICONS } from "./split/parts";
 
 export interface InboxTxn {
   id: string;
@@ -55,24 +57,16 @@ export interface InboxTxn {
 
 interface Category { id: string; name: string }
 
+/** How a waiting item is being filed. "loan" is Lending for money out and Payback for money in. */
+type Type = "normal" | "transfer" | "refund" | "loan";
+
 const when = (iso: string, today: IsoDate) => `${relativeDay(manilaDate(iso), today)} ${timeLabel(iso)}`;
 
 /**
  * Inbox. Phones show one list at a time (All activity or To check); desktop shows To check as wide cards with All activity beside it.
  * Nothing moves a balance until it is confirmed, and "Not mine" ignores a row for good.
  */
-type Change = { type: "confirm"; id: string; categoryId: string | null; categoryName: string | null } | { type: "ignore"; id: string };
-
-export function InboxView({ txns: txnsIn, categories, held, accounts, today, bills, lending, refunds }: { txns: InboxTxn[]; categories: Category[]; held: HeldCapture[]; accounts: { id: string; name: string }[]; today: IsoDate; bills: { id: string; name: string }[]; lending: { lend: LendContext; open: Loan[]; loans: Loan[] } | null; refunds: RefundData }) {
-  // A confirmed row leaves To check and an ignored row disappears the moment you tap; the server catches up in the background.
-  const [txns, apply] = useOptimistic(txnsIn, (cur, c: Change) =>
-    {
-      // Both sides of a transfer answer together.
-      const mine = cur.find((t) => t.id === c.id);
-      const ids = new Set([c.id, ...(mine?.kind === "transfer" && mine.peerId ? [mine.peerId] : [])]);
-      return c.type === "ignore" ? cur.filter((t) => !ids.has(t.id)) : cur.map((t) => (ids.has(t.id) ? { ...t, status: "confirmed" as const, categoryId: c.categoryId, categoryName: c.categoryName } : t));
-    },
-  );
+export function InboxView({ txns, categories, held, accounts, cards, today, bills, lending, refunds }: { txns: InboxTxn[]; categories: Category[]; held: HeldCapture[]; accounts: { id: string; name: string }[]; cards: StackAccount[]; today: IsoDate; bills: { id: string; name: string }[]; lending: { lend: LendContext; open: Loan[]; loans: Loan[] } | null; refunds: RefundData }) {
   // The two sides of a transfer are one card, as they are one row in All activity.
   const pending = mergeTransfers(txns.filter((t) => t.status === "pending")).map((r) => ({ ...r.t, paired: r.into }));
   // Captures no account has claimed sit in the same list, among the others by time.
@@ -89,6 +83,8 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
   const [billPicks, setBillPicks] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Rows being saved stay where they are, dimmed, until the server answers.
+  const [busy, setBusy] = useState<Record<string, "confirm" | "ignore" | undefined>>({});
   const [, startTransition] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null);
   // The clock, so a transfer wait ends on screen without a reload. Until it first ticks, the server's view of the wait stands.
@@ -99,13 +95,13 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     const timer = setInterval(tick, 15_000);
     return () => { clearTimeout(first); clearInterval(timer); };
   }, []);
-  // "Transfer" is a button, not a category: a move between your own accounts.
+  // A transfer is a type, not a category: a move between your own accounts.
   const [asT, setAsT] = useState<Record<string, boolean>>({});
   // With Transfer picked: the account on the other side, when only this side sent a message.
   const [others, setOthers] = useState<Record<string, string>>({});
   const holding = (t: InboxTxn) => t.holdUntil !== null && Date.parse(t.holdUntil) > nowMs;
 
-  // Lending: money out can be "Lending", money in can be a "Loan payback", and a transfer can go to "Others".
+  // Lending: money out can be "Lending", money in can be a "Payback", and a transfer can go to "Others".
   const [loanMode, setLoanMode] = useState<Record<string, boolean>>({});
   const [drafts, setDrafts] = useState<Record<string, LendDraft>>({});
   const [paying, setPaying] = useState<Record<string, string>>({});
@@ -128,7 +124,6 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
   const open = txns.find((t) => t.id === openId) ?? null;
   const pick = (t: InboxTxn) => (t.id in picks ? picks[t.id]! : t.categoryId);
   const ruleOn = (t: InboxTxn) => (t.id in rules ? rules[t.id]! : t.guess === "rule");
-  // While a transfer-looking item waits for its other side, it can only be filed as a Transfer.
   // Refunds: money in can give back a purchase, one still waiting here included.
   const [refundOn, setRefundOn] = useState<Record<string, boolean>>({});
   const [bought, setBought] = useState<Record<string, string>>({});
@@ -140,6 +135,13 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     const id = t.id in bought ? bought[t.id]! : (likelyRefund(itemOf(t), refunds.purchases)?.id ?? NO_PURCHASE);
     return refunds.purchases.find((p) => p.id === id) ?? null;
   };
+  const typeOf = (t: InboxTxn): Type => (loanMode[t.id] ? "loan" : isAsT(t) ? "transfer" : refunding(t) ? "refund" : "normal");
+  const setType = (t: InboxTxn, type: Type) => {
+    setAsT((m) => ({ ...m, [t.id]: type === "transfer" }));
+    setLoanMode((m) => ({ ...m, [t.id]: type === "loan" }));
+    setRefundOn((m) => ({ ...m, [t.id]: type === "refund" }));
+  };
+  // While a transfer-looking item waits for its other side, it can only be filed as a Transfer.
   const canConfirm = (t: InboxTxn) => {
     if (refunding(t)) return !needsCategory(t.amount, purchaseOf(t)) || pick(t) !== null;
     if (lendingIt(t)) return draftOf(t).borrower.trim() !== "" && draftOf(t).dueOn !== "";
@@ -152,33 +154,33 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
   };
   const confirmLabel = (t: InboxTxn) => (refunding(t) ? "Confirm refund" : lendingIt(t) ? "Confirm loan" : payingBack(t) ? "Confirm payback" : t.kind === "transfer" ? "Confirm transfer" : "Confirm");
   /** The save request for whichever way the item is being filed. */
-  const saveRequest = (t: InboxTxn): { categoryId: string | null; run: () => Promise<{ error?: string }> } => {
+  const saveRequest = (t: InboxTxn): (() => Promise<{ error?: string }>) => {
     const note = notes[t.id] ?? t.note ?? "";
     if (refunding(t)) {
       const purchase = purchaseOf(t);
       const categoryId = purchase?.categoryId ?? (needsCategory(t.amount, purchase) ? pick(t) : null);
-      return { categoryId, run: () => confirmAsRefund({ txnId: t.id, purchaseId: purchase?.id ?? null, categoryId, note }) };
+      return () => confirmAsRefund({ txnId: t.id, purchaseId: purchase?.id ?? null, categoryId, note });
     }
     if (lendingIt(t)) {
       const d = draftOf(t);
-      return { categoryId: null, run: () => lendMoney({ txnId: t.id, borrower: d.borrower, dueOn: d.dueOn, from: sourceOfKey(d.fromKey), note }) };
+      return () => lendMoney({ txnId: t.id, borrower: d.borrower, dueOn: d.dueOn, from: sourceOfKey(d.fromKey), note });
     }
     if (payingBack(t)) {
       const loan = loanFor(t);
-      return { categoryId: null, run: () => paybackLoan({ loanId: loan.id, txnId: t.id, nextDue: t.amount < outstandingOf(loan) ? restDue(t) : null }) };
+      const nextDue = t.amount < outstandingOf(loan) ? restDue(t) : null;
+      return () => paybackLoan({ loanId: loan.id, txnId: t.id, nextDue });
     }
     if (toOthers(t)) {
       const what = whats[t.id]!;
       const d = draftOf(t);
       const categoryId = what === "spending" ? pick(t) : null;
-      return { categoryId, run: () => confirmToOthers({ txnId: t.id, note, owner: ownerOf(t), what, dueOn: d.dueOn, categoryId, from: sourceOfKey(what === "spending" ? NO_SOURCE : d.fromKey) }) };
+      return () => confirmToOthers({ txnId: t.id, note, owner: ownerOf(t), what, dueOn: d.dueOn, categoryId, from: sourceOfKey(what === "spending" ? NO_SOURCE : d.fromKey) });
     }
     const asTransfer = isAsT(t);
     const categoryId = asTransfer ? null : pick(t);
     const otherAccountId = asTransfer && otherOf(t) !== "others" ? otherOf(t) || null : null;
-    return { categoryId, run: () => confirmTransaction({ id: t.id, categoryId, rule: ruleOn(t), note, billId: billPicks[t.id] || null, asTransfer, otherAccountId }) };
+    return () => confirmTransaction({ id: t.id, categoryId, rule: ruleOn(t), note, billId: billPicks[t.id] || null, asTransfer, otherAccountId });
   };
-
 
   const ask = useConfirm();
   const toast = useToast();
@@ -203,74 +205,102 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     setEditing(false);
     setOpenId(null);
   }
-  function confirm(t: InboxTxn) {
+  /** Confirm or Not mine: the row waits, then a message says what happened. */
+  function act(t: InboxTxn, how: "confirm" | "ignore", run: () => Promise<{ error?: string }>, done: string) {
     setError(null);
+    closeDetail();
+    setBusy((b) => ({ ...b, [t.id]: how }));
     startTransition(async () => {
-      const { categoryId, run } = saveRequest(t);
-      apply({ type: "confirm", id: t.id, categoryId, categoryName: categories.find((c) => c.id === categoryId)?.name ?? null });
-      closeDetail();
-      const r = await run();
-      if (r.error) setError(r.error);
+      let failed: string | undefined;
+      try {
+        failed = (await run()).error;
+      } catch {
+        failed = "Could not save that.";
+      }
+      startTransition(() => setBusy((b) => ({ ...b, [t.id]: undefined })));
+      // Some messages say part of it was saved: those are not "still to check".
+      if (failed) toast(/^Confirmed|was saved/.test(failed) ? failed : `${failed} ${t.who} is still to check.`, "bad");
+      else toast(done);
     });
   }
-  function ignore(t: InboxTxn) {
-    setError(null);
-    startTransition(async () => {
-      apply({ type: "ignore", id: t.id });
-      closeDetail();
-      const r = await ignoreTransaction(t.id);
-      if (r.error) setError(r.error);
-    });
-  }
+  const confirm = (t: InboxTxn) => act(t, "confirm", saveRequest(t), `Confirmed ${t.who}`);
+  const ignore = (t: InboxTxn) => act(t, "ignore", () => ignoreTransaction(t.id), `${t.who} ignored`);
+  const confirmText = (t: InboxTxn) => (busy[t.id] === "confirm" ? <><span className="v-spin" aria-hidden="true" />Confirming…</> : confirmLabel(t));
+  const ignoreText = (t: InboxTxn) => (busy[t.id] === "ignore" ? <><span className="v-spin" aria-hidden="true" />Ignoring…</> : "Not mine");
 
-  const chips = (t: InboxTxn) => (
+  const spendable = categories.filter((c) => c.name !== "Credit card payment");
+  const typeSwitch = (t: InboxTxn) => (
+    <SlideSwitch
+      label={`Type for ${t.who}`}
+      value={typeOf(t)}
+      onChange={(v) => setType(t, v as Type)}
+      options={[
+        { value: "normal", label: t.amount < 0 ? "Spend" : "Income", icon: TYPE_ICONS.spend },
+        { value: "transfer", label: "Transfer", icon: TYPE_ICONS.transfer },
+        ...(canRefund(t) ? [{ value: "refund", label: "Refund", icon: TYPE_ICONS.refund }] : []),
+        ...(lending && (t.amount < 0 || openLoans.length > 0) ? [{ value: "loan", label: t.amount < 0 ? "Lending" : "Payback", icon: TYPE_ICONS.payback }] : []),
+      ]}
+    />
+  );
+  /** The type switch and the part below it, which changes with the type. Categories never sit among the types. */
+  const filing = (t: InboxTxn) => (
     <>
-    <div className="v-cats" role="group" aria-label={`Category for ${t.who}`}>
-      <button type="button" aria-pressed={isAsT(t)} onClick={() => { setAsT((a) => ({ ...a, [t.id]: !isAsT(t) })); setLoanMode((m) => ({ ...m, [t.id]: false })); setRefundOn((m) => ({ ...m, [t.id]: false })); }}>↔ Transfer</button>
-      {canRefund(t) ? (
-        <button type="button" aria-pressed={refunding(t)} onClick={() => { setRefundOn((m) => ({ ...m, [t.id]: !refunding(t) })); setAsT((a) => ({ ...a, [t.id]: false })); setLoanMode((m) => ({ ...m, [t.id]: false })); }}>Refund</button>
-      ) : null}
-      {lending && (t.amount < 0 || openLoans.length > 0) ? (
-        <button type="button" aria-pressed={loanMode[t.id] === true} onClick={() => { setLoanMode((m) => ({ ...m, [t.id]: !m[t.id] })); setAsT((a) => ({ ...a, [t.id]: false })); }}>{t.amount < 0 ? "Lending" : "Loan payback"}</button>
-      ) : null}
-      {categories.map((c) => (
-        <button key={c.id} type="button" aria-pressed={!isAsT(t) && !loanMode[t.id] && !refunding(t) && pick(t) === c.id} onClick={() => { setAsT((a) => ({ ...a, [t.id]: false })); setLoanMode((m) => ({ ...m, [t.id]: false })); setRefundOn((m) => ({ ...m, [t.id]: false })); setPicks((p) => ({ ...p, [t.id]: c.id })); }}>
-          {c.name}
-        </button>
-      ))}
-    </div>
-    {isAsT(t) ? (
-      <div className="v-field">
-        {t.amount < 0 ? "Other account (where it arrived)" : "Other account (where it came from)"}
-        <Pick label={t.amount < 0 ? "Other account (where it arrived: the card, for a card payment)" : "Other account (where it came from)"} value={otherOf(t)} onChange={(v) => setOthers((o) => ({ ...o, [t.id]: v }))} options={[{ value: "", label: "Only this side" }, ...accounts.filter((a) => a.id !== t.accountId).map((a) => ({ value: a.id, label: a.name })), ...(lending && t.amount < 0 ? [{ value: "others", label: "Others (someone else's account)" }] : [])]} />
-        {otherOf(t) === "others" ? null : <span className="v-xs" style={{ fontWeight: 500 }}>Pick one to add the other side too, if it did not send its own message.</span>}
+      {typeSwitch(t)}
+      <div key={typeOf(t)} className="v-qpanel">
+        {typeOf(t) === "normal" ? (
+          <div className="v-field">
+            <span className="v-flab">Category</span>
+            <Chips label={`Category for ${t.who}`} value={pick(t)} onPick={(v) => setPicks((p) => ({ ...p, [t.id]: v }))} options={categories.map((c) => ({ value: c.id, label: c.name }))} />
+          </div>
+        ) : null}
+        {isAsT(t) ? transferFields(t) : null}
+        {refunding(t) ? refundFields(t) : null}
+        {lendingIt(t) ? <LendFields ctx={lending!.lend} draft={draftOf(t)} onChange={(d) => setDrafts((x) => ({ ...x, [t.id]: d }))} amount={Math.abs(t.amount)} /> : null}
+        {payingBack(t) ? paybackFields(t) : null}
       </div>
-    ) : null}
-    {refunding(t) ? refundFields(t) : null}
-    {toOthers(t) ? othersFields(t) : null}
-    {lendingIt(t) ? <LendFields ctx={lending!.lend} draft={draftOf(t)} onChange={(d) => setDrafts((x) => ({ ...x, [t.id]: d }))} amount={Math.abs(t.amount)} /> : null}
-    {payingBack(t) ? paybackFields(t) : null}
     </>
   );
+  const transferFields = (t: InboxTxn) => {
+    const other = otherOf(t);
+    return (
+      <>
+        <CardStack
+          label={t.amount < 0 ? "Other account (the card, for a card payment)" : "Other account (where it came from)"}
+          noneLabel="Only this side"
+          value={other === "others" ? "" : other}
+          onChange={(v) => setOthers((o) => ({ ...o, [t.id]: v }))}
+          accounts={cards.filter((a) => a.id !== t.accountId)}
+        />
+        {lending && t.amount < 0 ? (
+          <div className="v-field">
+            <span className="v-flab">Or someone else&apos;s account</span>
+            <Chips label="Someone else's account" value={other === "others" ? "others" : "no"} onPick={(v) => setOthers((o) => ({ ...o, [t.id]: v === "others" ? "others" : "" }))} options={[{ value: "no", label: "Not this" }, { value: "others", label: "Others (someone else's account)" }]} />
+          </div>
+        ) : null}
+        {other === "others" ? null : <div className="v-xs v-muted">Pick one to add the other side too, if it did not send its own message.</div>}
+        {toOthers(t) ? othersFields(t) : null}
+      </>
+    );
+  };
   const refundFields = (t: InboxTxn) => {
     const purchase = purchaseOf(t);
     const names = new Map(categories.map((c) => [c.id, c.name]));
     const asks = needsCategory(t.amount, purchase);
     const categoryName = names.get(purchase?.categoryId ?? pick(t) ?? "") ?? null;
     return (
-      <div className="v-stack" style={{ gap: 10 }}>
+      <>
         <div className="v-field">
-          Which purchase is it for?
+          <span className="v-flab">Which purchase is it for?</span>
           <Pick label="Which purchase is it for?" value={purchase?.id ?? NO_PURCHASE} onChange={(v) => setBought((b) => ({ ...b, [t.id]: v }))} options={purchaseOptions(itemOf(t), refunds, names, today, purchase).map((o) => ({ value: o.key, label: o.label }))} />
         </div>
         {asks ? (
           <div className="v-field">
-            {purchase ? "Category the purchase counts in" : "Money goes back to"}
-            <Pick label="Category" value={pick(t)} placeholder="Pick a category" onChange={(v) => setPicks((p) => ({ ...p, [t.id]: v }))} options={categories.filter((c) => c.name !== "Credit card payment").map((c) => ({ value: c.id, label: c.name }))} />
+            <span className="v-flab">{purchase ? "Category the purchase counts in" : "Money goes back to"}</span>
+            <Pick label="Category" value={pick(t)} placeholder="Pick a category" onChange={(v) => setPicks((p) => ({ ...p, [t.id]: v }))} options={spendable.map((c) => ({ value: c.id, label: c.name }))} />
           </div>
         ) : null}
-        <div className="v-testbox"><div className="v-lab">What changes</div><div className="v-sm">{refundEffect(t.amount, purchase, categoryName)}</div></div>
-      </div>
+        <div className="v-okb">{refundEffect(t.amount, purchase, categoryName)}</div>
+      </>
     );
   };
   const othersFields = (t: InboxTxn) => {
@@ -279,60 +309,79 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     const setDraft = (d: LendDraft) => setDrafts((x) => ({ ...x, [t.id]: d }));
     const spendName = categories.find((c) => c.id === pick(t))?.name;
     return (
-      <div className="v-stack" style={{ gap: 10 }}>
-        <label className="v-field">Whose account is it?<input value={ownerOf(t)} maxLength={80} placeholder="Name, bank and last digits" onChange={(e) => setOwners((o) => ({ ...o, [t.id]: e.target.value }))} /></label>
+      <>
+        <label className="v-field"><span className="v-flab">Whose account is it?</span><input value={ownerOf(t)} maxLength={80} placeholder="Name, bank and last digits" onChange={(e) => setOwners((o) => ({ ...o, [t.id]: e.target.value }))} /></label>
         <div className="v-field">
-          What is this?
-          <div className="v-seg" role="group" aria-label="What is this" style={{ alignSelf: "flex-start" }}>
-            {([["loan", "A loan"], ["spending", "Spending"], ["none", "Not spending"]] as const).map(([value, text]) => (
-              <button key={value} type="button" aria-pressed={what === value} onClick={() => setWhats((w) => ({ ...w, [t.id]: value }))}>{text}</button>
-            ))}
-          </div>
+          <span className="v-flab">What is this money?</span>
+          <Chips label="What is this money" value={what ?? null} onPick={(v) => setWhats((w) => ({ ...w, [t.id]: v as OtherWhat }))} options={[{ value: "loan", label: "A loan" }, { value: "spending", label: "Spending" }, { value: "none", label: "Neither" }]} />
         </div>
         {what === "loan" ? <LendFields ctx={lending!.lend} draft={{ ...draft, borrower: ownerOf(t) }} onChange={setDraft} amount={Math.abs(t.amount)} askWho={false} /> : null}
         {what === "spending" ? (
           <div className="v-field">
-            Counts against
-            <Pick label="Counts against" value={pick(t)} placeholder="Pick a category" onChange={(v) => setPicks((p) => ({ ...p, [t.id]: v }))} options={categories.filter((c) => c.name !== "Credit card payment").map((c) => ({ value: c.id, label: c.name }))} />
+            <span className="v-flab">Counts against</span>
+            <Pick label="Counts against" value={pick(t)} placeholder="Pick a category" onChange={(v) => setPicks((p) => ({ ...p, [t.id]: v }))} options={spendable.map((c) => ({ value: c.id, label: c.name }))} />
             {spendName ? <span className="v-xs" style={{ fontWeight: 500 }}>{pesoText(t.amount)} counts as spending in {spendName}.</span> : null}
           </div>
         ) : null}
-        {what === "none" ? <SourceSelect ctx={lending!.lend} value={draft.fromKey} onChange={(fromKey) => setDraft({ ...draft, fromKey })} label="Take it from (optional)" /> : null}
-      </div>
+        {what === "none" ? <SourceSelect ctx={lending!.lend} value={draft.fromKey} onChange={(fromKey) => setDraft({ ...draft, fromKey })} label="Taken from (optional)" /> : null}
+      </>
     );
   };
   const paybackFields = (t: InboxTxn) => {
     const loan = loanFor(t);
     const owed = outstandingOf(loan);
     return (
-      <div className="v-stack" style={{ gap: 10 }}>
+      <>
         <div className="v-field">
-          Whose payback?
+          <span className="v-flab">Whose payback?</span>
           <Pick label="Whose payback?" value={loan.id} onChange={(v) => setPaying((p) => ({ ...p, [t.id]: v }))} options={openLoans.map((l) => ({ value: l.id, label: `${l.borrower} · ${pesoText(outstandingOf(l))} owed, due ${shortDate(l.dueOn)}` }))} />
         </div>
-        {t.amount < owed ? <div className="v-field">When will the other {pesoText(owed - t.amount)} come?<DatePicker label="When the rest will come" value={restDue(t)} min={lending!.lend.today} onChange={(v) => setRest((r) => ({ ...r, [t.id]: v }))} /></div> : null}
-        {t.amount > owed
-          ? <p className="v-flag v-bad" style={{ margin: 0 }}>This is more than {loan.borrower} still owes ({pesoText(owed)}).</p>
-          : <div className="v-testbox"><div className="v-sm">{paybackEffect(loan.from, t.amount, owed, loan.borrower, t.amount < owed ? restDue(t) : null)}</div></div>}
-      </div>
+        {t.amount > owed ? (
+          <p className="v-flag v-bad" style={{ margin: 0 }}>This is more than {loan.borrower} still owes ({pesoText(owed)}).</p>
+        ) : (
+          <>
+            <dl className="v-kv v-calc">
+              <dt>Paid now</dt><dd className="v-num">{pesoText(t.amount)}</dd>
+              <dt>Still owed</dt><dd className="v-num">{pesoText(owed - t.amount)}</dd>
+            </dl>
+            {t.amount < owed ? <DueChips label="When will the rest come?" value={restDue(t)} today={lending!.lend.today} paydays={lending!.lend.paydays} onChange={(v) => setRest((r) => ({ ...r, [t.id]: v }))} /> : null}
+            <div className="v-okb">{paybackEffect(loan.from, t.amount, owed, loan.borrower, t.amount < owed ? restDue(t) : null)}</div>
+          </>
+        )}
+      </>
     );
   };
-  /** true while the item is being filed as lending: the category hints do not apply then. */
+  /** true while the item is being filed as something the category hints do not apply to. */
   const special = (t: InboxTxn) => loanMode[t.id] === true || toOthers(t) || refunding(t);
   const guessLine = (t: InboxTxn) =>
-    special(t) ? null : t.guess === "rule" && pick(t) === t.categoryId ? (
+    typeOf(t) !== "normal" ? null : t.guess === "rule" && pick(t) === t.categoryId ? (
       <div className="v-guess v-pos">Auto-picked by your rule: {t.who} is {t.categoryName}</div>
     ) : t.guess === "history" && pick(t) === t.categoryId ? (
       <div className="v-guess v-muted">Best guess from past purchases</div>
     ) : pick(t) === null ? (
       <div className="v-guess v-warnt">No guess yet. Pick one and it will be remembered.</div>
     ) : null;
-  const ruleRow = (t: InboxTxn) => (
-    <label className="v-row" style={{ gap: 10 }}>
-      <button type="button" className="v-sw" role="switch" aria-checked={ruleOn(t)} aria-label={`Always put ${t.who} under this category`} onClick={() => setRules((r) => ({ ...r, [t.id]: !ruleOn(t) }))} />
-      <span className="v-sm">Always put {t.who} here</span>
-    </label>
-  );
+  const ruleRow = (t: InboxTxn) =>
+    typeOf(t) === "normal" ? (
+      <SwitchRow title={`Always put ${t.who} here`} hint="Makes a rule from your choice" label={`Always put ${t.who} under this category`} on={ruleOn(t)} onToggle={() => setRules((r) => ({ ...r, [t.id]: !ruleOn(t) }))} />
+    ) : null;
+  /** One line under the sheet: what confirming will do, or what is still missing. */
+  const footLine = (t: InboxTxn) => {
+    const amount = pesoText(t.amount);
+    if (!canConfirm(t)) {
+      if (toOthers(t)) return "Say whose account it is and what the money is.";
+      if (lendingIt(t)) return "Say who you are lending to.";
+      if (payingBack(t)) return "That is more than is still owed.";
+      return pick(t) === null ? "Pick a category to confirm." : "Waiting for the other side of a possible transfer.";
+    }
+    if (t.kind === "transfer" || (isAsT(t) && !toOthers(t))) return "A transfer: not counted as spending";
+    if (toOthers(t)) return `${amount} sent to ${ownerOf(t).trim()}`;
+    if (lendingIt(t)) return `${amount} lent to ${draftOf(t).borrower.trim()}`;
+    if (payingBack(t)) return `Comes off what ${loanFor(t).borrower} owes`;
+    const name = categories.find((c) => c.id === (refunding(t) ? (purchaseOf(t)?.categoryId ?? pick(t)) : pick(t)))?.name;
+    if (refunding(t)) return name ? `Goes back to ${name}` : "Cancels that purchase out";
+    return `${amount} ${t.amount < 0 ? "to" : "income in"} ${name}`;
+  };
   const avatar = (t: InboxTxn) => (
     <span className="v-av" style={{ background: t.amount > 0 ? "#087A5A" : "#B03030" }} aria-hidden="true">
       {t.who[0]}
@@ -345,6 +394,10 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
         May be a transfer: waiting for the other side until {timeLabel(t.holdUntil!)}. Tap Transfer now, or confirm it as {t.amount < 0 ? "spending" : "income"} after that.
       </div>
     ) : null;
+  const bandNote = (t: InboxTxn) =>
+    t.status === "pending"
+      ? "Pending: not counted until you confirm"
+      : `Confirmed${isRefundRow(t) ? " · Refund" : t.loanTag ? " · Lending" : t.kind === "transfer" ? " · Transfer" : ""}`;
 
   return (
     <main className="v-main">
@@ -385,7 +438,8 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
                   return (
                   <article
                     key={t.id}
-                    className="v-card v-itx"
+                    className={`v-card v-itx${busy[t.id] ? " v-busyrow" : ""}`}
+                    aria-busy={!!busy[t.id]}
                     onClick={(e) => {
                       if (window.matchMedia("(min-width:960px)").matches && !(e.target as HTMLElement).closest("button")) openDetail(t.id);
                     }}
@@ -412,7 +466,7 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
                       </>
                     ) : (
                       <>
-                        <div className="v-inline">{chips(t)}{holdNote(t) ?? guessLine(t)}{special(t) ? null : <div className="v-row v-sp" style={{ marginTop: 12 }}>{ruleRow(t)}</div>}</div>
+                        <div className="v-inline v-stack" style={{ gap: 10 }}>{openId === t.id ? null : filing(t)}{holdNote(t) ?? guessLine(t)}{ruleRow(t)}</div>
                         <div className="v-wide v-tp">
                           <span className="v-pill">{t.account}</span>
                           <span className={`v-pill ${pick(t) ? "" : "v-warn"}`}>{categories.find((c) => c.id === pick(t))?.name ?? "No category yet"}</span>
@@ -421,8 +475,8 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
                       </>
                     )}
                     <div className="v-ta">
-                      <button type="button" className="v-btn v-pri" disabled={!canConfirm(t)} onClick={() => confirm(t)}>{confirmLabel(t)}</button>
-                      <button type="button" className="v-btn" onClick={() => ignore(t)} aria-label={`Ignore ${t.who}`}>Not mine</button>
+                      <button type="button" className="v-btn v-pri" disabled={!!busy[t.id] || !canConfirm(t)} onClick={() => confirm(t)}>{confirmText(t)}</button>
+                      <button type="button" className="v-btn" disabled={!!busy[t.id]} onClick={() => ignore(t)} aria-label={`Ignore ${t.who}`}>{ignoreText(t)}</button>
                     </div>
                   </article>
                   );
@@ -440,7 +494,7 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
                 <ul className="v-list" style={{ margin: 0 }}>
                   {mergeTransfers(txns).map(({ t, into }) => (
                     <li key={t.id} style={{ padding: 0 }}>
-                      <button type="button" className="v-arow" onClick={() => openDetail(t.id)} aria-label={`${into ? `Transfer from ${t.account} to ${into.account}` : t.who}, ${(into ? Math.abs(t.amount) : t.amount) / 100} pesos${t.status === "pending" ? ", pending" : ""}. Open details`}>
+                      <button type="button" className={`v-arow${busy[t.id] ? " v-busyrow" : ""}`} aria-busy={!!busy[t.id]} onClick={() => openDetail(t.id)} aria-label={`${into ? `Transfer from ${t.account} to ${into.account}` : t.who}, ${(into ? Math.abs(t.amount) : t.amount) / 100} pesos${t.status === "pending" ? ", pending" : ""}. Open details`}>
                         {avatar(t)}
                         <span className="v-grow">
                           <b>{into ? `${t.account} → ${into.account}` : t.who}</b>
@@ -451,7 +505,7 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
                         <span className="v-ar">
                           {/* Money moved between your own accounts is neither in nor out. */}
                           {into ? <b><Money value={money(Math.abs(t.amount))} /></b> : <b className={t.amount > 0 ? "v-pos" : ""}><Money value={money(t.amount)} signed /></b>}
-                          {t.status === "pending" ? <span className="v-pend">pending</span> : null}
+                          {busy[t.id] ? <span className="v-pend"><span className="v-spin" aria-hidden="true" />saving</span> : t.status === "pending" ? <span className="v-pend">pending</span> : null}
                         </span>
                         <V13Icon name="chev" />
                       </button>
@@ -470,76 +524,72 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
 
       <dialog ref={dialog} className="v-dlg" aria-labelledby="dt" onClose={() => setOpenId(null)} onClick={(e) => e.target === dialog.current && closeDetail()}>
         {open ? (
-          <div className="v-qa">
+          <div className="v-qa v-qq">
             <div className="v-grab" aria-hidden="true" />
-            <div className="v-row v-sp">
-              <h2 id="dt">{open.who}</h2>
-              <button type="button" className="v-iconbtn v-s" onClick={closeDetail} aria-label="Close"><V13Icon name="x" /></button>
-            </div>
-            <div className={`v-big v-num ${open.amount > 0 ? "v-pos" : ""}`} style={{ fontSize: 36 }}><Money value={money(open.amount)} signed /></div>
-            <div className="v-row v-wrap" style={{ gap: 8 }}>
-              <span className={`v-pill ${open.status === "pending" ? "v-warn" : "v-ok"}`}>{open.status === "pending" ? "Pending" : "Confirmed"}</span>
-              {isRefundRow(open) && open.status === "confirmed" ? <span className="v-pill">Refund</span> : open.loanTag ? <span className="v-pill">Lending</span> : open.kind === "transfer" ? <span className="v-pill">Transfer</span> : null}
-            </div>
             {editing ? (
-              <InboxEditForm key={open.id} t={open} accounts={accounts} categories={categories} lending={lending} refunds={refunds} today={today} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />
+              <InboxEditForm key={open.id} t={open} cards={cards} categories={categories} lending={lending} refunds={refunds} today={today} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} onClose={closeDetail} />
             ) : (
               <>
-            <dl className="v-kv">
-              <dt>Account</dt><dd>{open.account}{open.peerAccount ? ` ↔ ${open.peerAccount}` : ""}</dd>
-              <dt>When</dt><dd>{when(open.occurredAt, today)}</dd>
-              {canSplit(open, txns) ? txns.filter((x) => x.id === open.peerId).map((x) => [open, x].sort((a, b) => a.amount - b.amount).map((side) => (
-                <Fragment key={side.id}><dt>{side.amount < 0 ? "Money out" : "Money in"}</dt><dd>{side.account} · {side.who} · {when(side.occurredAt, today)}</dd></Fragment>
-              ))) : null}
-              <dt>Source</dt><dd>{open.source}</dd>
-              <dt>Category</dt><dd>{open.loanTag ? `Lending · ${open.loanTag}` : open.kind === "transfer" ? "None (transfer)" : (categories.find((c) => c.id === pick(open))?.name ?? "Not set")}</dd>
-              {open.otherOwner ? <><dt>Others</dt><dd>{open.otherOwner}</dd></> : null}
-              <dt>Dedupe ID</dt><dd className="v-num">{open.dedupe ?? "None"}</dd>
-            </dl>
-            {isRefundRow(open) && open.status === "confirmed" ? (
-              <div className="v-stack" style={{ gap: 6 }}>
-                {refundFor(open.id, refunds, today) ? <div className="v-sm">{refundFor(open.id, refunds, today)!.text}</div> : null}
-                {refunds.links[open.id]?.auto ? <div className="v-xs v-muted">{AUTO_NOTE}</div> : null}
-                <div><button type="button" className="v-btn v-sm" onClick={() => { const id = open.id; setError(null); closeDetail(); startTransition(async () => { const r = await notARefund(id); if (r.error) setError(r.error); }); }}>Not a refund</button></div>
-              </div>
-            ) : null}
-            <p className="v-xs v-muted" style={{ margin: 0 }}>Only the amount, merchant, time and that ID are kept. The raw notification text is not stored.</p>
-            {open.status === "pending" && open.kind !== "transfer" ? (
-              <>
-                <div className="v-lbl">Category</div>
-                {chips(open)}
-                {holdNote(open) ?? guessLine(open)}
-                {special(open) ? null : ruleRow(open)}
-                {open.amount < 0 && bills.length > 0 && !special(open) ? (
-                  <div className="v-field">
-                    Pays a bill
-                    <Pick label="Pays a bill" value={billPicks[open.id] ?? ""} onChange={(v) => setBillPicks((b) => ({ ...b, [open.id]: v }))} options={[{ value: "", label: "No, not a bill" }, ...bills.map((b) => ({ value: b.id, label: b.name }))]} />
+                <div className="v-qbody">
+                  <SheetHead id="dt" icon={open.who[0]} color={open.amount > 0 ? "#087A5A" : "#B03030"} title={open.who} sub={`${open.account} · ${fromText(open.source)} · ${when(open.occurredAt, today).toLowerCase()}`} onClose={closeDetail} />
+                  <Band label={open.amount > 0 ? "Money in" : "Money out"} value={<Money value={money(Math.abs(open.amount))} />} sub={bandNote(open)} />
+                  <dl className="v-kv v-calc">
+                    <dt>Account</dt><dd>{open.account}{open.peerAccount ? ` ↔ ${open.peerAccount}` : ""}</dd>
+                    <dt>When</dt><dd>{when(open.occurredAt, today)}</dd>
+                    {canSplit(open, txns) ? txns.filter((x) => x.id === open.peerId).map((x) => [open, x].sort((a, b) => a.amount - b.amount).map((side) => (
+                      <Fragment key={side.id}><dt>{side.amount < 0 ? "Money out" : "Money in"}</dt><dd>{side.account} · {side.who} · {when(side.occurredAt, today)}</dd></Fragment>
+                    ))) : null}
+                    <dt>Source</dt><dd>{open.source}</dd>
+                    <dt>Category</dt><dd>{open.loanTag ? `Lending · ${open.loanTag}` : open.kind === "transfer" ? "None (transfer)" : (categories.find((c) => c.id === pick(open))?.name ?? "Not set")}</dd>
+                    {open.otherOwner ? <><dt>Others</dt><dd>{open.otherOwner}</dd></> : null}
+                    <dt>Dedupe ID</dt><dd className="v-num">{open.dedupe ?? "None"}</dd>
+                  </dl>
+                  {isRefundRow(open) && open.status === "confirmed" ? (
+                    <div className="v-stack" style={{ gap: 6 }}>
+                      {refundFor(open.id, refunds, today) ? <div className="v-sm">{refundFor(open.id, refunds, today)!.text}</div> : null}
+                      {refunds.links[open.id]?.auto ? <div className="v-xs v-muted">{AUTO_NOTE}</div> : null}
+                      <div><button type="button" className="v-btn v-sm" onClick={() => { const id = open.id; setError(null); closeDetail(); startTransition(async () => { const r = await notARefund(id); if (r.error) toast(r.error, "bad"); else toast("No longer a refund. It is in To check."); }); }}>Not a refund</button></div>
+                    </div>
+                  ) : null}
+                  <p className="v-xs v-muted" style={{ margin: 0 }}>Only the amount, merchant, time and that ID are kept. The raw notification text is not stored.</p>
+                  {open.status === "pending" && open.kind !== "transfer" ? (
+                    <>
+                      {filing(open)}
+                      {holdNote(open) ?? guessLine(open)}
+                      {ruleRow(open)}
+                      {open.amount < 0 && bills.length > 0 && !special(open) ? (
+                        <div className="v-field">
+                          <span className="v-flab">Pays a bill</span>
+                          <Pick label="Pays a bill" value={billPicks[open.id] ?? ""} onChange={(v) => setBillPicks((b) => ({ ...b, [open.id]: v }))} options={[{ value: "", label: "No, not a bill" }, ...bills.map((b) => ({ value: b.id, label: b.name }))]} />
+                        </div>
+                      ) : null}
+                      <label className="v-field">
+                        <span className="v-flab">Note (optional)</span>
+                        <input value={notes[open.id] ?? open.note ?? ""} maxLength={200} onChange={(e) => setNotes((n) => ({ ...n, [open.id]: e.target.value }))} />
+                      </label>
+                    </>
+                  ) : null}
+                  {canSplit(open, txns) ? (
+                    <div className="v-stack" style={{ gap: 6 }}>
+                      <div className="v-xs v-muted">Both sides are shown as one transfer. If they are really two different transactions, split them.</div>
+                      <div><button type="button" className="v-btn v-sm" onClick={() => void split(open)}>Split into two transactions</button></div>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="v-qfoot">
+                  {open.status === "pending" ? <div className="v-sm" role="status">{footLine(open)}</div> : null}
+                  <div className="v-row v-wrap" style={{ gap: 10 }}>
+                    {open.status === "pending" ? (
+                      <>
+                        <button type="button" className="v-btn v-pri v-grow" disabled={!!busy[open.id] || !canConfirm(open)} onClick={() => confirm(open)}>{confirmText(open)}</button>
+                        <button type="button" className="v-btn" disabled={!!busy[open.id]} onClick={() => ignore(open)}>{ignoreText(open)}</button>
+                      </>
+                    ) : (
+                      <button type="button" className="v-btn v-grow" onClick={closeDetail}>Done</button>
+                    )}
+                    <button type="button" className="v-btn" disabled={!!busy[open.id]} onClick={() => setEditing(true)}>Edit</button>
                   </div>
-                ) : null}
-                <label className="v-field">
-                  Note
-                  <input value={notes[open.id] ?? open.note ?? ""} maxLength={200} placeholder="Add a note (optional)" onChange={(e) => setNotes((n) => ({ ...n, [open.id]: e.target.value }))} />
-                </label>
-              </>
-            ) : null}
-            {canSplit(open, txns) ? (
-              <div className="v-stack" style={{ gap: 6 }}>
-                <div className="v-xs v-muted">Both sides are shown as one transfer. If they are really two different transactions, split them.</div>
-                <div><button type="button" className="v-btn v-sm" onClick={() => void split(open)}>Split into two transactions</button></div>
-              </div>
-            ) : null}
-            {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
-            <div className="v-row v-wrap" style={{ gap: 10 }}>
-              {open.status === "pending" ? (
-                <>
-                  <button type="button" className="v-btn v-pri v-grow" disabled={!canConfirm(open)} onClick={() => confirm(open)}>{confirmLabel(open)}</button>
-                  <button type="button" className="v-btn" onClick={() => ignore(open)}>Not mine</button>
-                </>
-              ) : (
-                <button type="button" className="v-btn v-grow" onClick={closeDetail}>Done</button>
-              )}
-              <button type="button" className="v-btn" onClick={() => setEditing(true)}>Edit</button>
-            </div>
+                </div>
               </>
             )}
           </div>
@@ -548,4 +598,3 @@ export function InboxView({ txns: txnsIn, categories, held, accounts, today, bil
     </main>
   );
 }
-

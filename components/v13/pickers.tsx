@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import type { YearMonth } from "@/lib/domain/dates";
 import { dateText, monthGrid, shiftMonth, WEEKDAY_LETTERS } from "@/lib/domain/calendar";
+import { dateShortcuts } from "@/lib/ui/popups";
 import { Popover } from "./popover";
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -130,6 +131,9 @@ export function DatePicker({ value, onChange, label, min, max, disabled, placeho
         <span className={value ? "" : "v-muted"}>{value ? dateText(value) : placeholder}</span>
       </button>
       <Popover anchor={btn} open={open} onClose={close} label={label}>
+        <div className="v-dshort" role="group" aria-label="Shortcuts">
+          {dateShortcuts(today(), min, max).map((s) => <button key={s.label} type="button" className="v-chipb" aria-pressed={value === s.value} onClick={() => { onChange(s.value); close(); }}>{s.label}</button>)}
+        </div>
         <div className="v-pophd">
           <button type="button" className="v-iconbtn v-s" aria-label={months ? "Previous year" : "Previous month"} onClick={() => step(-1)}>‹</button>
           <button type="button" className="v-yearbtn" aria-expanded={months} onClick={() => setMonths(!months)}>{months ? year : `${MON[Number(month.slice(5)) - 1]} ${year}`}</button>

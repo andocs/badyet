@@ -16,6 +16,7 @@ import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
+import { useToast } from '~/components/Toast';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const ymLabel = (m: string) => `${MON[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
@@ -143,6 +144,7 @@ function CardView({
 
 export default function Bonuses() {
   const c = useTheme();
+  const toast = useToast();
   const { hide } = useHide();
   const { data, error, refreshing, reload } = useLoad(async () => {
     const [bonuses, lending] = await Promise.all([loadBonuses(supabase), loadLending(supabase)]);
@@ -164,6 +166,7 @@ export default function Bonuses() {
   const done = () => {
     setEdit(null);
     setRule(null);
+    toast('Bonus saved.');
     void reload();
   };
 

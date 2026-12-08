@@ -1,0 +1,64 @@
+/* The card page, card settings and card reminders (docs/mockups/round2). Reduced motion is handled in v13.css. */
+
+/* ---- card page ---- */
+.v13 .v-ccols{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.v13 .v-ccols{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.v13 .v-chead{cursor:default}
+.v13 .v-chead:hover{filter:none;transform:none}
+.v13 .v-chead .v-ab{font-size:32px;margin-top:8px}
+.v13 .v-chead .v-tagx{background:rgba(0,0,0,.3)}
+.v13 .v-usebar{display:block;height:8px;margin:8px 0 4px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden}
+.v13 .v-usebar i{display:block;height:100%;background:#fff}
+.v13 .v-pchip{border-color:transparent}
+.v13 .v-pchip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.v13 .v-stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.v13 .v-stat3>div{background:var(--soft);border-radius:8px;padding:10px;min-width:0;overflow-wrap:anywhere}
+.v13 .v-stat3 small{display:block;color:var(--muted);font-weight:700;font-size:11px;text-transform:uppercase}
+.v13 .v-stat3 b{font:800 16px var(--font-display),system-ui,sans-serif}
+.v13 .v-stat3 .v-paid{color:var(--accent-text)}
+.v13 .v-stat3 .v-owing{color:var(--gold-text)}
+.v13 .v-paybar{display:flex;gap:2px;height:12px;border-radius:99px;overflow:hidden;background:var(--soft)}
+.v13 .v-paybar i{display:block;background:var(--accent)}
+.v13 .v-cta{display:flex;gap:8px;flex-wrap:wrap}
+.v13 .v-cta>.v-btn{flex:1}
+.v13 .v-tl{list-style:none;margin:6px 0 0;padding:0}
+.v13 .v-tl li{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;padding:7px 0;position:relative;font-size:14px}
+.v13 .v-tl li::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:2px;background:var(--line)}
+.v13 .v-tl li>i{width:10px;height:10px;border-radius:99px;background:var(--accent);margin:5px 0 0 3px;position:relative}
+.v13 .v-tl li.v-issued>i{background:var(--gold)}
+.v13 .v-tl small{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.v13 .v-donutrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.v13 .v-donutsum{fill:var(--ink);font:800 19px var(--font-display),system-ui,sans-serif}
+.v13 .v-donutn{fill:var(--muted);font-size:11px;font-weight:700}
+.v13 .v-legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px;flex:1;min-width:150px}
+.v13 .v-legend li{display:flex;align-items:center;gap:8px}
+.v13 .v-legend i{width:10px;height:10px;border-radius:3px;flex:none}
+.v13 .v-legend span{flex:1}
+
+/* ---- card settings ---- */
+.v13 .v-limitband{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;border:0;text-align:left;cursor:pointer;padding:14px 16px;color:#E8EEF7}
+.v13 .v-limitband .v-big{font-size:32px}
+.v13 .v-csec{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.v13 .v-strip{position:relative;height:30px}
+.v13 .v-strip::before,.v13 .v-strip i{content:"";position:absolute;left:0;right:0;top:12px;height:6px;border-radius:99px;background:var(--soft)}
+.v13 .v-strip i{background:var(--gold)}
+.v13 .v-strip .v-pill{position:absolute;top:4px}
+.v13 .v-strip .v-pill.v-ok{background:var(--accent);color:var(--on-accent)}
+
+/* ---- reminders ---- */
+.v13 .v-bell{position:relative}
+.v13 .v-bellcount{min-width:20px;height:20px;padding:0 5px;border-radius:99px;display:grid;place-items:center;background:var(--red-tint);color:var(--red);font-size:12px;font-weight:800}
+@media(max-width:759px){
+ .v13 .v-bell{width:44px;padding:0}
+ .v13 .v-bellword{display:none}
+ .v13 .v-bellcount{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;font-size:11px;background:var(--red);color:var(--bg)}
+}
+.v13 .v-remlist{position:fixed;inset:70px 18px auto auto;margin:0;width:min(360px,calc(100vw - 28px));max-height:min(70vh,560px);overflow:auto;color:var(--ink)}
+.v13 .v-rem{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);margin-top:8px;font-size:14px}
+.v13 .v-rem.v-seen>.v-grow>b{font-weight:500;color:var(--muted)}
+.v13 .v-remic{width:34px;height:34px;border-radius:99px;display:grid;place-items:center;flex:none;color:#fff;font:800 13px var(--font-display),system-ui,sans-serif;background:#64748B}
+.v13 .v-remic.v-r-due{background:#B03030}
+.v13 .v-remic.v-r-limit{background:#C08A12}
+.v13 .v-remic.v-r-target{background:#7A3FB8}
+.v13 .v-rempop{align-items:stretch;text-align:center;gap:10px}
+.v13 .v-rempop .v-remic{width:56px;height:56px;font-size:24px;align-self:center}

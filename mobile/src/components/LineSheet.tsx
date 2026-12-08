@@ -8,12 +8,14 @@ import type { LineView } from '@/lib/budget/view';
 import type { FundOption } from '@/lib/funds/cards';
 import { FUND_COLORS } from '@/lib/bonuses/colors';
 import { formatPesos, money, parsePesos } from '@/lib/domain/money';
+import { CardStack } from '~/components/CardStack';
 import { MonthInput } from '~/components/DateInput';
 import { Field, Input } from '~/components/Sheet';
 import { Chip } from '~/components/ui';
 import { deleteLine, saveLine } from '~/lib/budgetWrite';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
+import { useStackAccounts } from '~/lib/stack';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 
@@ -115,7 +117,8 @@ export function LineSheet({
   /** The plan a new line goes into (null = the normal budget). */
   planId: string | null;
   onClose: () => void;
-  onSaved: () => void;
+  /** Gets the words for the toast. */
+  onSaved: (message: string) => void;
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
@@ -124,6 +127,7 @@ export function LineSheet({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  const cards = useStackAccounts(accounts);
   const words = SHEET[sheet];
   const savings = sheet === 'savings';
   const show = (n: number) => peso(money(n), hide);
@@ -161,7 +165,7 @@ export function LineSheet({
     const r = await saveLine(supabase, { ...toInput(d), planId, fund });
     setBusy(false);
     if ('error' in r) setProblem(r.error);
-    else onSaved();
+    else onSaved(`${d.name.trim() || 'The line'} saved.`);
   }
 
   function remove() {
@@ -173,7 +177,7 @@ export function LineSheet({
         onPress: async () => {
           const r = await deleteLine(supabase, d.id!);
           if ('error' in r) setProblem(r.error);
-          else onSaved();
+          else onSaved(`${d.name.trim() || 'The line'} deleted.`);
         },
       },
     ]);
@@ -226,12 +230,7 @@ export function LineSheet({
     </Field>
   );
   const account = (label: string) => (
-    <Field label={label}>
-      <View style={s.chips}>
-        <Chip label="Just a limit" on={d.accountId === null} onPress={() => set('accountId', null)} />
-        {accounts.map((a) => <Chip key={a.id} label={a.name} on={d.accountId === a.id} onPress={() => set('accountId', a.id)} />)}
-      </View>
-    </Field>
+    <CardStack label={label} noneLabel="Nowhere, just a limit" value={d.accountId} onChange={(v) => set('accountId', v || null)} accounts={cards} />
   );
   const toggle = (label: string, note: string, value: boolean, onChange: (v: boolean) => void) => (
     <View style={s.between}>
@@ -392,7 +391,7 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   amount: { flexDirection: 'row', alignItems: 'center', gap: 4, borderBottomWidth: 2 },
   unit: { fontSize: 20 },
-  bigInput: { flex: 1, minWidth: 0, fontSize: 24, paddingHorizontal: 0 },
+  bigInput: { flex: 1, minWidth: 0, fontSize: 24, paddingHorizontal: 0, borderWidth: 0 },
   fund: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, minHeight: 56 },
   mark: { width: 14, alignItems: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },

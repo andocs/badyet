@@ -6,8 +6,10 @@ import { destColors, destKey } from "@/lib/bonuses/colors";
 import { money, parsePesos } from "@/lib/domain/money";
 import { SAVINGS_NAME, type BonusCard, type DestKind, type DestView } from "@/lib/bonuses/view";
 import { EXEMPTION_CAP } from "@/lib/windfall/compute";
+import { useToast } from "../feedback";
 import { Money } from "../money";
 import { V13Icon } from "../icons";
+import { Band, Progress, SheetHead } from "../sheet";
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ymLabel = (m: string) => `${MON[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
@@ -32,6 +34,10 @@ export function BonusCardView({ card, funds, colors, baseMultiplier, lent }: { c
   const [pending, setPending] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [rec, setRec] = useState({ gross: "", dm: "", net: "" });
+  const toast = useToast();
+  const typedNet = parsePesos(rec.net);
+  // The split is saved row by row, so saving it shows progress. Ticking one row only spins that row.
+  const progress = <Progress show={busy && pending === null} title="Saving the split…" />;
 
   const toInput = (list: Row[], extra: { multiplierNum?: number | null; received?: { gross: number; deMinimis: number; net: number } | null } = {}) => ({
     ruleId: card.ruleId,
@@ -46,7 +52,10 @@ export function BonusCardView({ card, funds, colors, baseMultiplier, lent }: { c
       const r = await saveInstance(toInput(list, extra));
       setPending(null);
       if (r.error) { setError(r.error); undo?.(); }
-      else after?.();
+      else {
+        after?.();
+        toast(extra?.received ? "Saved as received." : "Saved.");
+      }
     });
   };
 
@@ -139,7 +148,7 @@ export function BonusCardView({ card, funds, colors, baseMultiplier, lent }: { c
             {editing ? (
               <span className="v-row" style={{ gap: 6 }}>
                 <button type="button" className="v-btn v-sm" disabled={busy} onClick={() => { setRows(card.dests.map(rowOf)); setEditing(false); setError(null); }}>Cancel</button>
-                <button type="button" className="v-btn v-sm v-pri" disabled={busy} onClick={() => run(rows, {}, () => setEditing(false))}>{busy ? "Saving…" : "Save"}</button>
+                <button type="button" className="v-btn v-sm v-pri" disabled={busy} aria-busy={busy} onClick={() => run(rows, {}, () => setEditing(false))}>{busy ? "Saving…" : "Save"}</button>
               </span>
             ) : <button type="button" className="v-btn v-sm" onClick={() => setEditing(true)}>Change where it went</button>}
           </div>
@@ -164,6 +173,7 @@ export function BonusCardView({ card, funds, colors, baseMultiplier, lent }: { c
           ) : null}
           {addBox}
           {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
+          {progress}
         </div>
       </details>
     );
@@ -195,7 +205,7 @@ export function BonusCardView({ card, funds, colors, baseMultiplier, lent }: { c
           <div className="v-row v-sp v-wrap">
             <h3>Where it goes</h3>
             <span className="v-row v-wrap" style={{ gap: 6 }}>
-              {editing ? <button type="button" className="v-btn v-sm v-pri" disabled={busy} onClick={() => run(rows, {}, () => setEditing(false))}>{busy ? "Saving…" : "Done"}</button> : (
+              {editing ? <button type="button" className="v-btn v-sm v-pri" disabled={busy} aria-busy={busy && pending === null} onClick={() => run(rows, {}, () => setEditing(false))}>{busy ? "Saving…" : "Done"}</button> : (
                 <>
                   <button type="button" className="v-btn v-sm v-pri" onClick={() => setEditing(true)}>+ Add destination</button>
                   {rows.length > 0 ? <button type="button" className="v-btn v-sm" onClick={() => setEditing(true)}>Edit</button> : null}
@@ -226,22 +236,32 @@ export function BonusCardView({ card, funds, colors, baseMultiplier, lent }: { c
           {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
         </div>
       </div>
-      <dialog ref={dialog} className="v-fdlg" aria-labelledby={`rc-${card.key}`} onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
-        <div className="v-qa">
-          <div className="v-row v-sp"><h2 id={`rc-${card.key}`}>{card.name} arrived</h2><button type="button" className="v-iconbtn v-s" onClick={() => dialog.current?.close()} aria-label="Close"><V13Icon name="x" /></button></div>
-          <p className="v-muted v-sm" style={{ margin: 0 }}>Enter what your payslip shows. This replaces the plan for this year and moves it to your history.</p>
+      <dialog ref={dialog} className="v-fdlg" aria-labelledby={`rc-${card.key}`} onClick={(e) => e.target === dialog.current && !busy && dialog.current?.close()} onCancel={(e) => { if (busy) e.preventDefault(); }}>
+        <div className="v-qa" inert={busy}>
+          <SheetHead icon="★" color="#9A6A00" title={`${card.name} arrived`} titleId={`rc-${card.key}`} sub="Enter what your payslip shows" onClose={() => dialog.current?.close()} />
           <div className="v-frm">
-            <label className="v-field">Gross (₱)<input value={rec.gross} inputMode="decimal" onChange={(e) => setRec({ ...rec, gross: e.target.value })} /></label>
-            <label className="v-field">De minimis (₱)<input value={rec.dm} inputMode="decimal" onChange={(e) => setRec({ ...rec, dm: e.target.value })} /></label>
-            <label className="v-field">Net received (₱)<input value={rec.net} inputMode="decimal" onChange={(e) => setRec({ ...rec, net: e.target.value })} /></label>
-            <button type="button" className="v-btn v-pri" disabled={busy} onClick={() => {
+            <Band label="Net received (₱)">
+              <input value={rec.net} inputMode="decimal" onChange={(e) => setRec({ ...rec, net: e.target.value })} />
+            </Band>
+            <div className="v-two">
+              <label className="v-field"><span className="v-flab">Gross (₱)</span><input value={rec.gross} inputMode="decimal" onChange={(e) => setRec({ ...rec, gross: e.target.value })} /></label>
+              <label className="v-field"><span className="v-flab">De minimis (₱)</span><input value={rec.dm} inputMode="decimal" onChange={(e) => setRec({ ...rec, dm: e.target.value })} /></label>
+            </div>
+            <div className="v-calc">
+              <div className="v-r"><span className="v-muted">Planned net</span><span className="num"><Money value={card.net} /></span></div>
+              <div className="v-r v-t"><span>Difference</span><span className="num">{typedNet === undefined ? "—" : <Money value={money(typedNet - card.net)} signed />}</span></div>
+            </div>
+            <p className="v-xs v-muted" style={{ margin: 0 }}>This replaces the plan for this year and moves it to your history.</p>
+            {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
+            <button type="button" className="v-btn v-pri" disabled={busy} aria-busy={busy} onClick={() => {
               const g = parsePesos(rec.gross), d = parsePesos(rec.dm), n = parsePesos(rec.net);
               if (g === undefined || d === undefined || n === undefined) return setError("Enter the three amounts, like 64,000.00.");
               run(rows, { received: { gross: g, deMinimis: d, net: n } }, () => dialog.current?.close());
-            }}>Save as received</button>
+            }}>{busy ? "Saving…" : error ? "Try again" : "Save as received"}</button>
           </div>
         </div>
       </dialog>
+      {progress}
     </article>
   );
 }

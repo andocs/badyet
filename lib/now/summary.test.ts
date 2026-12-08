@@ -109,6 +109,14 @@ describe("Now view", () => {
     expect(wants.txns.map((x) => x.id)).toEqual(["w1"]);
   });
 
+  it("breaks Wants down by category, and leaves out one that has its own envelope", () => {
+    const cats = [...categories.map((c) => (c.id === "food" ? { ...c, groupName: "Wants" } : c)), { id: "fun", name: "Fun", color: null, feedsSavings: false, groupName: "Wants" }, { id: "delivery", name: "Delivery", color: null, feedsSavings: false, groupName: "Wants" }];
+    const t = [...txns, txn({ id: "w1", occurredAt: "2027-03-15T04:00:00Z", amount: p(-400), categoryId: "fun" }), txn({ id: "w2", occurredAt: "2027-03-15T05:00:00Z", amount: p(-900), categoryId: "delivery" })];
+    const wants = buildNowView({ ...base("2027-03-17"), categories: cats, txns: t }).envelopes.find((e) => e.name === "Wants")!;
+    expect(wants.spent).toBe(p(1_300)); // Food has its own envelope, so its 2,100 is not counted twice
+    expect(wants.parts).toEqual([{ categoryId: "delivery", name: "Delivery", spent: p(900) }, { categoryId: "fun", name: "Fun", spent: p(400) }]);
+  });
+
   it("lists bills and transfers with their sent state", () => {
     expect(v.bills).toMatchObject([{ lineId: "stashline", name: "stashline", amount: p(900), sent: true }]);
     expect(v.bills[0]!.txnId).not.toBeNull();

@@ -54,11 +54,11 @@ export function BillList({ bills, accounts }: { bills: Bill[]; accounts: { id: s
             <div className="v-stack v-bl-f">
               <div className="v-row v-wrap" style={{ gap: 10 }}>
                 <div className="v-field v-grow">
-                  Paid from
+                  <span className="v-flab">Paid from</span>
                   <Pick label="Paid from" value={from} options={[{ value: "", label: "Pick an account" }, ...accounts.map((a) => ({ value: a.id, label: a.id === b.accountId ? `${a.name} (the bill's own account)` : a.name }))]} onChange={setFrom} />
                 </div>
                 <label className="v-field" style={{ width: 140 }}>
-                  Amount
+                  <span className="v-flab">Amount</span>
                   <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
                 </label>
               </div>

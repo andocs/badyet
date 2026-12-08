@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { markBillSent } from '@/lib/bills/send';
 import type { Bill } from '@/lib/now/summary';
-import { Chip } from '~/components/ui';
+import { CardStack } from '~/components/CardStack';
 import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
+import { useStackAccounts } from '~/lib/stack';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 
@@ -14,6 +15,7 @@ export function BillSheet({ bill, accounts, onClose, onSaved }: { bill: Bill; ac
   const [amount, setAmount] = useState((bill.amount / 100).toFixed(2));
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const cards = useStackAccounts(accounts);
 
   const save = async () => {
     if (!from) return setProblem('Pick the account it was paid from.');
@@ -26,13 +28,7 @@ export function BillSheet({ bill, accounts, onClose, onSaved }: { bill: Bill; ac
 
   return (
     <Sheet title={`Mark ${bill.name} sent`} onClose={onClose}>
-      <Field label="Paid from">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {accounts.map((a) => (
-            <Chip key={a.id} label={a.id === bill.accountId ? `${a.name} (its own)` : a.name} on={from === a.id} onPress={() => setFrom(a.id)} />
-          ))}
-        </View>
-      </Field>
+      <CardStack label="Paid from" noneLabel="Pick an account" value={from} onChange={(v) => setFrom(v || null)} accounts={cards.map((a) => (a.id === bill.accountId ? { ...a, name: `${a.name} (its own)` } : a))} />
       <Field label="Amount (₱)">
         <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
       </Field>

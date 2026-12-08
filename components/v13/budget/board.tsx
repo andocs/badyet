@@ -18,7 +18,7 @@ const ymLabel = (m: string) => `${MON[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`
 
 interface Option { id: string; name: string }
 /** The budget lines by group, and the editor sheet. Tap a line to edit it. */
-export function BudgetBoard({ groups: monthGroups, colors, categories, accounts, showSpent, takeHome, cutoff = null, cutoffTakeHome = 0, planId = null, payroll = {}, moves = [], reimbursements = [], funds = [] }: { /** This month's reimbursements, when this month is shown. */ reimbursements?: ReimbursementStatus[] } & { /** Savings funds a savings line can go into. */ funds?: FundOption[] } & { /** Office-day money moved this month. */ moves?: Move[] } & { /** Payslip deductions shown under the budget category they are set to, by category id. */ payroll?: Record<string, PayrollRow[]>; groups: GroupView[]; colors: string[]; categories: (Option & { groupId: string })[]; accounts: Option[]; showSpent: boolean; takeHome: number; cutoff?: "first" | "second" | null; cutoffTakeHome?: number; planId?: string | null }) {
+export function BudgetBoard({ groups: monthGroups, colors, categories, accounts, showSpent, takeHome, cutoff = null, cutoffTakeHome = 0, planId = null, payroll = {}, moves = [], reimbursements = [], funds = [] }: { /** This month's reimbursements, when this month is shown. */ reimbursements?: ReimbursementStatus[] } & { /** Savings funds a savings line can go into. */ funds?: FundOption[] } & { /** Office-day money moved this month. */ moves?: Move[] } & { /** Payslip deductions shown under the budget category they are set to, by category id. */ payroll?: Record<string, PayrollRow[]>; groups: GroupView[]; colors: string[]; categories: (Option & { groupId: string })[]; accounts: (Option & { kind?: string; color?: string | null })[]; showSpent: boolean; takeHome: number; cutoff?: "first" | "second" | null; cutoffTakeHome?: number; planId?: string | null }) {
   // One cutoff's view: each line at its amount in that cutoff, lines with nothing in it left out, totals and shares of that cutoff's take-home.
   const [marking, startMark] = useTransition();
   const mark = (input: { lineId: string; month: string; cutoff: "first" | "second"; received: boolean; postponed: boolean }) =>
@@ -32,6 +32,8 @@ export function BudgetBoard({ groups: monthGroups, colors, categories, accounts,
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  // Which of the two buttons is running, so only the pressed one spins.
+  const [removing, setRemoving] = useState(false);
   const ask = useConfirm();
   const toast = useToast();
   const set = (c: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...c } : d));
@@ -51,6 +53,7 @@ export function BudgetBoard({ groups: monthGroups, colors, categories, accounts,
     setError(null);
     const line = toLine(draft, kind);
     if ("error" in line) return setError(line.error);
+    setRemoving(false);
     start(async () => {
       const r = await saveLine({ planId, ...line });
       if (r.error) setError(r.error);
@@ -59,7 +62,8 @@ export function BudgetBoard({ groups: monthGroups, colors, categories, accounts,
   };
   const remove = async () => {
     if (!draft?.id) return;
-    if (!(await ask({ title: "Delete this line?", message: "Its raise top-ups go with it. Past spending stays.", confirmLabel: "Delete", danger: true }))) return;
+    if (!(await ask({ title: `Delete “${draft.name || "this line"}”?`, message: "This cannot be undone.", goes: "The line and its raise top-ups", stays: "Past spending", confirmLabel: "Delete line", danger: true }))) return;
+    setRemoving(true);
     start(async () => {
       const r = await deleteLine(draft.id!);
       if (r.error) setError(r.error);
@@ -165,7 +169,7 @@ export function BudgetBoard({ groups: monthGroups, colors, categories, accounts,
         );
       })}
 
-      <dialog ref={dialog} className="v-dlg" aria-labelledby="edt" onClick={(e) => e.target === dialog.current && close()}>
+      <dialog ref={dialog} className="v-dlg" aria-labelledby="edt" onClick={(e) => e.target === dialog.current && !busy && close()} onCancel={(e) => { if (busy) e.preventDefault(); }}>
         {draft && group ? (
           <LineSheet
             key={draft.id ?? group.id}
@@ -178,6 +182,7 @@ export function BudgetBoard({ groups: monthGroups, colors, categories, accounts,
             takeHome={takeHome}
             error={error}
             busy={busy}
+            removing={removing}
             set={set}
             onClose={close}
             onSave={save}

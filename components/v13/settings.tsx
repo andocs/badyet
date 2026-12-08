@@ -25,11 +25,11 @@ export function PaydaysCard({ first, second }: { first: number; second: number }
     <section className="v-card v-stack" aria-labelledby="pd">
       <h2 id="pd">Paydays</h2>
       <div className="v-grid2">
-        <div className="v-field">First payday<DayOfMonth label="First payday" value={a} min={1} max={27} onChange={setA} /></div>
-        <div className="v-field">Second payday<DayOfMonth label="Second payday" value={b} min={2} max={28} onChange={setB} /></div>
+        <div className="v-field"><span className="v-flab">First payday</span><DayOfMonth label="First payday" value={a} min={1} max={27} onChange={setA} /></div>
+        <div className="v-field"><span className="v-flab">Second payday</span><DayOfMonth label="Second payday" value={b} min={2} max={28} onChange={setB} /></div>
       </div>
       <p className="v-xs v-muted" style={{ margin: 0 }}>Cutoffs run payday to payday: paid the {ord(a)} covers the {ord(a + 1)}–{ord(b - 1)}; paid the {ord(b)} covers the {ord(b)}–{ord(a)} of next month.</p>
-      <div className="v-row v-wrap"><button type="button" className="v-btn v-sm v-pri" disabled={p.busy} onClick={() => p.act(() => savePaydays({ first: a, second: b }), "Paydays saved.")}>Save paydays</button></div>
+      <div className="v-row v-wrap"><button type="button" className="v-btn v-sm v-pri" disabled={p.busy} aria-busy={p.busy} onClick={() => p.act(() => savePaydays({ first: a, second: b }), "Paydays saved.")}>Save paydays</button></div>
     </section>
   );
 }
@@ -63,7 +63,7 @@ export function NotificationsCard({ enabled, rules: rulesIn }: { enabled: boolea
         {rules.length === 0 ? <p className="v-muted v-sm" style={{ margin: 0 }}>No rules yet.</p> : rules.map((x) => (
           <div key={x.id} className="v-row v-sp" style={{ padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
             <span><b>{x.pattern}</b> → {x.category}</span>
-            <button type="button" className="v-btn v-sm v-ghost" onClick={async () => { if (await ask({ title: "Delete this rule?", message: `Transactions from ${x.pattern} will no longer be sorted automatically.`, confirmLabel: "Delete", danger: true })) removeRule(x.id); }}>Delete</button>
+            <button type="button" className="v-btn v-sm v-ghost" onClick={async () => { if (await ask({ title: `Delete the rule for ${x.pattern}?`, goes: "Automatic sorting of its transactions", stays: "Transactions already sorted", confirmLabel: "Delete", danger: true })) removeRule(x.id); }}>Delete</button>
           </div>
         ))}
       </div>
