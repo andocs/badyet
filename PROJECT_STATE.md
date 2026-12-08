@@ -11,8 +11,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** design round 2 (mockups)
 - **Gate:** waiting
-- **Next action:** User reviews docs/mockups/round2; then slice the build; card_goals migration; merge; OTA
-- **User to-do now:** Review docs/mockups/round2/index.html
+- **Next action:** User reviews .private/prod-ui/compare.html; then slice the build (Loans+History first); card_goals migration; merge; OTA
+- **User to-do now:** Review the pop-up comparison; send phone screenshots if phone sheets matter
 
 ## 3. Execution log
 
@@ -55,6 +55,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 13:19 | mockups | Redone in the v13 mockup style (web + phone screens, docs/mockups/v13-splits-cards.html). They propose layouts that differ from the built UI; build to match only after approval | -
 - 2026-12-08 14:00 | mockups | User feedback 2026-12-08: (1) inventory all sheets/modals, redesign with before/after; (2) better card settings + billing period, show multiple payments per period; (3) card reminders as notification/popup, no Now card; (4) Past months becomes History under the Now nav section, more charts (pie), better UI; (5) rename Installments to Loans with matching UI | -
 - 2026-12-08 14:06 | mockups | Round 2 in docs/mockups/round2/index.html: 41 sheets before/after, card billing with multiple payments + settings, reminders as notifications, History with pie charts, Loans. No app code changed | -
+- 2026-12-08 14:16 | mockups | Screens approved; phone reminders use a bell icon. Sheets/pop-ups to be redone from the production UI (screenshots kept in gitignored .private/) | -
+- 2026-12-08 14:38 | mockups | Compared 18 real web pop-ups with targeted suggestions in .private/prod-ui/compare.html (gitignored, has real data). Web pop-ups are right drawers or centred dialogs; many editors are in-page. Phone sheets not yet checked against the device | -
 
 ## 4. Open questions
 
