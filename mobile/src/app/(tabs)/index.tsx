@@ -3,12 +3,14 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { undoBillSent } from '@/lib/bills/send';
-import { isoDate } from '@/lib/domain/dates';
+import { isoDate } from '@/lib/domain/dates';
 import { cardView } from '@/lib/accounts/v13';
 import { money } from '@/lib/domain/money';
 import { dayLabel, ordinalCutoff, relativeDay, shortDate } from '@/lib/now/format';
 import { loadNow, type AccountCard } from '@/lib/now/load';
 import { loadLinkable } from '@/lib/lending/load';
+import { loadCards } from '@/lib/cards/load';
+import { cardReminders } from '@/lib/cards/reminders';
 import { DueCard } from '~/components/Lending';
 import { manilaDate, type Bill, type Envelope, type NowTxn, type NowView } from '@/lib/now/summary';
 import { BillSheet } from '~/components/BillSheet';
@@ -36,7 +38,9 @@ export default function Now() {
     const now = await loadNow(supabase);
     // Money in that a due loan could be paid with, only looked up when something is due.
     const paybacks = now.kind === 'ready' && now.dueLoans.length > 0 ? await loadLinkable(supabase, 'in') : [];
-    return { ...now, paybacks };
+    // A reminder that cannot be worked out must not take the screen down.
+    const reminders = now.kind === 'ready' ? cardReminders((await loadCards(supabase, now.today).catch(() => ({ cards: [] }))).cards, now.today) : [];
+    return { ...now, paybacks, reminders };
   });
 
   if (!data) {
@@ -74,6 +78,20 @@ export default function Now() {
       {data.dueLoans.map((loan) => (
         <DueCard key={loan.id} loan={loan} ctx={{ choices: data.paybacks, accounts: data.accounts, categories: data.spendCategories, today, paydays: data.paydays }} onDone={() => void reload()} />
       ))}
+      {data.reminders.length > 0 ? (
+        <Card>
+          <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Card reminders</Text>
+          {data.reminders.map((r) => (
+            <Text key={r.key} style={{ color: r.tone === 'warn' ? c.err : c.muted, fontFamily: fonts.body, fontSize: 14 }}>
+              <Text style={{ fontFamily: fonts.bodyBold }}>{r.card}: </Text>
+              {r.text}
+            </Text>
+          ))}
+          <Pressable onPress={() => router.navigate('/accounts')} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}>
+            <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 14 }}>Open cards ›</Text>
+          </Pressable>
+        </Card>
+      ) : null}
       <Hero view={view} today={today} />
       <Recent txns={view.recent} today={today} pending={view.pendingCount} />
       <AccountsRow accounts={data.accounts} total={data.total} />

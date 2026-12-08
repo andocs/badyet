@@ -3,6 +3,7 @@ import { HideAmounts } from "@/components/hide-amounts";
 import { formatPesos, money, type Money as MoneyValue } from "@/lib/domain/money";
 import { isoDate } from "@/lib/domain/dates";
 import { cardView } from "@/lib/accounts/v13";
+import type { CardReminder } from "@/lib/cards/reminders";
 import type { AccountCard, NowData } from "@/lib/now/load";
 import { dayLabel, ordinalCutoff, rangeLabel, relativeDay, shortDate, weekdayName } from "@/lib/now/format";
 import { manilaDate, type Envelope, type NowTxn, type NowView } from "@/lib/now/summary";
@@ -23,7 +24,7 @@ const shownEnvelopes = (all: Envelope[], ids: string[] | null) => (ids ? all.fil
 type Ready = Extract<NowData, { kind: "ready" }>;
 const CARD_COLORS = ["#2F5BD7", "#087A5A", "#B03030", "#7A3FB8", "#0F7A95", "#B83A86"];
 
-export function NowPage({ data, pending, paybacks = [] }: { data: Ready; pending: number; paybacks?: PaybackChoice[] }) {
+export function NowPage({ data, pending, paybacks = [], reminders = [] }: { data: Ready; pending: number; paybacks?: PaybackChoice[]; reminders?: CardReminder[] }) {
   const { view, today } = data;
   return (
     <main className="v-main">
@@ -50,6 +51,20 @@ export function NowPage({ data, pending, paybacks = [] }: { data: Ready; pending
         {data.dueLoans.map((loan) => (
           <DueCard key={loan.id} loan={loan} ctx={{ choices: paybacks, accounts: data.accounts.map((a) => ({ id: a.id, name: a.name })), categories: data.spendCategories, today, paydays: data.paydays }} />
         ))}
+
+        {reminders.length > 0 ? (
+          <section className="v-card" aria-labelledby="cr">
+            <div className="v-row v-sp">
+              <h2 id="cr">Card reminders</h2>
+              <Link className="v-btn v-sm" href="/accounts">Open cards</Link>
+            </div>
+            {reminders.map((r) => (
+              <p key={r.key} className={r.tone === "warn" ? "v-flag v-bad" : "v-sm v-muted"} style={{ margin: "8px 0 0" }}>
+                <b>{r.card}:</b> {r.text}
+              </p>
+            ))}
+          </section>
+        ) : null}
 
         <div className="v-top2">
           <Hero view={view} today={today} />

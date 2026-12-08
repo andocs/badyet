@@ -9,7 +9,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-79 Cards setup + billing period
+- **Active slice / milestone:** rev-80 Card reminders
 - **Gate:** none
 - **Next action:** Build rev-79..82 on stacked branches; merge only at the end (user, 2026-12-08)
 - **User to-do now:** Review rev-78: split a bill
@@ -60,6 +60,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 12:42 | rev-78 | Scoped request: splits, cards, history, planned-vs-spent question; found Wants double-count when a Wants category has its own budget line (not yet reproduced by test) | -
 - 2026-12-08 13:02 | rev-78 | Split a bill built (web and phone); web tests, typecheck, lint, build and mobile tests, typecheck, lint pass; Vercel preview success | 372b409
 - 2026-12-08 13:02 | rev-78 | User: complete rev-79..82 before merging anything | -
+- 2026-12-08 13:08 | rev-79 | Card settings and billing periods (web+phone), migration 20261231000400_card_goals.sql not yet run; all checks pass | e028ccf
 
 ## 4. Open questions
 
@@ -101,7 +102,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,894,468 | 28,406,987 | 1,000,314 | 16,742,779 | 1,291,318,955 | 4,947,632 |  |
+| **Cumulative** | 6,954,264 | 28,726,188 | 1,015,842 | 16,806,460 | 1,292,982,174 | 4,975,580 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -193,6 +194,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 76 write off loans | 0 | 0 | 0 | 17,787 | 2,453,301 | 4,921 |  |
 | Rev 77 cards and transfers | 0 | 0 | 0 | 889,634 | 18,882,504 | 32,003 |  |
 | rev-78 | 78,166 | 670,927 | 16,290 | 73,631 | 1,867,592 | 23,285 |  |
+| rev-79 | 59,796 | 319,201 | 15,528 | 61,542 | 1,388,081 | 26,053 |  |
 
 <!-- END SUMMARY -->
 
