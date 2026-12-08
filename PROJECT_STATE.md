@@ -11,8 +11,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-82 Wants breakdown
 - **Gate:** waiting
-- **Next action:** User reviews mockups of rev-78..82; then run card_goals migration, merge, OTA
-- **User to-do now:** Review mockups before anything is merged
+- **Next action:** User reviews mockups; apply changes; run card_goals migration; merge rev/82 to main; OTA preview
+- **User to-do now:** Review docs/mockups/v13-splits-cards.html; run migration 20261231000400_card_goals.sql
 
 ## 3. Execution log
 
@@ -51,6 +51,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 13:11 | rev-81 | Past months view (web+phone); all checks pass | c5ee24c
 - 2026-12-08 13:13 | rev-82 | Wants breakdown and double-count fix; all checks pass; Vercel preview success on the stack | f0d975e
 - 2026-12-08 13:13 | rev-82 | User: mockups first for all UI revisions; making mockups of rev-78..82 for review before merge | -
+- 2026-12-08 13:15 | mockups | docs/mockups/v13-splits-cards.html for rev-78..82; fixed card reminder layout on web; Vercel preview success | 5b5f388
 
 ## 4. Open questions
 
@@ -237,6 +238,16 @@ Mobile (planned): cd mobile; npm install; npx expo start (dev client); npm test 
 Web tests (Windows): start from `cd "D:/projects/badyet"` with a capital D. With a lower-case drive letter, Vitest 4 loads twice and every file fails with "Cannot read properties of undefined (reading 'config')".
 
 ## Slice handoffs (what the user does after each slice)
+
+AFTER REV-78..82: what you do now
+1. Get the code:   branch rev/82-wants-breakdown holds all five (pushed; Vercel preview passed). Not merged
+2. Install deps:   no new deps
+3. Database:       run supabase/migrations/20261231000400_card_goals.sql in the Supabase SQL editor (adds 3 columns only; rollback is in the file)
+4. Config:         none
+5. Start the app:  Vercel preview of the branch, or npm run dev -> http://localhost:3000
+6. Check these:    docs/mockups/v13-splits-cards.html; split a 3000 bill; card settings and billing periods; card reminders on Now; Past months; Wants breakdown
+7. Known limits:   none of it clicked through in a running app; billing history only goes back to what the app has recorded; spend target "from" date is reset by hand each card year; split limits as noted for rev-78
+Reply: Approve / Request changes / Pause
 
 AFTER REV-78: what you do now
 1. Get the code:   branch rev/78-split-bill (pushed; Vercel preview passed). Merge to main + phone update after you approve
