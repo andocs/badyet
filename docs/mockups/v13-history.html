@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Past months</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@500;600;700&family=Gabarito:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="v13-shared.css"><script src="v13-shared.js"></script>
+<style>
+.cols{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}@media(min-width:1000px){.cols{grid-template-columns:minmax(0,1fr) 400px;align-items:start}}
+.calc{background:var(--soft);border-radius:8px;padding:12px 14px;margin:12px 0}
+.calc .r{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px}
+.calc .r.t{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-weight:800}
+.acard[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.pick{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;padding:10px 12px;background:var(--soft);border:1px solid var(--line);border-radius:8px;color:var(--ink);font:inherit;font-weight:600}
+.pick span{color:var(--muted)}
+.modal{position:fixed;inset:40px 0 0 0;z-index:60;background:rgba(5,10,18,.6);display:grid;place-items:center;padding:16px}
+.modal .sheet{width:min(500px,100%);max-height:100%;overflow:auto;border-radius:14px}
+.person{display:grid;grid-template-columns:40px minmax(0,1fr) 130px 36px;gap:10px;align-items:center}
+.x{width:36px;height:36px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--muted);font-weight:700}
+.cat{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;font-size:14px}
+.num{font-variant-numeric:tabular-nums}
+.months{display:flex;align-items:flex-end;gap:14px;height:110px;margin-top:14px}
+.months div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%;font-size:12px;font-weight:700;color:#B9C9DD}
+.months i{width:100%;max-width:44px;background:rgba(255,255,255,.22);border-radius:3px}.months .on i{background:#5EE6B4}.months .on{color:#fff}
+details.card>summary{list-style:none;cursor:pointer}details.card>summary::-webkit-details-marker{display:none}
+
+</style></head><body data-nav="history">
+<main><div class="stack">
+ <div><h1>Past months</h1><div class="lbl">Confirmed spending, less refunds. Transfers, card payments and lending are not counted.</div></div>
+ <section class="hero"><div class="lbl">December so far</div><div class="big xl num">₱11,200.00</div><div class="lbl">November ended at ₱28,640.00</div><div class="months"><div class=""><i style="height:62%"></i>Jul</div><div class=""><i style="height:70%"></i>Aug</div><div class=""><i style="height:55%"></i>Sep</div><div class=""><i style="height:68%"></i>Oct</div><div class=""><i style="height:78%"></i>Nov</div><div class="on"><i style="height:31%"></i>Dec</div></div></section>
+ <details class="card" open><summary class="row sp"><h2>December 2026</h2><span class="row"><b class="num">₱11,200.00</b><span class="muted">▴</span></span></summary><div style="margin-top:8px"><div class="cat"><span>Food delivery</span><div class="bar"><i style="width:100%;background:var(--blue)"></i></div><b class="num">₱4,100.00</b></div><div class="cat"><span>Groceries</span><div class="bar"><i style="width:95%;background:var(--blue)"></i></div><b class="num">₱3,900.00</b></div><div class="cat"><span>Dining</span><div class="bar"><i style="width:54%;background:var(--blue)"></i></div><b class="num">₱2,200.00</b></div><div class="cat"><span>No category</span><div class="bar"><i style="width:24%;background:var(--blue)"></i></div><b class="num">₱1,000.00</b></div></div></details>
+ <details class="card"><summary class="row sp"><h2>November 2026</h2><span class="row"><b class="num">₱28,640.00</b><span class="muted">▾</span></span></summary></details><details class="card"><summary class="row sp"><h2>October 2026</h2><span class="row"><b class="num">₱25,310.00</b><span class="muted">▾</span></span></summary></details></div></main>
+<script>
+/* the app's sidebar has more pages than the early mockup shell */
+document.addEventListener('DOMContentLoaded',()=>{const r=document.querySelector('.rail');if(!r)return;const foot=r.querySelector('.foot');
+ const add=(l,ic,on)=>{const a=document.createElement('a');a.href='#';a.innerHTML=icon(ic)+l;if(on)a.setAttribute('aria-current','page');r.insertBefore(a,foot)};
+ add('Lending','wallet');add('Past months','cal',true);});
+</script></body></html>

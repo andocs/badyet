@@ -11,7 +11,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-82 Wants breakdown
 - **Gate:** waiting
-- **Next action:** User reviews mockups; apply changes; run card_goals migration; merge rev/82 to main; OTA preview
+- **Next action:** User reviews redone mockups; update UI of rev-78..82 to match; run card_goals migration; merge; OTA
 - **User to-do now:** Review docs/mockups/v13-splits-cards.html; run migration 20261231000400_card_goals.sql
 
 ## 3. Execution log
@@ -52,6 +52,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 13:13 | rev-82 | Wants breakdown and double-count fix; all checks pass; Vercel preview success on the stack | f0d975e
 - 2026-12-08 13:13 | rev-82 | User: mockups first for all UI revisions; making mockups of rev-78..82 for review before merge | -
 - 2026-12-08 13:15 | mockups | docs/mockups/v13-splits-cards.html for rev-78..82; fixed card reminder layout on web; Vercel preview success | 5b5f388
+- 2026-12-08 13:19 | mockups | Redone in the v13 mockup style (web + phone screens, docs/mockups/v13-splits-cards.html). They propose layouts that differ from the built UI; build to match only after approval | -
 
 ## 4. Open questions
 
