@@ -24,6 +24,7 @@ export function V13Shell({ children, pending, accounts, categories }: { children
     { label: "Funds", icon: "fund", href: "/funds" },
     { label: "Forecast", icon: "forecast", href: "/forecast" },
     { label: "Lending", icon: "wallet", href: "/lending" },
+    { label: "Past months", icon: "forecast", href: "/history" },
   ];
   return (
     <div className="v13">
@@ -56,7 +57,7 @@ export function V13Shell({ children, pending, accounts, categories }: { children
         </div>
         <PhoneTabs
           inbox={today[1]!}
-          plan={{ label: "More", icon: "plan", href: "/budget", also: ["/pay", "/pay-checklist", "/bonuses", "/funds", "/forecast", "/lending", "/installments", "/subscriptions"] }}
+          plan={{ label: "More", icon: "plan", href: "/budget", also: ["/pay", "/pay-checklist", "/bonuses", "/funds", "/forecast", "/lending", "/installments", "/subscriptions", "/history"] }}
           more={
             <div className="v-more">
               <RailLinks items={[...plan, { label: "Rules", icon: "rules", href: "/rules" }, { label: "Settings", icon: "settings", href: "/settings" }]} />

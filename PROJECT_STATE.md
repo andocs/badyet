@@ -9,7 +9,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-80 Card reminders
+- **Active slice / milestone:** rev-81 Past months
 - **Gate:** none
 - **Next action:** Build rev-79..82 on stacked branches; merge only at the end (user, 2026-12-08)
 - **User to-do now:** Review rev-78: split a bill
@@ -61,6 +61,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 13:02 | rev-78 | Split a bill built (web and phone); web tests, typecheck, lint, build and mobile tests, typecheck, lint pass; Vercel preview success | 372b409
 - 2026-12-08 13:02 | rev-78 | User: complete rev-79..82 before merging anything | -
 - 2026-12-08 13:08 | rev-79 | Card settings and billing periods (web+phone), migration 20261231000400_card_goals.sql not yet run; all checks pass | e028ccf
+- 2026-12-08 13:09 | rev-80 | Card reminders on Now (web+phone); all checks pass | ffbe75c
 
 ## 4. Open questions
 
@@ -102,7 +103,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,954,264 | 28,726,188 | 1,015,842 | 16,806,460 | 1,292,982,174 | 4,975,580 |  |
+| **Cumulative** | 6,959,842 | 28,739,152 | 1,016,508 | 16,845,455 | 1,294,730,529 | 4,986,326 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -195,6 +196,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 77 cards and transfers | 0 | 0 | 0 | 889,634 | 18,882,504 | 32,003 |  |
 | rev-78 | 78,166 | 670,927 | 16,290 | 73,631 | 1,867,592 | 23,285 |  |
 | rev-79 | 59,796 | 319,201 | 15,528 | 61,542 | 1,388,081 | 26,053 |  |
+| rev-80 | 5,578 | 12,964 | 666 | 38,995 | 1,748,355 | 10,746 |  |
 
 <!-- END SUMMARY -->
 
