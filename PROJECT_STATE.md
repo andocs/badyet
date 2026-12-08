@@ -11,11 +11,12 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** final mockup revision
 - **Gate:** waiting
-- **Next action:** User approves final mockups and picks the standard text field; then slice the build
-- **User to-do now:** Review docs/mockups/final/index.html (and .private/final/popups.html); pick a text field 1-7
+- **Next action:** User approves final mockups; then slice and build: Loans+History, splitter, cards+reminders, pop-ups+loading; card_goals migration; merge; OTA
+- **User to-do now:** Review the final pop-ups and controls; say go to start building
 
 ## 3. Execution log
 
+- earlier: 15 events (2026-12-04 to 2026-12-08) covering rev-76, rev-77, rev-78, rev-79, rev-80, rev-81, rev-82, mockups
 - earlier: 15 events (2026-11-30 to 2026-12-04) covering rev-70, rev-71, rev-72, rev-73, rev-74, rev-75, rev-76
 - earlier: 15 events (2026-11-29 to 2026-11-30) covering rev-64, rev-65, rev-66, rev-67, rev-68, rev-69
 - earlier: 15 events (2026-11-26 to 2026-11-29) covering rev-59, cleanup, rev-60, rev-61, rev-62, rev-63
@@ -39,21 +40,6 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering slice-6, slice-7, slice-8, slice-9, phase3, rev-1, rev-2, rev-3, rev-4
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering phase1, slice-1, slice-2, slice-3, slice-4, slice-5
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering Phase 1, Phase 1 / Gate 1, phase1
-- 2026-12-04 14:53 | rev-76 | Published: migration run by user; merged to main (Vercel success) and OTA to preview | 328eeaa
-- 2026-12-06 19:28 | rev-77 | Credit cards: Now tiles and account proof now in 'owed' terms (payment lowers it); pending transfer pairs are one card on web+phone; web vs phone review (by reading code, not using apps): phone lacks receive QR, diagnostics viewer, future-years ladder and compare on Budget, read-only Inbox detail; 755 web / 200 phone tests; Vercel success; not published | 1cf9f63
-- 2026-12-06 19:44 | rev-77 | Card payment: marking an item with the 'Credit card payment' category saved only one side (card untouched); category no longer offered or suggested, confirm/edit refuse it and say to use Transfer with the card as other account; real 'doubling' not reproduced; Now/account proof in owed terms; pending transfer pairs one card; 755 web / 203 phone; Vercel success | f1904e4
-- 2026-12-06 19:46 | rev-77 | Published: merged to main (Vercel success) and OTA to preview | 91460b8
-- 2026-12-08 12:42 | rev-78 | Scoped request: splits, cards, history, planned-vs-spent question; found Wants double-count when a Wants category has its own budget line (not yet reproduced by test) | -
-- 2026-12-08 13:02 | rev-78 | Split a bill built (web and phone); web tests, typecheck, lint, build and mobile tests, typecheck, lint pass; Vercel preview success | 372b409
-- 2026-12-08 13:02 | rev-78 | User: complete rev-79..82 before merging anything | -
-- 2026-12-08 13:08 | rev-79 | Card settings and billing periods (web+phone), migration 20261231000400_card_goals.sql not yet run; all checks pass | e028ccf
-- 2026-12-08 13:09 | rev-80 | Card reminders on Now (web+phone); all checks pass | ffbe75c
-- 2026-12-08 13:11 | rev-81 | Past months view (web+phone); all checks pass | c5ee24c
-- 2026-12-08 13:13 | rev-82 | Wants breakdown and double-count fix; all checks pass; Vercel preview success on the stack | f0d975e
-- 2026-12-08 13:13 | rev-82 | User: mockups first for all UI revisions; making mockups of rev-78..82 for review before merge | -
-- 2026-12-08 13:15 | mockups | docs/mockups/v13-splits-cards.html for rev-78..82; fixed card reminder layout on web; Vercel preview success | 5b5f388
-- 2026-12-08 13:19 | mockups | Redone in the v13 mockup style (web + phone screens, docs/mockups/v13-splits-cards.html). They propose layouts that differ from the built UI; build to match only after approval | -
-- 2026-12-08 14:00 | mockups | User feedback 2026-12-08: (1) inventory all sheets/modals, redesign with before/after; (2) better card settings + billing period, show multiple payments per period; (3) card reminders as notification/popup, no Now card; (4) Past months becomes History under the Now nav section, more charts (pie), better UI; (5) rename Installments to Loans with matching UI | -
 - 2026-12-08 14:06 | mockups | Round 2 in docs/mockups/round2/index.html: 41 sheets before/after, card billing with multiple payments + settings, reminders as notifications, History with pie charts, Loans. No app code changed | -
 - 2026-12-08 14:16 | mockups | Screens approved; phone reminders use a bell icon. Sheets/pop-ups to be redone from the production UI (screenshots kept in gitignored .private/) | -
 - 2026-12-08 14:38 | mockups | Compared 18 real web pop-ups with targeted suggestions in .private/prod-ui/compare.html (gitignored, has real data). Web pop-ups are right drawers or centred dialogs; many editors are in-page. Phone sheets not yet checked against the device | -
@@ -64,6 +50,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 15:38 | mockups | Round 3 feedback: splitter stays inside Quick add/Inbox edit (no own screen); better people presentation on items; flat service charge amount option. Card stack account picker (hover lift+tilt like pulling a folder) and sliding type switch chosen. Inputs: underline liked but NOT the standard yet, explore others; keep shake check, notched outline, icon style only where it fits, other text/amount styles; drop fill-in-sentence. Dropdowns liked: underline, growing pill, wheel, sliding switch | -
 - 2026-12-08 15:43 | mockups | User: no tracking of money you owe others; Quick add gets the type switch; proceed with final mockup revision | -
 - 2026-12-08 15:45 | mockups | Final revision in docs/mockups/final: six pop-ups with card stack, type switch and in-sheet splitter (new people view, percent or flat service charge); controls page to choose the standard text field. Today-vs-final copy in .private/final | -
+- 2026-12-08 16:02 | mockups | Chosen standards applied to final mockups: notched field with pressed-well type (incl. check-and-shake), growing pill with header as the only dropdown, more space around the card stack. Recorded in docs/ui/README.md | -
 
 ## 4. Open questions
 

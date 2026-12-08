@@ -9,4 +9,17 @@
 7. **Inputs:** underlined text inputs and steppers are preferred. Most controls get a microanimation, with a reduced-motion fallback.
 8. **Every action that reaches the server needs feedback:** see `docs/ui/actions.md`.
 
+## Standard controls (chosen 2026-12-08, working examples in `docs/mockups/final/`)
+
+| Job | Control |
+|---|---|
+| Text and amounts | Notched outline, label and value in the pressed-well lettering (11px bold capitals; Gabarito value). Amounts check as you type and shake with a reason |
+| Dropdown | A header over a pill that grows into the list. No underline dropdown |
+| Months and days | Wheel; calendars keep weekday letters |
+| 2 to 4 choices | Sliding switch |
+| Choosing an account | Card stack; a hovered card lifts and tilts left |
+| Transaction type | Sliding switch at the top: Spend, Transfer, Refund, Payback |
+| Counts and percentages | Stepper |
+| Only where they fit | Icon field, names as tags, suggestions, big amount with quick additions |
+
 Mockups committed to this public repo use made-up names and amounts only.

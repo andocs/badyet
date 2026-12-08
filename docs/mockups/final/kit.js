@@ -11,6 +11,7 @@ const el = (html) => { const t = document.createElement("template"); t.innerHTML
 function cardStack(host, { selected = "Pocket", exclude = [], none, label, onPick } = {}) {
   const list = [...(none ? [[none, "", null, "#4A5568"]] : []), ...ACC.filter((a) => !exclude.includes(a[0]))];
   let on = Math.max(0, list.findIndex((a) => a[0] === selected)), fan = false;
+  host.classList.add("cs-host");
   host.innerHTML = `${label ? `<div class="lab">${label}</div>` : ""}<div class="cs"></div><div class="cs-hint"></div>`;
   const box = $(".cs", host);
   list.forEach((a, i) => box.appendChild(el(`<button type="button" data-i="${i}" style="background:${a[3]}"><span><b>${a[0]}</b><small>${a[1]}</small></span><span>${a[2] === null ? "" : (a[1] === "Credit" ? "owes " : "") + peso(a[2])}</span></button>`)));

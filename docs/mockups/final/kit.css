@@ -86,3 +86,49 @@ label.bad span, .o.bad label { color: var(--red) !important; }
 .cap:focus-within { border-color: var(--accent); } .cap:focus-within span { background: var(--accent); color: var(--on-accent); }
 .bigamt { text-align: center; } .bigamt input { width: 100%; text-align: center; background: none; border: 0; outline: none; color: var(--ink); font: 800 44px Gabarito; font-variant-numeric: tabular-nums; }
 .bigamt .chips { justify-content: center; }
+
+/* ---- the chosen standards ---- */
+.drawer, .demo { --fb: var(--surface); }
+.itm { --fb: var(--soft); }
+/* header: the pressed-well lettering, used by fields and dropdowns alike */
+.flab { display: block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+
+/* default text field: notched outline, pressed-well type */
+.u { padding-top: 7px; }
+.u input, .u.small input { border: 2px solid var(--line); border-radius: 10px; padding: 13px 12px 11px; font: 800 18px Gabarito; transition: border-color .2s, box-shadow .2s; }
+.u label, .u.money label, .itm .u label { left: 9px; top: 22px; padding: 0 5px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; max-width: calc(100% - 18px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.u.money label { left: 27px; }
+.u input:focus ~ label, .u input:not(:placeholder-shown) ~ label, .u.money input:focus ~ label, .u.money input:not(:placeholder-shown) ~ label { top: 0; left: 9px; font-size: 11px; background: var(--fb, var(--surface)); }
+.u input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--tint); }
+.u > i { display: none; }
+.u.money::before { left: 13px; bottom: 13px; font-size: 18px; }
+.u.money input { padding-left: 30px; }
+.u .tick { right: 12px; bottom: 14px; }
+.u .msg { top: 0; right: 10px; padding: 0 5px; background: var(--fb, var(--surface)); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.u .msg:empty { display: none; }
+.u .msg + .tick { right: 12px; }
+.u.bad input { border-color: var(--red); box-shadow: 0 0 0 4px var(--red-tint); color: var(--red); }
+.u.bad label { color: var(--red); }
+.u.ok input { border-color: var(--accent); }
+/* the figure in a gradient banner is not a text field: it keeps its plain line */
+.band .u { padding-top: 0; }
+.band .u input { border: 0; border-bottom: 2px solid rgba(255,255,255,.3); border-radius: 0; box-shadow: none; padding: 2px 0 6px; font-size: 32px; }
+.band .u input:focus { border-bottom-color: #5EE6B4; box-shadow: none; }
+
+/* names as tags wears the same frame */
+.tags { border: 2px solid var(--line); border-radius: 10px; padding: 7px 10px; }
+.tags:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--tint); }
+.tags input { font: 800 16px Gabarito; }
+
+/* default dropdown: the growing pill under a header */
+.dd { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+.dd .morph { min-width: 170px; max-width: 100%; border: 2px solid transparent; transition: border-radius .3s var(--ease), min-width .35s var(--ease), border-color .2s; }
+.dd .morph.open { min-width: 100%; border-color: var(--accent); }
+.dd .morph > button { font: 800 16px Gabarito; align-items: center; }
+.dd .morph > button span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.two .dd .morph { min-width: 100%; }
+
+/* card stack: room above for the header, below for the hint and what follows */
+.cs-host { display: flex; flex-direction: column; margin: 4px 0 8px; }
+.cs-host > .lab { margin-bottom: 14px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.cs-host > .cs-hint { margin-top: 14px; }
