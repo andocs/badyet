@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## UI revisions
+
+Before changing any screen, sheet or pop-up, follow `docs/ui/README.md`: look at the screenshot inventory (`.private/ui-inventory/`), make before-and-after mockups showing every option, and get approval before writing code. Actions that reach the server follow `docs/ui/actions.md`.

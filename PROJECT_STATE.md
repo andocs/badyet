@@ -11,8 +11,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** design round 2 (mockups)
 - **Gate:** waiting
-- **Next action:** User reviews .private/prod-ui/compare.html; then slice the build (Loans+History first); card_goals migration; merge; OTA
-- **User to-do now:** Review the pop-up comparison; send phone screenshots if phone sheets matter
+- **Next action:** User reviews pop-ups and feedback mockups; then slice the build (Loans+History first); card_goals migration; merge; OTA
+- **User to-do now:** Review .private/prod-ui/compare.html and docs/mockups/round2/feedback.html
 
 ## 3. Execution log
 
@@ -57,6 +57,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 14:06 | mockups | Round 2 in docs/mockups/round2/index.html: 41 sheets before/after, card billing with multiple payments + settings, reminders as notifications, History with pie charts, Loans. No app code changed | -
 - 2026-12-08 14:16 | mockups | Screens approved; phone reminders use a bell icon. Sheets/pop-ups to be redone from the production UI (screenshots kept in gitignored .private/) | -
 - 2026-12-08 14:38 | mockups | Compared 18 real web pop-ups with targeted suggestions in .private/prod-ui/compare.html (gitignored, has real data). Web pop-ups are right drawers or centred dialogs; many editors are in-page. Phone sheets not yet checked against the device | -
+- 2026-12-08 14:47 | mockups | Pop-ups round 3 in .private/prod-ui/compare.html: app identity + round 2 elements, every field and 26 conditional states | -
+- 2026-12-08 15:08 | mockups | UI rules saved (docs/ui/README.md, AGENTS.md, memory); screenshot inventory scripts/ui-inventory.mjs (59 pictures in .private/ui-inventory); action/feedback inventory docs/ui/actions.md + docs/mockups/round2/feedback.html; pop-ups updated (compact account picker, separate not-spending block, underlined amounts, input styles board) | -
 
 ## 4. Open questions
 
