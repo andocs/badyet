@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts, useTheme } from '~/lib/theme';
 
 /** The bottom sheet every add or edit opens in: scrim, grab bar, title, scrolling body. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; /** Stays put under the scrolling body. */ footer?: ReactNode }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -16,6 +16,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
           <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 18 }}>{title}</Text>
           {children}
         </ScrollView>
+        {footer}
       </View>
     </Modal>
   );

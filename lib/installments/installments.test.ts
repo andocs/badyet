@@ -48,12 +48,28 @@ describe('summarizePlan', () => {
 
 describe('saveInstallment', () => {
   it('saves the plan and a budget line for the monthly payment, from the first month to the last', async () => {
-    const { supabase, log } = client({ 'installment_plans:insert': { data: { id: PLAN } }, 'categories:select': { data: { id: 'cat1' } } });
+    const { supabase, log } = client({ 'installment_plans:insert': { data: { id: PLAN } }, 'categories:select': { data: [{ id: 'cat1', name: 'Loans' }] } });
     expect(await saveInstallment(supabase, base)).toEqual({ ok: true });
     expect(find(log, 'installment_plans', 'insert')?.args[0]).toMatchObject({ name: 'Phone', term_count: 12, first_due_on: '2026-12-15', cutoff: 'second' });
     expect(find(log, 'budget_lines_v2', 'insert')?.args[0]).toMatchObject({
       name: 'Phone', rule: 'fixed', amount: 300_000, cutoff: 'second', starts_on: '2026-12-01', ends_on: '2027-11-01', source: 'installment', source_id: PLAN, category_id: 'cat1',
     });
+  });
+  it('renames the old Installments category instead of making a second one', async () => {
+    const { supabase, log } = client({ 'installment_plans:insert': { data: { id: PLAN } }, 'categories:select': { data: [{ id: 'old1', name: 'Installments' }] } });
+    expect(await saveInstallment(supabase, base)).toEqual({ ok: true });
+    expect(find(log, 'categories', 'update')?.args[0]).toEqual({ name: 'Loans' });
+    expect(find(log, 'categories', 'insert')).toBeUndefined();
+    expect(find(log, 'budget_lines_v2', 'insert')?.args[0]).toMatchObject({ category_id: 'old1' });
+  });
+  it('uses Loans when both exist, and makes Loans when neither does', async () => {
+    const both = client({ 'installment_plans:insert': { data: { id: PLAN } }, 'categories:select': { data: [{ id: 'old1', name: 'Installments' }, { id: 'new1', name: 'Loans' }] } });
+    await saveInstallment(both.supabase, base);
+    expect(find(both.log, 'categories', 'update')).toBeUndefined();
+    expect(find(both.log, 'budget_lines_v2', 'insert')?.args[0]).toMatchObject({ category_id: 'new1' });
+    const none = client({ 'installment_plans:insert': { data: { id: PLAN } }, 'categories:select': { data: [] }, 'category_groups:select': { data: [{ id: 'g1', name: 'Essentials' }] }, 'categories:insert': { data: { id: 'made1' } } });
+    await saveInstallment(none.supabase, base);
+    expect(find(none.log, 'categories', 'insert')?.args[0]).toMatchObject({ group_id: 'g1', name: 'Loans' });
   });
   it('updates the existing line when the plan is edited', async () => {
     const { supabase, log } = client({ 'installment_plans:update': { data: [{ id: PLAN }] }, 'budget_lines_v2:select': { data: { id: 'line1' } } });

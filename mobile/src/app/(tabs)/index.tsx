@@ -1,6 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { HistoryScreen } from '~/components/HistoryView';
+import { SlideSwitch } from '~/components/SlideSwitch';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { undoBillSent } from '@/lib/bills/send';
 import { isoDate } from '@/lib/domain/dates';
@@ -11,6 +13,7 @@ import { loadNow, type AccountCard } from '@/lib/now/load';
 import { loadLinkable } from '@/lib/lending/load';
 import { loadCards } from '@/lib/cards/load';
 import { cardReminders } from '@/lib/cards/reminders';
+import { ReminderBell } from '~/components/Reminders';
 import { DueCard } from '~/components/Lending';
 import { manilaDate, type Bill, type Envelope, type NowTxn, type NowView } from '@/lib/now/summary';
 import { BillSheet } from '~/components/BillSheet';
@@ -31,7 +34,15 @@ import { useLoad } from '~/lib/useLoad';
 const CARD_COLORS = ['#2F5BD7', '#087A5A', '#B03030', '#7A3FB8', '#0F7A95', '#B83A86'];
 const KIND: Record<string, string> = { ewallet: 'E-wallet', debit: 'Debit', savings: 'Savings', credit: 'Credit', cash: 'Cash' };
 
+const TABS = [{ value: 'today', label: 'Today' }, { value: 'history', label: 'History' }];
+
 export default function Now() {
+  const [tab, setTab] = useState('today');
+  const top = <SlideSwitch label="Now or history" options={TABS} value={tab} onChange={setTab} />;
+  return tab === 'history' ? <HistoryScreen top={top} /> : <Today top={top} />;
+}
+
+function Today({ top }: { top: ReactNode }) {
   const c = useTheme();
   const router = useRouter();
   const { data, error, refreshing, reload } = useLoad(async () => {
@@ -46,6 +57,7 @@ export default function Now() {
   if (!data) {
     return (
       <Screen title="Now" refreshing={refreshing} onRefresh={reload}>
+        {top}
         {error ? <Notice tone="error">{error}</Notice> : <Notice>Loading…</Notice>}
       </Screen>
     );
@@ -53,6 +65,7 @@ export default function Now() {
   if (data.kind === 'setup') {
     return (
       <Screen title="Let’s get Now going" refreshing={refreshing} onRefresh={reload}>
+        {top}
         <Card>
           <Body>
             {data.reason === 'no-salary'
@@ -71,27 +84,23 @@ export default function Now() {
       subtitle={`${ordinalCutoff(view.cutoff)} cutoff · payday ${shortDate(view.nextPayday)}`}
       refreshing={refreshing}
       onRefresh={reload}
+      action={
+        <ReminderBell
+          key={today}
+          reminders={data.reminders}
+          today={today}
+          onPay={(card) => router.navigate({ pathname: '/accounts', params: { card, pay: '1', at: String(Date.now()) } })}
+          onCard={(card) => router.navigate({ pathname: '/accounts', params: { card, pay: '0', at: String(Date.now()) } })}
+        />
+      }
     >
+      {top}
       <GmailBanner />
       <HeldNotice />
       {data.payday ? <PaydayCard payday={data.payday} accounts={data.accounts} onSaved={reload} /> : null}
       {data.dueLoans.map((loan) => (
         <DueCard key={loan.id} loan={loan} ctx={{ choices: data.paybacks, accounts: data.accounts, categories: data.spendCategories, today, paydays: data.paydays }} onDone={() => void reload()} />
       ))}
-      {data.reminders.length > 0 ? (
-        <Card>
-          <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Card reminders</Text>
-          {data.reminders.map((r) => (
-            <Text key={r.key} style={{ color: r.tone === 'warn' ? c.err : c.muted, fontFamily: fonts.body, fontSize: 14 }}>
-              <Text style={{ fontFamily: fonts.bodyBold }}>{r.card}: </Text>
-              {r.text}
-            </Text>
-          ))}
-          <Pressable onPress={() => router.navigate('/accounts')} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}>
-            <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 14 }}>Open cards ›</Text>
-          </Pressable>
-        </Card>
-      ) : null}
       <Hero view={view} today={today} />
       <Recent txns={view.recent} today={today} pending={view.pendingCount} />
       <AccountsRow accounts={data.accounts} total={data.total} />

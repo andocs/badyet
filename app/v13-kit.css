@@ -82,3 +82,8 @@
   .v13 .v-slide button{min-height:44px}
   .v13 .v-stpc button{width:44px;height:44px}
 }
+/* a long field header stays on its one line of the outline */
+.v13 label.v-field>.v-flab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* narrow columns on Now: names and amounts wrap instead of printing over each other */
+.v13 .v-bl-i{flex-wrap:wrap}.v13 .v-bl-i>.v-grow{flex:1 1 110px;min-width:90px}
+.v13 .v-env summary>.v-row.v-sp{flex-wrap:wrap}

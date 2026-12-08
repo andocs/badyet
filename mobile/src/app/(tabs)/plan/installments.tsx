@@ -1,77 +1,128 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { IsoDate } from '@/lib/domain/dates';
-import { money, parsePesos } from '@/lib/domain/money';
-import { validateInstallment } from '@/lib/installments/input';
-import { loadInstallments, saveInstallment, deleteInstallment, type PlanRow } from '@/lib/installments/save';
-import { summarizePlan } from '@/lib/installments/summary';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Text as SvgText } from 'react-native-svg';
+import { money } from '@/lib/domain/money';
+import { loadLoanAccounts, type LoanAccount } from '@/lib/installments/accounts';
+import { loadInstallments, saveInstallment, deleteInstallment } from '@/lib/installments/save';
+import { blankDraft, dayText, draftInput, draftOf, filterLoans, filterOptions, loanTotals, loanViews, monthText, payoffTimeline, previewDraft, scheduleRows, type LoanDraft, type LoanFilter, type LoanView } from '@/lib/installments/view';
 import { todayManila } from '@/lib/plans/validate';
+import { CardStack } from '~/components/CardStack';
 import { DateInput } from '~/components/DateInput';
-import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
-import { Body, Card, Chip, Notice, Screen } from '~/components/ui';
+import { Field, Input, Sheet } from '~/components/Sheet';
+import { SlideSwitch } from '~/components/SlideSwitch';
+import { Stepper } from '~/components/Stepper';
+import { useToast } from '~/components/Toast';
+import { Body, Card, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
 
-interface Option {
-  id: string;
-  name: string;
+const kindText = (kind: string) => (kind === 'loan' ? 'Loan' : 'Card plan');
+const cutoffText = (cutoff: string) => (cutoff === 'first' ? '1st cutoff' : '2nd cutoff');
+
+function usePeso() {
+  const { hide } = useHide();
+  return (value: number) => peso(money(value), hide);
 }
 
-interface Draft {
-  id?: string;
-  name: string;
-  kind: 'card' | 'loan';
-  price: string;
-  down: string;
-  months: string;
-  rate: string;
-  firstDueOn: string;
-  cutoff: 'first' | 'second';
-  accountId: string | null;
-}
-
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const ymText = (ym: string) => `${MON[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
-const pesos = (c: number) => (c / 100).toFixed(2);
-
-const blank = (today: string): Draft => ({ name: '', kind: 'card', price: '', down: '', months: '12', rate: '0', firstDueOn: today, cutoff: 'second', accountId: null });
-const draftOf = (p: PlanRow): Draft => ({
-  id: p.id, name: p.name, kind: p.kind, price: pesos(p.price), down: p.down_payment > 0 ? pesos(p.down_payment) : '', months: String(p.term_count),
-  rate: String(p.rate_bp / 100), firstDueOn: p.first_due_on, cutoff: p.cutoff, accountId: p.account_id,
-});
-
-/** The typed fields as the shared validator wants them; null while an amount cannot be read yet. */
-function toInput(d: Draft) {
-  const price = parsePesos(d.price.trim());
-  const down = d.down.trim() === '' ? 0 : parsePesos(d.down.trim());
-  const rate = d.rate.trim() === '' ? 0 : Number(d.rate);
-  if (price === undefined || down === undefined || !Number.isFinite(rate)) return null;
-  return { id: d.id, name: d.name, kind: d.kind, price, downPayment: down, termCount: Number(d.months), rateBp: Math.round(rate * 100), firstDueOn: d.firstDueOn.trim(), cutoff: d.cutoff, accountId: d.accountId };
-}
-
-function PlanSheet({ draft, accounts, today, onClose, onSaved }: { draft: Draft; accounts: Option[]; today: string; onClose: () => void; onSaved: () => void }) {
+function Ring({ percent, color }: { percent: number; color: string }) {
   const c = useTheme();
-  const [d, setD] = useState(draft);
+  const around = 2 * Math.PI * 24;
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={`${percent} percent paid`}>
+      <Svg width={58} height={58} viewBox="0 0 58 58">
+        <Circle cx={29} cy={29} r={24} fill="none" stroke={c.soft} strokeWidth={7} />
+        {percent > 0 ? <Circle cx={29} cy={29} r={24} fill="none" stroke={color} strokeWidth={7} strokeLinecap="round" strokeDasharray={`${(around * percent) / 100} ${around}`} transform="rotate(-90 29 29)" /> : null}
+        <SvgText x={29} y={34} textAnchor="middle" fill={c.ink} fontFamily={fonts.display} fontSize={13}>{`${percent}%`}</SvgText>
+      </Svg>
+    </View>
+  );
+}
+
+function DetailSheet({ loan, account, today, onClose, onEdit, onDeleted }: { loan: LoanView; account?: LoanAccount; today: string; onClose: () => void; onEdit: () => void; onDeleted: () => void }) {
+  const c = useTheme();
+  const show = usePeso();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const p = loan.plan;
+  const muted = { color: c.muted, fontFamily: fonts.body, fontSize: 13 };
+
+  async function remove() {
+    setBusy(true);
+    setProblem(null);
+    const r = await deleteInstallment(supabase, p.id);
+    setBusy(false);
+    if ('error' in r) setProblem(r.error);
+    else onDeleted();
+  }
+  const ask = () =>
+    Alert.alert(`Delete ${p.name}?`, 'Its budget line goes with it. Spending already recorded stays.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => void remove() },
+    ]);
+
+  return (
+    <Sheet
+      title={p.name}
+      onClose={onClose}
+      footer={
+        <View style={{ gap: 8 }}>
+          {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
+          <View style={s.two}>
+            <Pressable onPress={onEdit} disabled={busy} accessibilityRole="button" style={[s.btn, { flex: 1, backgroundColor: c.accent }]}>
+              <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>Edit loan</Text>
+            </Pressable>
+            <Pressable onPress={ask} disabled={busy} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft, opacity: busy ? 0.6 : 1 }]}>
+              <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>{busy ? 'Deleting…' : 'Delete'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      }>
+      <View style={s.row}>
+        <Ring percent={loan.percent} color={loan.color} />
+        <Text style={[muted, { flex: 1 }]}>
+          {kindText(p.kind)}{p.rate_bp > 0 ? ` · ${p.rate_bp / 100}% a year` : ''} · {account ? `paid from ${account.name}, ` : ''}{cutoffText(p.cutoff)}
+        </Text>
+      </View>
+      <View style={s.two}>
+        {([['PAID', loan.paidAmount], ['LEFT', loan.remainingAmount], ['INTEREST', loan.interest]] as const).map(([label, value]) => (
+          <View key={label} style={[s.stat, { backgroundColor: c.soft }]}>
+            <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 11 }}>{label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: c.ink, fontFamily: fonts.display, fontSize: 15 }}>{show(value)}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 15 }}>Schedule</Text>
+      {scheduleRows(p, today).map((r) => (
+        <View key={r.seq} style={s.row}>
+          <View style={[s.dot, { backgroundColor: r.state === 'paid' ? c.accent : r.state === 'next' ? c.gold : c.line }]} />
+          <View style={{ flex: 1 }}>
+            <Body bold>Payment {r.seq}</Body>
+            <Text style={muted}>{dayText(r.dueOn, today)}{r.state === 'upcoming' ? '' : ` · ${r.state}`}</Text>
+          </View>
+          <Body bold>{show(r.amount)}</Body>
+        </View>
+      ))}
+    </Sheet>
+  );
+}
+
+function FormSheet({ start, accounts, today, onClose, onSaved }: { start: LoanDraft; accounts: LoanAccount[]; today: string; onClose: () => void; onSaved: () => void }) {
+  const c = useTheme();
+  const show = usePeso();
+  const [d, setD] = useState(start);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
-
-  const input = toInput(d);
-  const checked = input ? validateInstallment(input) : null;
-  const preview = !input
-    ? 'Enter the amounts as pesos, like 36,000.'
-    : checked && !checked.ok
-      ? checked.error
-      : (() => {
-          const s = summarizePlan({ price: input.price, downPayment: input.downPayment, termCount: input.termCount, rateBp: input.rateBp, firstDueOn: input.firstDueOn }, today as IsoDate);
-          return `${peso(money(s.payment), false)} a month for ${input.termCount} months, ending ${ymText(s.endsOn)}. Total ${peso(money(s.total), false)}${s.interest > 0 ? ` (${peso(money(s.interest), false)} interest)` : ''}.`;
-        })();
+  const set = <K extends keyof LoanDraft>(k: K, v: LoanDraft[K]) => setD((x) => ({ ...x, [k]: v }));
+  const preview = previewDraft(d, today);
+  const muted = { color: c.muted, fontFamily: fonts.body, fontSize: 13 };
 
   async function save() {
     setProblem(null);
+    const input = draftInput(d);
     if (!input) return setProblem('Enter the amounts as pesos, like 36,000.');
     setBusy(true);
     const r = await saveInstallment(supabase, input);
@@ -79,155 +130,204 @@ function PlanSheet({ draft, accounts, today, onClose, onSaved }: { draft: Draft;
     if ('error' in r) setProblem(r.error);
     else onSaved();
   }
-  async function remove() {
-    if (!d.id) return;
-    setBusy(true);
-    const r = await deleteInstallment(supabase, d.id);
-    setBusy(false);
-    if ('error' in r) setProblem(r.error);
-    else onSaved();
-  }
 
   return (
-    <Sheet title={d.id ? 'Edit plan' : 'New plan'} onClose={onClose}>
+    <Sheet
+      title={d.id ? 'Edit loan' : 'New loan'}
+      onClose={onClose}
+      footer={
+        <View style={{ gap: 8 }}>
+          {preview.ok ? <Text style={muted}><Text style={{ color: c.ink, fontFamily: fonts.bodyBold }}>{show(preview.summary.payment)} a month</Text> from the {cutoffText(d.cutoff)}.</Text> : null}
+          {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
+          <Pressable onPress={save} disabled={busy} accessibilityRole="button" accessibilityState={{ busy }} style={[s.btn, { backgroundColor: c.accent, opacity: busy ? 0.6 : 1 }]}>
+            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>{busy ? 'Saving…' : 'Save loan'}</Text>
+          </Pressable>
+        </View>
+      }>
+      <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+        <Text style={[s.heroLabel, { fontFamily: fonts.bodyBold }]}>EACH MONTH</Text>
+        <Text style={[s.heroAmount, { fontFamily: fonts.display }]}>{preview.ok ? show(preview.summary.payment) : '—'}</Text>
+        <Text style={[s.heroSub, { fontFamily: fonts.body }]}>
+          {preview.ok ? `${d.months} ${d.months === 1 ? 'payment' : 'payments'} · ${show(preview.summary.interest)} interest · ends ${monthText(preview.summary.endsOn)}` : preview.error}
+        </Text>
+      </LinearGradient>
       <Field label="Name">
-        <Input value={d.name} onChangeText={(v) => set('name', v)} maxLength={60} placeholder="Phone on BPI card" />
+        <Input value={d.name} onChangeText={(v) => set('name', v)} maxLength={60} placeholder="Phone on bank card" />
       </Field>
-      <View style={s.chips}>
-        <Chip label="Card plan" on={d.kind === 'card'} onPress={() => set('kind', 'card')} />
-        <Chip label="Loan" on={d.kind === 'loan'} onPress={() => set('kind', 'loan')} />
-      </View>
+      <SlideSwitch label="Type" value={d.kind} onChange={(v) => set('kind', v as LoanDraft['kind'])} options={[{ value: 'card', label: 'Card plan' }, { value: 'loan', label: 'Loan' }]} />
       <Field label={d.kind === 'loan' ? 'Loan amount (₱)' : 'Price (₱)'}>
         <Input value={d.price} onChangeText={(v) => set('price', v)} keyboardType="decimal-pad" />
       </Field>
       <Field label="Down payment (₱, optional)">
         <Input value={d.down} onChangeText={(v) => set('down', v)} keyboardType="decimal-pad" />
       </Field>
-      <Field label="Monthly payments">
-        <Input value={d.months} onChangeText={(v) => set('months', v)} keyboardType="number-pad" maxLength={3} />
-      </Field>
+      <Stepper label="Monthly payments" value={d.months} min={1} max={600} onChange={(v) => set('months', v)} />
       <Field label="Interest a year (%)">
         <Input value={d.rate} onChangeText={(v) => set('rate', v)} keyboardType="decimal-pad" />
       </Field>
       <Field label="First payment on">
         <DateInput label="First payment on" value={d.firstDueOn} onChange={(v) => set('firstDueOn', v)} />
       </Field>
-      <Field label="Paid from">
-        <View style={s.chips}>
-          <Chip label="1st cutoff" on={d.cutoff === 'first'} onPress={() => set('cutoff', 'first')} />
-          <Chip label="2nd cutoff" on={d.cutoff === 'second'} onPress={() => set('cutoff', 'second')} />
-        </View>
+      <Field label="Cutoff">
+        <SlideSwitch label="Cutoff" value={d.cutoff} onChange={(v) => set('cutoff', v as LoanDraft['cutoff'])} options={[{ value: 'first', label: '1st cutoff' }, { value: 'second', label: '2nd cutoff' }]} />
       </Field>
-      <Field label="Pays out of (optional)">
-        <View style={s.chips}>
-          <Chip label="Not tied to an account" on={d.accountId === null} onPress={() => set('accountId', null)} />
-          {accounts.map((a) => (
-            <Chip key={a.id} label={a.name} on={d.accountId === a.id} onPress={() => set('accountId', a.id)} />
+      <CardStack
+        label="Account (optional)"
+        noneLabel="Not tied to an account"
+        value={d.accountId}
+        onChange={(v) => set('accountId', v)}
+        accounts={accounts.map((a) => ({ id: a.id, name: a.name, kind: a.kind, color: a.color, balanceText: `${show(a.balance)}${a.owed ? ' owed' : ''}` }))}
+      />
+      {preview.ok ? (
+        <View style={[s.calc, { backgroundColor: c.soft }]}>
+          {([['Financed', preview.summary.financed], ['Interest', preview.summary.interest], ['Total', preview.summary.total]] as const).map(([label, value]) => (
+            <View key={label} style={s.between}>
+              <Body bold={label === 'Total'}>{label}</Body>
+              <Body bold>{show(value)}</Body>
+            </View>
           ))}
         </View>
-      </Field>
-      <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>{preview}</Text>
-      <SheetActions onClose={onClose} onSave={save} busy={busy} saveLabel="Save plan" problem={problem} />
-      {d.id ? (
-        <Pressable onPress={remove} disabled={busy} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft }]}>
-          <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>Delete plan</Text>
-        </Pressable>
       ) : null}
-      <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
-        Saving adds one line to Budget for the monthly payment, from the first payment month to the last. A payment counts as paid once its date has passed.
+      <Text style={muted}>
+        Saving adds or updates one line in Budget (in a Loans category) for the monthly payment, from the first payment month to the last. A payment counts as paid once its date has passed.
       </Text>
     </Sheet>
   );
 }
 
-export default function Installments() {
+export default function Loans() {
   const c = useTheme();
-  const { hide } = useHide();
+  const show = usePeso();
+  const toast = useToast();
   const today = todayManila();
   const { data, error, refreshing, reload } = useLoad(async () => {
-    const [plans, accts] = await Promise.all([
-      loadInstallments(supabase),
-      supabase.from('accounts').select('id, name').is('archived_at', null).order('sort').order('created_at'),
-    ]);
-    return { ...plans, accounts: (accts.data ?? []) as Option[] };
+    const [plans, accounts] = await Promise.all([loadInstallments(supabase), loadLoanAccounts(supabase)]);
+    return { ...plans, accounts };
   });
-  const [open, setOpen] = useState<Draft | null>(null);
+  const [filter, setFilter] = useState<LoanFilter>('all');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [form, setForm] = useState<LoanDraft | null>(null);
 
-  const rows = (data?.plans ?? []).map((p) => ({ p, s: summarizePlan({ price: p.price, downPayment: p.down_payment, termCount: p.term_count, rateBp: p.rate_bp, firstDueOn: p.first_due_on }, today as IsoDate) }));
-  const active = rows.filter((x) => !x.s.done);
-  const finished = rows.filter((x) => x.s.done);
-  const monthly = active.reduce((t, x) => t + x.s.payment, 0);
-  const owed = active.reduce((t, x) => t + x.s.remainingAmount, 0);
-  const done = () => {
-    setOpen(null);
+  const list = loanViews(data?.plans ?? [], today);
+  const totals = loanTotals(list);
+  const shown = filterLoans(list, filter);
+  const timeline = payoffTimeline(list, today);
+  const detail = list.find((x) => x.plan.id === openId);
+  const muted = { color: c.muted, fontFamily: fonts.body, fontSize: 13 };
+  // The toast comes after the sheet is gone: a native modal draws above it.
+  const done = (message: string) => {
+    setForm(null);
+    setOpenId(null);
+    toast(message);
     void reload();
   };
 
-  const card = ({ p, s: sm }: (typeof rows)[number]) => {
-    const total = sm.paid + sm.remaining;
-    const pct = total > 0 ? Math.min(100, (sm.paid / total) * 100) : 0;
-    return (
-      <Pressable key={p.id} onPress={() => setOpen(draftOf(p))} accessibilityRole="button" accessibilityLabel={`Edit ${p.name}`}>
-        <Card>
-          <View style={s.between}>
-            <Body bold>{p.name}</Body>
-            <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
-              {p.kind === 'loan' ? 'Loan' : 'Card plan'} · {p.cutoff === 'first' ? '1st' : '2nd'} cutoff
-            </Text>
-          </View>
-          <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 22 }}>
-            {peso(money(sm.payment), hide)} <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>a month</Text>
-          </Text>
-          <View style={[s.bar, { backgroundColor: c.soft }]}>
-            <View style={{ width: `${pct}%`, height: '100%', backgroundColor: c.accent, borderRadius: 4 }} />
-          </View>
-          <View style={s.between}>
-            <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>
-              {sm.paid} of {total} paid · {sm.done ? 'finished' : 'ends'} {ymText(sm.endsOn)}
-            </Text>
-            <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>{peso(money(sm.remainingAmount), hide)} left</Text>
-          </View>
-        </Card>
-      </Pressable>
-    );
-  };
-
   return (
-    <Screen title="Installments" refreshing={refreshing} onRefresh={reload}>
+    <Screen title="Loans" refreshing={refreshing} onRefresh={reload}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!data && !error ? <Notice>Loading…</Notice> : null}
-      {data?.missing ? <Notice>Installments need a database update first: apply supabase/migrations/20261210000000_installment_plans.sql, then pull down to refresh.</Notice> : null}
+      {data?.missing ? <Notice>Loans need a database update first: apply supabase/migrations/20261210000000_installment_plans.sql, then pull down to refresh.</Notice> : null}
       {data && !data.missing ? (
         <>
-          <Card>
-            <View style={s.between}>
-              <View>
-                <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 12 }}>EVERY MONTH</Text>
-                <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 24 }}>{peso(money(monthly), hide)}</Text>
-              </View>
-              <View>
-                <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 12 }}>STILL TO PAY</Text>
-                <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 24 }}>{peso(money(owed), hide)}</Text>
-              </View>
+          <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+            <Text style={[s.heroLabel, { fontFamily: fonts.bodyBold }]}>STILL TO PAY</Text>
+            <Text style={[s.heroAmount, { fontFamily: fonts.display }]}>{show(totals.owed)}</Text>
+            <View style={s.pills}>
+              {[`${show(totals.monthly)} a month`, totals.debtFree ? `Debt free by ${monthText(totals.debtFree)}` : 'Nothing left to pay', `${show(totals.paid)} paid so far`].map((text) => (
+                <Text key={text} style={[s.pill, { fontFamily: fonts.bodyBold }]}>{text}</Text>
+              ))}
             </View>
-          </Card>
-          {rows.length === 0 ? <Notice>No installments yet. Add a card plan or a loan and it appears in your budget as its own line.</Notice> : null}
-          {active.map(card)}
-          {finished.length > 0 ? <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 13 }}>Finished</Text> : null}
-          {finished.map(card)}
-          <Pressable onPress={() => setOpen(blank(today))} accessibilityRole="button" style={[s.btn, { backgroundColor: c.accent }]}>
-            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>+ Add a plan</Text>
+          </LinearGradient>
+
+          {/* Wide enough for four labels; on a narrow phone it scrolls sideways instead of cutting them off. */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+            <View style={{ flexGrow: 1, minWidth: 420 }}>
+              <SlideSwitch label="Show" value={filter} onChange={(v) => setFilter(v as LoanFilter)} options={filterOptions(list)} />
+            </View>
+          </ScrollView>
+
+          {data.plans.length === 0 ? <Notice>No loans yet. Add a card plan or a loan and it appears in your budget as its own line.</Notice> : shown.length === 0 ? <Notice>Nothing here.</Notice> : null}
+          {shown.map((x) => (
+            <Pressable key={x.plan.id} onPress={() => setOpenId(x.plan.id)} accessibilityRole="button">
+              <Card>
+                <View style={s.row}>
+                  <Ring percent={x.percent} color={x.color} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 15 }}>{x.plan.name}</Text>
+                    <Text style={muted}>{kindText(x.plan.kind)} · {x.paid} of {x.count} paid</Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Body bold>{show(x.payment)}</Body>
+                    <Text style={muted}>a month</Text>
+                  </View>
+                </View>
+                <View style={s.between}>
+                  <Text style={{ color: x.nextDue ? c.gold : c.accentText, fontFamily: fonts.bodyBold, fontSize: 13 }}>
+                    {x.nextDue ? `Next ${dayText(x.nextDue, today)}` : `Finished ${monthText(x.endsOn)}`}
+                  </Text>
+                  <Text style={muted}>
+                    <Text style={{ color: c.ink, fontFamily: fonts.bodyBold }}>{show(x.remainingAmount)}</Text> left
+                  </Text>
+                </View>
+              </Card>
+            </Pressable>
+          ))}
+
+          {timeline ? (
+            <Card>
+              <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 15 }}>When each one ends</Text>
+              {timeline.rows.map((r) => (
+                <View key={r.id} style={s.row}>
+                  <Text numberOfLines={1} style={{ width: 72, color: c.ink, fontFamily: fonts.bodyBold, fontSize: 13 }}>{r.name}</Text>
+                  <View style={[s.track, { backgroundColor: c.soft }]}>
+                    <View style={{ width: `${r.fraction * 100}%`, height: '100%', borderRadius: 5, backgroundColor: r.color }} />
+                  </View>
+                  <Text style={muted}>{monthText(r.endsOn)}</Text>
+                </View>
+              ))}
+              <View style={s.between}>
+                <Text style={muted}>Today</Text>
+                <Text style={muted}>{timeline.endYear}</Text>
+              </View>
+            </Card>
+          ) : null}
+
+          <Pressable onPress={() => setForm(blankDraft(today))} accessibilityRole="button" style={[s.btn, { backgroundColor: c.accent }]}>
+            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>+ Add a loan</Text>
           </Pressable>
         </>
       ) : null}
-      {open && data ? <PlanSheet draft={open} accounts={data.accounts} today={today} onClose={() => setOpen(null)} onSaved={done} /> : null}
+      {data && form ? <FormSheet start={form} accounts={data.accounts} today={today} onClose={() => setForm(null)} onSaved={() => done('Loan saved.')} /> : null}
+      {data && detail && !form ? (
+        <DetailSheet
+          loan={detail}
+          account={data.accounts.find((a) => a.id === detail.plan.account_id)}
+          today={today}
+          onClose={() => setOpenId(null)}
+          onEdit={() => {
+            setOpenId(null);
+            setForm(draftOf(detail.plan));
+          }}
+          onDeleted={() => done('Loan deleted.')}
+        />
+      ) : null}
     </Screen>
   );
 }
 
 const s = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  btn: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  two: { flexDirection: 'row', gap: 8 },
+  btn: { minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  hero: { borderRadius: 14, padding: 16, gap: 4 },
+  heroLabel: { color: '#bfe9dc', fontSize: 12, letterSpacing: 0.8 },
+  heroAmount: { color: '#ffffff', fontSize: 32, lineHeight: 38 },
+  heroSub: { color: '#d3efe6', fontSize: 13 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  pill: { color: '#E8EEF7', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontSize: 12, overflow: 'hidden' },
+  stat: { flex: 1, borderRadius: 8, padding: 10 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  calc: { borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
+  track: { flex: 1, height: 10, borderRadius: 5 },
 });

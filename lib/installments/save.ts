@@ -6,17 +6,27 @@ import { validateInstallment } from './input';
 
 export type Result = { ok: true } | { error: string };
 
-export const INSTALLMENTS_CATEGORY = 'Installments';
+export const LOANS_CATEGORY = 'Loans';
+/** What the category was called before the screen was renamed. */
+const OLD_CATEGORY = 'Installments';
 
-/** The Installments category every plan's line sits in; made inside Essentials (or the first group) the first time. */
+/** The Loans category every loan's line sits in; made inside Essentials (or the first group) the first time. */
 async function ensureCategory(supabase: SupabaseClient): Promise<string | null> {
-  const found = await supabase.from('categories').select('id').eq('name', INSTALLMENTS_CATEGORY).is('archived_at', null).limit(1).maybeSingle();
-  if (found.data?.id) return found.data.id as string;
+  const found = await supabase.from('categories').select('id, name').in('name', [LOANS_CATEGORY, OLD_CATEGORY]).is('archived_at', null);
+  const have = (found.data ?? []) as { id: string; name: string }[];
+  const current = have.find((c) => c.name === LOANS_CATEGORY);
+  if (current) return current.id;
+  const old = have.find((c) => c.name === OLD_CATEGORY);
+  if (old) {
+    // If the rename fails the line still goes in the old category rather than a second one.
+    await supabase.from('categories').update({ name: LOANS_CATEGORY }).eq('id', old.id);
+    return old.id;
+  }
   const groups = await supabase.from('category_groups').select('id, name').is('archived_at', null).order('sort');
   const list = (groups.data ?? []) as { id: string; name: string }[];
   const group = list.find((g) => g.name.toLowerCase() === 'essentials') ?? list[0];
   if (!group) return null;
-  const made = await supabase.from('categories').insert({ group_id: group.id, name: INSTALLMENTS_CATEGORY, sort: 90 }).select('id').single();
+  const made = await supabase.from('categories').insert({ group_id: group.id, name: LOANS_CATEGORY, sort: 90 }).select('id').single();
   return (made.data?.id as string | undefined) ?? null;
 }
 
@@ -48,11 +58,11 @@ export async function saveInstallment(supabase: SupabaseClient, input: unknown):
   let planId = p.id ?? null;
   if (planId) {
     const { data, error } = await supabase.from('installment_plans').update(planValues).eq('id', planId).select('id');
-    if (error) return { error: 'Could not save the plan. Try again.' };
-    if (!data || data.length === 0) return { error: 'That plan was not found.' };
+    if (error) return { error: 'Could not save the loan. Try again.' };
+    if (!data || data.length === 0) return { error: 'That loan was not found.' };
   } else {
     const { data, error } = await supabase.from('installment_plans').insert(planValues).select('id').single();
-    if (error || !data) return { error: 'Could not save the plan. Try again.' };
+    if (error || !data) return { error: 'Could not save the loan. Try again.' };
     planId = data.id as string;
   }
 
@@ -64,23 +74,23 @@ export async function saveInstallment(supabase: SupabaseClient, input: unknown):
   const line = await supabase.from('budget_lines_v2').select('id').eq('source', 'installment').eq('source_id', planId).maybeSingle();
   if (line.data) {
     const { error } = await supabase.from('budget_lines_v2').update(lineValues).eq('id', line.data.id);
-    if (error) return { error: 'Saved the plan but not its budget line. Try again.' };
+    if (error) return { error: 'Saved the loan but not its budget line. Try again.' };
   } else {
     const category = await ensureCategory(supabase);
-    if (!category) return { error: 'Saved the plan, but there is no budget group to put its line in. Add one in Budget first.' };
+    if (!category) return { error: 'Saved the loan, but there is no budget group to put its line in. Add one in Budget first.' };
     const { error } = await supabase.from('budget_lines_v2').insert({ ...lineValues, category_id: category, sort: 90 });
-    if (error) return { error: 'Saved the plan but not its budget line. Try again.' };
+    if (error) return { error: 'Saved the loan but not its budget line. Try again.' };
   }
   return { ok: true };
 }
 
 /** Deletes a plan and its budget line. Spending that was already recorded stays. */
 export async function deleteInstallment(supabase: SupabaseClient, id: string): Promise<Result> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: 'That plan was not found.' };
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: 'That loan was not found.' };
   const line = await supabase.from('budget_lines_v2').delete().eq('source', 'installment').eq('source_id', id);
-  if (line.error) return { error: 'Could not delete the plan. Try again.' };
+  if (line.error) return { error: 'Could not delete the loan. Try again.' };
   const { error } = await supabase.from('installment_plans').delete().eq('id', id);
-  return error ? { error: 'Could not delete the plan. Try again.' } : { ok: true };
+  return error ? { error: 'Could not delete the loan. Try again.' } : { ok: true };
 }
 
 export interface PlanRow {

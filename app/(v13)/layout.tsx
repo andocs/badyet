@@ -1,5 +1,8 @@
 import "../v13.css";
 import "../v13-kit.css";
+import "../v13-cards.css";
+import "../v13-loans.css";
+import "../v13-history.css";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/v13/auto-refresh";
 import { NavProgress } from "@/components/v13/nav-progress";

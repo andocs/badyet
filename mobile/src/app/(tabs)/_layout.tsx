@@ -18,11 +18,10 @@ const MORE: { title: string; icon: IconName; href: Href }[] = [
   { title: 'Budget', icon: 'pie-chart-outline', href: '/plan/budget' },
   { title: 'Bonuses', icon: 'gift-outline', href: '/plan/bonuses' },
   { title: 'Pay checklist', icon: 'checkmark-done-outline', href: '/plan/checklist' },
-  { title: 'Installments', icon: 'card-outline', href: '/plan/installments' },
+  { title: 'Loans', icon: 'card-outline', href: '/plan/installments' },
   { title: 'Funds', icon: 'flag-outline', href: '/plan/funds' },
   { title: 'Forecast', icon: 'trending-up-outline', href: '/plan/forecast' },
   { title: 'Lending', icon: 'people-outline', href: '/plan/lending' },
-  { title: 'Past months', icon: 'calendar-outline', href: '/plan/history' },
   { title: 'Rules', icon: 'git-branch-outline', href: '/rules' },
   { title: 'Settings', icon: 'settings-outline', href: '/settings' },
 ];

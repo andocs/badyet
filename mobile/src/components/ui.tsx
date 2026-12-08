@@ -12,6 +12,8 @@ export function Screen(props: {
   subtitle?: string;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** An extra header button, left of hide-amounts. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const c = useTheme();
@@ -32,6 +34,7 @@ export function Screen(props: {
           <Text style={[s.h1, { color: c.ink, fontFamily: fonts.display }]}>{props.title}</Text>
           {props.subtitle ? <Text style={[s.sub, { color: c.muted, fontFamily: fonts.body }]}>{props.subtitle}</Text> : null}
         </View>
+        {props.action}
         <Pressable
           onPress={toggle}
           accessibilityRole="switch"

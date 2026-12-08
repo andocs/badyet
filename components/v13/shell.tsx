@@ -12,6 +12,7 @@ import { QuickAddProvider, type QuickAddAccount, type QuickAddCategory } from ".
 export function V13Shell({ children, pending, accounts, categories }: { children: React.ReactNode; pending: number; accounts: QuickAddAccount[]; categories: QuickAddCategory[] }) {
   const today: NavItem[] = [
     { label: "Now", icon: "now", href: "/" },
+    { label: "History", icon: "forecast", href: "/history" },
     { label: "Inbox", icon: "inbox", href: "/inbox", badge: pending },
     { label: "Accounts", icon: "wallet", href: "/accounts" },
   ];
@@ -19,12 +20,11 @@ export function V13Shell({ children, pending, accounts, categories }: { children
     { label: "Salary and tax", icon: "salary", href: "/pay" },
     { label: "Budget", icon: "budget", href: "/budget", also: ["/subscriptions"] },
     { label: "Pay checklist", icon: "check", href: "/pay-checklist" },
-    { label: "Installments", icon: "wallet", href: "/installments" },
+    { label: "Loans", icon: "wallet", href: "/installments" },
     { label: "Bonuses", icon: "gift", href: "/bonuses" },
     { label: "Funds", icon: "fund", href: "/funds" },
     { label: "Forecast", icon: "forecast", href: "/forecast" },
     { label: "Lending", icon: "wallet", href: "/lending" },
-    { label: "Past months", icon: "forecast", href: "/history" },
   ];
   return (
     <div className="v13">
@@ -56,11 +56,11 @@ export function V13Shell({ children, pending, accounts, categories }: { children
           <div className="v-content">{children}</div>
         </div>
         <PhoneTabs
-          inbox={today[1]!}
+          inbox={today[2]!}
           plan={{ label: "More", icon: "plan", href: "/budget", also: ["/pay", "/pay-checklist", "/bonuses", "/funds", "/forecast", "/lending", "/installments", "/subscriptions", "/history"] }}
           more={
             <div className="v-more">
-              <RailLinks items={[...plan, { label: "Rules", icon: "rules", href: "/rules" }, { label: "Settings", icon: "settings", href: "/settings" }]} />
+              <RailLinks items={[today[1]!, ...plan,{ label: "Rules", icon: "rules", href: "/rules" }, { label: "Settings", icon: "settings", href: "/settings" }]} />
               <hr className="v-hr" />
               <ThemeToggle className="v-railbtn" />
               <HideAmounts className="v-railbtn" withIcon />

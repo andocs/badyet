@@ -51,13 +51,14 @@ export function ReconcileSheet({ a, onClose, onSaved }: { a: AccountCard; onClos
   );
 }
 
-export function MoveSheet({ accounts, from, onClose, onSaved }: { accounts: AccountCard[]; from: AccountCard; onClose: () => void; onSaved: () => void }) {
-  const [fromId, setFromId] = useState(from.id);
-  const [toId, setToId] = useState<string | null>(null);
+/** `to` is set when recording a card payment: the card is the target and the money comes from one of your other accounts. */
+export function MoveSheet({ accounts, from, to, onClose, onSaved }: { accounts: AccountCard[]; from: AccountCard; to?: string; onClose: () => void; onSaved: () => void }) {
+  const [fromId, setFromId] = useState(to ? (accounts.find((x) => x.id !== to && x.kind !== 'credit')?.id ?? '') : from.id);
+  const [toId, setToId] = useState<string | null>(to ?? null);
   const [amount, setAmount] = useState('');
   const { problem, busy, run } = useSave(onSaved);
   return (
-    <Sheet title="Move money" onClose={onClose}>
+    <Sheet title={to ? 'Record a payment' : 'Move money'} onClose={onClose}>
       <Field label="From">
         <View style={s.chips}>
           {accounts.map((x) => (

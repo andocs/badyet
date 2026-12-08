@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -101,7 +101,7 @@ function Calc({ a }: { a: AccountCard }) {
   );
 }
 
-function Detail({ a, card, onClose, onAction, onMove, moving }: { a: AccountCard; card: CreditCard | null; onClose: () => void; onAction: (kind: 'reconcile' | 'move' | 'edit' | 'card') => void; onMove: (dir: 'earlier' | 'later') => void; moving: boolean }) {
+function Detail({ a, card, onClose, onAction, onMove, moving }: { a: AccountCard; card: CreditCard | null; onClose: () => void; onAction: (kind: 'reconcile' | 'move' | 'edit' | 'card' | 'pay') => void; onMove: (dir: 'earlier' | 'later') => void; moving: boolean }) {
   const c = useTheme();
   const { hide } = useHide();
   const insets = useSafeAreaInsets();
@@ -126,7 +126,7 @@ function Detail({ a, card, onClose, onAction, onMove, moving }: { a: AccountCard
             </Text>
           </View>
           <Calc a={a} />
-          {card ? <CardBilling card={card} onEdit={() => onAction('card')} /> : null}
+          {card ? <CardBilling key={card.id} card={card} onEdit={() => onAction('card')} onPay={() => onAction('pay')} /> : null}
           {a.fund ? (
             <View style={[s.pill, { backgroundColor: c.tint }]}>
               <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 13 }}>Linked to {a.fund} fund</Text>
@@ -168,7 +168,15 @@ export default function Accounts() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
-  const [sheet, setSheet] = useState<'reconcile' | 'move' | 'edit' | 'card' | 'add' | null>(null);
+  const [sheet, setSheet] = useState<'reconcile' | 'move' | 'edit' | 'card' | 'pay' | 'add' | null>(null);
+  // A card reminder on Now links here: open that card, or its payment form. `at` makes each tap a new link.
+  const link = useLocalSearchParams<{ card?: string; pay?: string; at?: string }>();
+  const [followed, setFollowed] = useState<string | undefined>(undefined);
+  if (link.card && link.at !== followed) {
+    setFollowed(link.at);
+    setOpenId(link.card);
+    setSheet(link.pay === '1' ? 'pay' : null);
+  }
   const all = data ? [...data.spending, ...data.funds] : [];
   const open = all.find((a) => a.id === openId) ?? null;
   const card = cards.data?.cards.find((x) => x.id === openId) ?? null;
@@ -240,7 +248,8 @@ export default function Accounts() {
       {open && !sheet ? <Detail a={open} card={card} onClose={() => setOpenId(null)} onAction={setSheet} onMove={move} moving={moving} /> : null}
       {open && sheet === 'reconcile' ? <ReconcileSheet a={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
       {open && sheet === 'move' ? <MoveSheet accounts={all} from={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
-      {open && sheet === 'edit' ? <EditAccountSheet a={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
+      {open && sheet === 'pay' ? <MoveSheet accounts={all} from={open} to={open.id} onClose={() => setSheet(null)} onSaved={done} /> : null}
+      {open && sheet === 'edit' ?<EditAccountSheet a={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
       {sheet === 'add' ? <AddAccountSheet onClose={() => setSheet(null)} onSaved={done} /> : null}
     </Screen>
   );

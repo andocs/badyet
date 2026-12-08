@@ -11,10 +11,6 @@ import { ColorPick, FormDialog, KindFields, QrViewer } from "@/components/v13/fo
 import { AccountsBoard } from "@/components/v13/accounts/board";
 import { Money } from "@/components/v13/money";
 import { addAccount, editAccount, moveMoney, reconcileAccount, removeQr, uploadQr } from "./actions";
-import { Billing } from "@/components/v13/accounts/billing";
-import { TargetDate } from "@/components/v13/accounts/target-date";
-import { loadCards, type Card } from "@/lib/cards/load";
-import { todayManila } from "@/lib/plans/validate";
 import { FormPick } from "@/components/v13/pick";
 
 export const metadata = { title: "Accounts · Bad(yet)" };
@@ -54,9 +50,6 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
   const funds = view.filter((v) => v.fund);
   const owned = (list: typeof view) => sum(list.filter((v) => v.kind !== "credit").map((v) => v.balance));
   const pendingTotal = txns.filter((t) => t.status === "pending").length;
-
-  const { cards } = await loadCards(supabase, isoDate(todayManila()));
-  const cardOf = new Map(cards.map((c) => [c.id, c]));
 
   // Every panel is on the page (so choosing a card is instant), so every QR gets its short-lived link.
   const qrUrls: Record<string, string | null> = {};
@@ -134,7 +127,7 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
         ) : (
           <AccountsBoard
             initial={selected?.id ?? null}
-            items={view.map((v) => ({ id: v.id, kind: v.kind, fund: !!v.fund, name: v.name, color: v.color, face: <CardFace v={v} />, panel: <Panel selected={v} qrUrl={qrUrls[v.id] ?? null} card={cardOf.get(v.id) ?? null} /> }))}
+            items={view.map((v) => ({ id: v.id, kind: v.kind, fund: !!v.fund, name: v.name, color: v.color, face: <CardFace v={v} />, panel: <Panel selected={v} qrUrl={qrUrls[v.id] ?? null} /> }))}
           />
         )}
       </div>
@@ -163,7 +156,7 @@ function CardFace({ v }: { v: View }) {
 
 
 /** One account's detail panel: the sum that proves its balance, reconcile, edit and the receive QR. */
-function Panel({ selected, qrUrl, card }: { selected: View; qrUrl: string | null; card: Card | null }) {
+function Panel({ selected, qrUrl }: { selected: View; qrUrl: string | null }) {
   return (
               <aside className="v-card v-detail" aria-label="Account details">
                 <div className="v-row">
@@ -176,6 +169,10 @@ function Panel({ selected, qrUrl, card }: { selected: View; qrUrl: string | null
                 </div>
 
                 <Calc v={selected} />
+
+                {selected.kind === "credit" ? (
+                  <Link className="v-btn v-pri" href={`/accounts/${selected.id}`} style={{ width: "100%", marginBottom: 10 }}>Billing, payments and card settings →</Link>
+                ) : null}
 
                 <div className="v-row v-wrap" style={{ gap: 8, marginBottom: 14 }}>
                   <FormDialog trigger="Reconcile with real balance" triggerClassName="v-btn v-sm" title={`Reconcile ${selected.name}`} action={reconcileAccount} submitLabel="Save balance">
@@ -200,13 +197,10 @@ function Panel({ selected, qrUrl, card }: { selected: View; qrUrl: string | null
                       <input name="last4" inputMode="numeric" maxLength={4} autoComplete="off" defaultValue={selected.last4 ?? ""} />
                     </label>
                     <ColorPick key={selected.id} colors={ACCOUNT_COLORS} initial={selected.color} />
-                    {card ? <CardSettingsFields card={card} /> : null}
                     <p className="v-xs v-muted" style={{ margin: 0 }}>Only the last four digits are kept. The kind and the balance do not change here.</p>
                   </FormDialog>
                                   {selected.fund ? <span className="v-pill v-ok">Linked to {selected.fund} fund</span> : null}
                 </div>
-
-                {card ? <Billing card={card} /> : null}
 
                 <div className="v-qrbox">
                   {qrUrl ? (
@@ -239,23 +233,6 @@ function Panel({ selected, qrUrl, card }: { selected: View; qrUrl: string | null
                   </div>
                 </div>
               </aside>
-  );
-}
-
-/** The card part of Edit account. Empty clears a field. */
-function CardSettingsFields({ card }: { card: Card }) {
-  const pesos = (n: number | null) => (n === null ? "" : (n / 100).toFixed(2));
-  return (
-    <>
-      <label className="v-field"><span className="v-flab">Credit limit (₱)</span><input name="creditLimit" inputMode="decimal" defaultValue={pesos(card.limit)} /></label>
-      <div className="v-two">
-        <label className="v-field"><span className="v-flab">Statement day</span><input name="statementDay" inputMode="numeric" maxLength={2} defaultValue={card.statementDay ?? ""} /></label>
-        <label className="v-field"><span className="v-flab">Due day</span><input name="dueDay" inputMode="numeric" maxLength={2} defaultValue={card.dueDay ?? ""} /></label>
-      </div>
-      <label className="v-field"><span className="v-flab">Warn me at this % of the limit (80 if empty)</span><input name="warnPct" inputMode="numeric" maxLength={3} defaultValue={card.warnPct ?? ""} /></label>
-      <label className="v-field"><span className="v-flab">Spend target (₱, optional)</span><input name="spendTarget" inputMode="decimal" defaultValue={pesos(card.target)} /></label>
-      <TargetDate key={card.id} initial={card.targetSince ?? ""} />
-    </>
   );
 }
 

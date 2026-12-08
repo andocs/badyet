@@ -9,11 +9,13 @@ export interface CardSettings {
   warn_pct: number | null;
   spend_target: number | null;
   spend_target_since: string | null;
+  remind_due: boolean;
+  warn_on: boolean;
 }
 
 const MAX = 100_000_000_000;
 
-/** Validates the card part of the edit form. Every field is optional; empty clears it. */
+/** Validates the card settings. Every field is optional; empty clears it. The switches are on unless sent as "0". */
 export function parseCardSettings(input: Readonly<Record<string, string>>): { ok: true; value: CardSettings } | { ok: false; error: string } {
   const text = (k: string) => (input[k] ?? "").trim();
   const pesos = (k: string): number | null | undefined => {
@@ -34,7 +36,7 @@ export function parseCardSettings(input: Readonly<Record<string, string>>): { ok
   const warn = whole("warnPct", 100);
   if (warn === undefined) return { ok: false, error: "The warning level is a percent from 1 to 100." };
   const target = pesos("spendTarget");
-  if (target === undefined) return { ok: false, error: "Enter the spend target like 20,000." };
+  if (target === undefined || (target === null && text("targetOn") === "1")) return { ok: false, error: "Enter the spend target like 20,000." };
   let since: string | null = null;
   if (text("targetSince") !== "") {
     try {
@@ -43,17 +45,20 @@ export function parseCardSettings(input: Readonly<Record<string, string>>): { ok
       return { ok: false, error: "The date to count the target from is like 2026-12-31." };
     }
   }
-  return { ok: true, value: { credit_limit: limit, statement_day: statement, due_day: due, warn_pct: warn, spend_target: target, spend_target_since: since } };
+  return { ok: true, value: { credit_limit: limit, statement_day: statement, due_day: due, warn_pct: warn, spend_target: target, spend_target_since: since, remind_due: text("remindDue") !== "0", warn_on: text("warnOn") !== "0" } };
 }
 
 export async function saveCardSettings(supabase: SupabaseClient, accountId: string, s: CardSettings): Promise<{ ok: true } | { error: string }> {
-  const { warn_pct, spend_target, spend_target_since, ...basic } = s;
-  const first = await supabase.from("accounts").update(basic).eq("id", accountId).eq("kind", "credit");
+  const { warn_pct, spend_target, spend_target_since, remind_due, warn_on, ...basic } = s;
+  const update = (values: Record<string, unknown>) => supabase.from("accounts").update(values).eq("id", accountId).eq("kind", "credit");
+  const first = await update(basic);
   if (first.error) return { error: "Could not save the card settings. Try again." };
-  const goals = await supabase.from("accounts").update({ warn_pct, spend_target, spend_target_since }).eq("id", accountId).eq("kind", "credit");
-  // Before the migration the goal columns do not exist: that only matters if you typed one.
+  const goals = await update({ warn_pct, spend_target, spend_target_since });
+  const flags = await update({ remind_due, warn_on });
+  // Before a migration its columns do not exist: that only matters if you changed one from its default.
   if (goals.error && (warn_pct !== null || spend_target !== null || spend_target_since !== null)) {
     return { error: "The limit and days were saved. The warning level and spend target need the latest database update." };
   }
+  if (flags.error && (!remind_due || !warn_on)) return { error: "The other settings were saved. Switching reminders off needs the latest database update." };
   return { ok: true };
 }

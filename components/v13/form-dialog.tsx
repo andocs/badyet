@@ -12,8 +12,11 @@ export function FormDialog({
   title,
   action,
   submitLabel,
+  defaultOpen = false,
   children,
 }: {
+  /** Open as soon as the page shows, for a link that goes straight to the form. */
+  defaultOpen?: boolean;
   trigger: React.ReactNode;
   triggerClassName?: string;
   title: string;
@@ -24,6 +27,9 @@ export function FormDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const [round, setRound] = useState(0);
   const titleId = `fd-${title.replace(/\W+/g, "-").toLowerCase()}`;
+  useEffect(() => {
+    if (defaultOpen && !dialog.current?.open) dialog.current?.showModal();
+  }, [defaultOpen]);
   return (
     <>
       <button

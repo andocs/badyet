@@ -17,6 +17,7 @@ import { BillList } from "./bill-list";
 import { PaydayCard, PanelPicker } from "./payday-card";
 import { DueCard } from "./lending/loan-actions";
 import type { PaybackChoice } from "@/lib/lending/load";
+import { RemindersBell } from "./accounts/reminders-bell";
 
 /** The envelopes you chose to show (all when you have not chosen). */
 const shownEnvelopes = (all: Envelope[], ids: string[] | null) => (ids ? all.filter((e) => ids.includes(e.categoryId)) : all);
@@ -37,6 +38,7 @@ export function NowPage({ data, pending, paybacks = [], reminders = [] }: { data
             </div>
           </div>
           <div className="v-row v-wrap">
+            <RemindersBell reminders={reminders} today={today} />
             <HideAmounts className="v-btn" withIcon />
             <Link className="v-btn" href="/inbox">
               Inbox {pending > 0 ? <span className="v-pill v-ok">{pending} to check</span> : null}
@@ -51,21 +53,6 @@ export function NowPage({ data, pending, paybacks = [], reminders = [] }: { data
         {data.dueLoans.map((loan) => (
           <DueCard key={loan.id} loan={loan} ctx={{ choices: paybacks, accounts: data.accounts.map((a) => ({ id: a.id, name: a.name })), categories: data.spendCategories, today, paydays: data.paydays }} />
         ))}
-
-        {reminders.length > 0 ? (
-          <section className="v-card" aria-labelledby="cr">
-            <div className="v-row v-sp">
-              <h2 id="cr">Card reminders</h2>
-              <Link className="v-btn v-sm" href="/accounts">Open cards</Link>
-            </div>
-            {reminders.map((r) => (
-              <p key={r.key} className={r.tone === "warn" ? "v-flag v-bad" : "v-sm v-muted"} style={{ margin: "8px 0 0" }}>
-                {/* One child: the warning style lays its children side by side. */}
-                <span><b>{r.card}:</b> {r.text}</span>
-              </p>
-            ))}
-          </section>
-        ) : null}
 
         <div className="v-top2">
           <Hero view={view} today={today} />

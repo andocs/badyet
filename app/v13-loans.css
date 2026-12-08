@@ -1,0 +1,43 @@
+/* The Loans screen (docs/mockups/round2/loans.html and the "New loan" pop-up in docs/mockups/final). */
+.v13 .v-ring{flex:none}
+.v13 .v-ring text{fill:var(--ink);font:800 13px var(--font-display),system-ui,sans-serif}
+.v13 .v-loanfilter{flex:1;max-width:520px;min-width:min(320px,100%)}
+.v13 .v-loanfilter .v-slide button{font-size:12px;white-space:nowrap}
+.v13 .v-loangrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.v13 .v-loancard{display:flex;flex-direction:column;gap:10px;width:100%;text-align:left;cursor:pointer;color:var(--ink);font:inherit}
+.v13 .v-loancard:hover{border-color:var(--muted)}
+.v13 .v-loancard .v-grow>*,.v13 .v-loanright>*{display:block}
+.v13 .v-loanname{font-size:15px;overflow-wrap:anywhere}
+.v13 .v-loanright{text-align:right}
+.v13 .v-loansub{font-size:15px}
+.v13 .v-loantl{display:grid;grid-template-columns:minmax(62px,90px) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px}
+.v13 .v-loantl>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v13 .v-loantl>div{height:10px;background:var(--soft);border-radius:999px}
+.v13 .v-loantl i{display:block;height:10px;border-radius:999px}
+
+/* the sheet: the body scrolls, the foot stays */
+.v13 .v-loandlg .v-qa{max-height:88vh;padding:0;gap:0;overflow:hidden}
+.v13 .v-loanbody{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:18px}
+.v13 .v-loanbody>*{flex:none}
+.v13 .v-loanfoot{display:flex;flex-direction:column;gap:8px;padding:12px 18px 18px;border-top:1px solid var(--line)}
+.v13 .v-loanfoot p{margin:0}
+@media(min-width:760px){.v13 .v-loandlg .v-qa{max-height:100%}}
+.v13 .v-loanband{padding:14px 16px}
+.v13 .v-loanfig{font-size:34px;line-height:40px}
+.v13 .v-loanstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.v13 .v-loanstats>div{background:var(--soft);border-radius:8px;padding:10px}
+.v13 .v-loanstats small{display:block;color:var(--muted);font-weight:700;font-size:11px;text-transform:uppercase}
+.v13 .v-loanstats b{font:800 15px var(--font-display),system-ui,sans-serif;overflow-wrap:anywhere}
+.v13 .v-loansched{list-style:none;margin:0;padding:0}
+.v13 .v-loansched li{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;padding:7px 0;position:relative;font-size:14px}
+.v13 .v-loansched li::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:2px;background:var(--line)}
+.v13 .v-loansched li>i{width:10px;height:10px;border-radius:999px;background:var(--line);margin:5px 0 0 3px;position:relative}
+.v13 .v-loansched li.v-paid>i{background:var(--accent)}
+.v13 .v-loansched li.v-next>i{background:var(--gold)}
+.v13 .v-loansched small{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.v13 .v-loancalc{margin:0;background:var(--soft);border-radius:8px;padding:10px 14px;font-size:14px}
+.v13 .v-loancalc>div{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+.v13 .v-loancalc>div:last-child{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-weight:800}
+.v13 .v-loancalc dd{margin:0}
+/* the card stack takes its balances as plain text, so hide-amounts is applied here */
+html[data-hide="1"] .v13 .v-loandlg .v-csbox button>span:last-child{visibility:hidden}
