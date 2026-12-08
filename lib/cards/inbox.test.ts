@@ -25,6 +25,11 @@ describe("reminders kept on the device", () => {
     expect(shownReminders(all, later, today).map((r) => r.key)).toEqual(["b"]);
     expect(shownReminders(all, later, isoDate("2026-12-09"))).toHaveLength(2);
   });
+  it("puts one off until a day you pick", () => {
+    const later = snooze(all[0]!, fresh, today, "2026-12-15");
+    expect(shownReminders(all, later, isoDate("2026-12-14")).map((r) => r.key)).toEqual(["b"]);
+    expect(shownReminders(all, later, isoDate("2026-12-15"))).toHaveLength(2);
+  });
   it("pops up the most urgent one once a day, and never an info or a read one", () => {
     expect(popupDue(all, fresh, today)?.key).toBe("a");
     expect(popupDue(all, { ...fresh, popped: today }, today)).toBeNull();

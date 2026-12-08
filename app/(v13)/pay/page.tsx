@@ -10,6 +10,7 @@ import { AllowanceControls, EventActions, ExpectedPill, OptimisticItem, Projecte
 import { PayslipBuilder } from "@/components/v13/salary/payslip-builder";
 import { OtherDeductionCard } from "@/components/v13/salary/other-deduction";
 import { SavingsPlanCard } from "@/components/v13/salary/savings-plan";
+import { SwapRegion } from "@/components/v13/swap-region";
 
 export const metadata = { title: "Salary and tax · Bad(yet)" };
 
@@ -41,7 +42,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ ta
         <div className="v-row v-sp v-wrap">
           <div>
             <h1>Salary and tax</h1>
-            <div className="v-lbl">Your pay timeline, your allowances and bonuses, and a payslip builder for each cutoff. The budget and forecast read from here.</div>
+            <div className="v-lbl">What lands each payday, and why.</div>
           </div>
           <div className="v-row v-wrap">
             {hasStart ? <Link className="v-btn v-pri" href="/pay/new">+ Add a raise or promotion</Link> : null}
@@ -56,17 +57,16 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ ta
               <Link href="/pay" role="tab" aria-selected={!isPayslip} className="v-tab2">Timeline</Link>
               <Link href="/pay?tab=payslip" role="tab" aria-selected={isPayslip} className="v-tab2">Payslip builder</Link>
             </div>
+            <SwapRegion>
             {isPayslip ? (
-              <>
-                <PayslipBuilder key={month} input={input} paydays={data.paydays} month={month}months={months.map((m) => ({ value: m, label: label(m) }))} />
-                <OtherDeductionCard items={otherDeductionDrafts(input.settings)} groups={groups} />
-              </>
-            ) : (
-              <>
+              <PayslipBuilder key={month} input={input} paydays={data.paydays} month={month} months={months.map((m) => ({ value: m, label: label(m) }))}>
                 <SavingsPlanCard plan={plan} funds={funds} base={salaryAt(input, thisMonth).base} />
-                <Timeline data={data} />
-              </>
+                <OtherDeductionCard items={otherDeductionDrafts(input.settings)} groups={groups} />
+              </PayslipBuilder>
+            ) : (
+              <Timeline data={data} />
             )}
+            </SwapRegion>
           </>
         )}
       </div>
@@ -153,19 +153,19 @@ function Timeline({ data }: { data: Awaited<ReturnType<typeof loadSalary>> }) {
       <section className="v-card" aria-labelledby="yh">
           <h2 id="yh">Year by year</h2>
           <div className="v-scrollx">
-            <table>
+            <table className="v-stacktable">
               <thead><tr><th>Year</th><th>Base / mo</th><th>Allowances / mo</th><th>Contributions / mo</th><th>Income tax / mo</th><th>1st cutoff</th><th>2nd cutoff</th><th>Bonuses (net)</th></tr></thead>
               <tbody>
                 {table.map((r) => (
                   <tr key={r.year} className={r.assumed ? "v-est" : ""}>
-                    <td><b>{r.year}</b></td>
-                    <td className="v-num"><Money value={r.base} /></td>
-                    <td className="v-num">{r.allowances > 0 ? <Money value={r.allowances} /> : "—"}</td>
-                    <td className="v-num">−<Money value={r.contributions} /></td>
-                    <td className="v-num">−<Money value={r.tax} /></td>
-                    <td className="v-num"><b><Money value={r.first} /></b></td>
-                    <td className="v-num"><b><Money value={r.second} /></b></td>
-                    <td className="v-num v-pos">{r.bonusNet > 0 ? <Money value={r.bonusNet} signed /> : "—"}</td>
+                    <td data-label="Year"><b>{r.year}</b></td>
+                    <td data-label="Base / mo" className="v-num"><Money value={r.base} /></td>
+                    <td data-label="Allowances / mo" className="v-num">{r.allowances > 0 ? <Money value={r.allowances} /> : "—"}</td>
+                    <td data-label="Contributions / mo" className="v-num"><span>−<Money value={r.contributions} /></span></td>
+                    <td data-label="Income tax / mo" className="v-num"><span>−<Money value={r.tax} /></span></td>
+                    <td data-label="1st cutoff" className="v-num"><b><Money value={r.first} /></b></td>
+                    <td data-label="2nd cutoff" className="v-num"><b><Money value={r.second} /></b></td>
+                    <td data-label="Bonuses (net)" className="v-num v-pos">{r.bonusNet > 0 ? <Money value={r.bonusNet} signed /> : "—"}</td>
                   </tr>
                 ))}
               </tbody>

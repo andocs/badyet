@@ -13,10 +13,6 @@ export default async function Loans() {
   return (
     <main className="v-main">
       <div className="v-stack v-l">
-        <div>
-          <h1>Loans</h1>
-          <div className="v-lbl">Card plans and loans. Each one sits in your budget as its own line until the last payment.</div>
-        </div>
         <LoansManager plans={plans} accounts={accounts} today={todayManila()} missing={missing} />
       </div>
     </main>

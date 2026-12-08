@@ -195,7 +195,7 @@ export function OverrideBulk({ year, years, funds, rows, firstMonths }: { year: 
       </div>
 
       <div className="v-gridwrap" tabIndex={0} role="region" aria-label="Savings by fund and month">
-        <table className="v-g">
+        <table className="v-g v-stackt">
           <thead>
             <tr>
               <th><span className="v-sr">Fund</span></th>
@@ -214,7 +214,7 @@ export function OverrideBulk({ year, years, funds, rows, firstMonths }: { year: 
                   const c = r.funds[f.id];
                   const kind = c?.reasons.includes("pinned") ? "v-pin" : c?.reasons.includes("skipped") ? "v-skip" : "";
                   return (
-                    <td key={r.month}>
+                    <td key={r.month} data-label={MON[Number(r.month.slice(5)) - 1]}>
                       <button type="button" className={`v-cell ${kind} ${cell?.month === r.month && cell.fund === f.id ? "v-sel" : ""}`} aria-label={`${f.name}, ${label(r.month)}: ${((c?.amount ?? 0) / 100).toFixed(2)} pesos${kind ? (kind === "v-pin" ? ", pinned" : ", skipped") : ""}`} onClick={() => setCell({ month: r.month, fund: f.id, v: String(Math.round((c?.amount ?? 0) / 100)) })}>
                         <span className="amt">{c && c.amount > 0 ? short(c.amount) : "0"}</span><small>{c && c.bonus > 0 ? `+${Math.round(c.bonus / 100000)}k credited` : (c?.reasons[0] ?? "").replace("priority ", "#")}</small>
                       </button>
@@ -223,7 +223,7 @@ export function OverrideBulk({ year, years, funds, rows, firstMonths }: { year: 
                 })}
               </tr>
             ))}
-            <tr className="v-tot"><td>Pool</td>{yearRows.map((r) => <td key={r.month} style={{ padding: "8px 2px" }}><span className="amt">{short(r.pool)}</span></td>)}</tr>
+            <tr className="v-tot"><td>Pool</td>{yearRows.map((r) => <td key={r.month} data-label={MON[Number(r.month.slice(5)) - 1]} style={{ padding: "8px 2px" }}><span className="amt">{short(r.pool)}</span></td>)}</tr>
           </tbody>
         </table>
       </div>

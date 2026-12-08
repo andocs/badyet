@@ -3,6 +3,7 @@ import { transferHoldUntil, type HoldAccount } from "@/lib/capture/hold";
 import { SOURCE_INFO, isSource } from "@/lib/capture/sources";
 import { ensureCardPaymentCategory, ensureTransferCategory } from "@/lib/capture/transfer-category";
 import { isoDate } from "@/lib/domain/dates";
+import { dateRange, dayTotals, likeText, manilaBounds, MAX_ROWS, onePair, pageOfRows, parseFilter, personIds } from "@/lib/inbox/activity";
 import { bestGuess, matchRule, type MerchantRule } from "@/lib/inbox/rules";
 import { todayManila } from "@/lib/plans/validate";
 import { createClient } from "@/lib/supabase/server";
@@ -33,7 +34,11 @@ function holdTimes(rows: Iterable<Row>, accounts: readonly HoldAccount[]): Map<s
 
 const SOURCE: Record<string, string> = { notification: "Notification", manual: "Added by hand", transfer: "Transfer", import: "Import", bonus: "Bonus" };
 
-export default async function Inbox() {
+const asRow = (r: Row) => ({ id: r.id, amount: r.amount, kind: r.kind, status: r.status, peerId: r.transfer_peer_id, account: "", source: "" });
+
+export default async function Inbox({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const filter = parseFilter(await searchParams);
+  const today = isoDate(todayManila());
   const supabase = await createClient();
   if (!supabase) return <p className="v-main">Supabase is not configured.</p>;
 
@@ -51,12 +56,30 @@ export default async function Inbox() {
   const owners = new Map(ownerRes.error ? [] : ((ownerRes.data ?? []) as { id: string; other_owner: string }[]).map((o) => [o.id, o.other_owner]));
 
   const cols = "id, account_id, occurred_at, amount, merchant, kind, category_id, transfer_peer_id, source, status, dedupe_hash, note";
-  const [cats, acct, rulesRes, pendingRes, recentRes, historyRes, heldRes, liveAccounts, billsRes] = await Promise.all([
+
+  // All activity: found in the database, so search and filters cover the whole history.
+  let found = supabase.from("transactions").select(cols).neq("status", "ignored");
+  if (filter.date) {
+    const s = (await supabase.from("user_settings").select("first_payday_day, second_payday_day").maybeSingle()).data as { first_payday_day: number; second_payday_day: number } | null;
+    const range = dateRange(filter.date, today, { first: s?.first_payday_day ?? 10, second: s?.second_payday_day ?? 25 })!;
+    const { gte, lt } = manilaBounds(range);
+    found = found.gte("occurred_at", gte).lt("occurred_at", lt);
+  }
+  if (filter.account) found = found.eq("account_id", filter.account);
+  if (filter.category === "transfer") found = found.eq("kind", "transfer");
+  else if (filter.category === "lending") found = found.in("id", [...tags.keys()]);
+  else if (filter.category) found = found.eq("category_id", filter.category);
+  if (filter.q.trim()) {
+    const people = personIds(filter.q, tags, owners);
+    found = found.or([`merchant.ilike."${likeText(filter.q)}"`, ...(people.length ? [`id.in.(${people.join(",")})`] : [])].join(","));
+  }
+
+  const [cats, acct, rulesRes, pendingRes, foundRes, historyRes, heldRes, liveAccounts, billsRes] = await Promise.all([
     supabase.from("categories").select("id, name").is("archived_at", null).neq("name", "Transfer").neq("name", "Credit card payment").neq("name", "Lending").order("sort"),
     supabase.from("accounts").select("id, name, institution, archived_at"),
     supabase.from("merchant_rules").select("id, pattern, category_id, account_id, priority"),
     supabase.from("transactions").select(cols).eq("status", "pending").order("occurred_at", { ascending: false }),
-    supabase.from("transactions").select(cols).neq("status", "ignored").order("occurred_at", { ascending: false }).limit(60),
+    found.order("occurred_at", { ascending: false }).limit(MAX_ROWS),
     supabase.from("transactions").select("merchant, category_id").eq("status", "confirmed").not("category_id", "is", null).order("occurred_at", { ascending: false }).limit(500),
     supabase.from("held_captures").select(HELD_COLUMNS).order("post_time", { ascending: false }),
     supabase.from("accounts").select("id, name").is("archived_at", null).order("sort").order("created_at"),
@@ -76,8 +99,23 @@ export default async function Inbox() {
   }));
   const history = ((historyRes.data ?? []) as { merchant: string | null; category_id: string | null }[]).map((h) => ({ merchant: h.merchant, categoryId: h.category_id }));
 
+  const matched = (foundRes.data ?? []) as Row[];
+  const page = pageOfRows(matched.map(asRow), filter.show);
+  const listed = new Set(page.ids);
   const all = new Map<string, Row>();
-  for (const r of [...((recentRes.data ?? []) as Row[]), ...((pendingRes.data ?? []) as Row[])]) all.set(r.id, r);
+  for (const r of [...matched.filter((r) => listed.has(r.id)), ...((pendingRes.data ?? []) as Row[])]) all.set(r.id, r);
+  // The other side of a transfer may not be among them (another account, or further down the list).
+  const missing = [...all.values()].flatMap((r) => (r.transfer_peer_id && !all.has(r.transfer_peer_id) ? [r.transfer_peer_id] : []));
+  if (missing.length) {
+    const peers = await supabase.from("transactions").select(cols).in("id", missing).neq("status", "ignored");
+    for (const p of (peers.data ?? []) as Row[]) all.set(p.id, p);
+  }
+  // A found transfer shows as one row with its other side, even when only this side matched.
+  for (const id of page.ids) {
+    const r = all.get(id)!;
+    const peer = r.transfer_peer_id ? all.get(r.transfer_peer_id) : undefined;
+    if (peer && onePair(asRow(r), asRow(peer))) listed.add(peer.id);
+  }
 
   const holds = holdTimes(all.values(), holdAccounts);
   const txns: InboxTxn[] = [...all.values()]
@@ -120,5 +158,14 @@ export default async function Inbox() {
       };
     });
 
-  return <InboxView txns={txns} categories={categories} held={held} cards={cards} accounts={(liveAccounts.data ?? []) as { id: string; name: string }[]} today={isoDate(todayManila())} bills={(billsRes.data ?? []) as { id: string; name: string }[]} refunds={refunds} lending={lending?.ready ? { lend: lending.lend, open: lending.openLoans, loans: lending.loans } : null} />;
+  const activity = {
+    filter,
+    ids: [...listed],
+    total: page.total,
+    capped: matched.length === MAX_ROWS,
+    totals: dayTotals(matched.map((r) => ({ occurredAt: r.occurred_at, amount: r.amount, kind: r.kind }))),
+    failed: foundRes.error !== null,
+  };
+
+  return <InboxView txns={txns} activity={activity} categories={categories} held={held} cards={cards} accounts={(liveAccounts.data ?? []) as { id: string; name: string }[]} today={today}bills={(billsRes.data ?? []) as { id: string; name: string }[]} refunds={refunds} lending={lending?.ready ? { lend: lending.lend, open: lending.openLoans, loans: lending.loans } : null} />;
 }

@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { HideAmounts } from "@/components/hide-amounts";
 import { formatPesos, money, type Money as MoneyValue } from "@/lib/domain/money";
 import { isoDate } from "@/lib/domain/dates";
 import { cardView } from "@/lib/accounts/v13";
-import type { CardReminder } from "@/lib/cards/reminders";
+import type { ReminderItem } from "@/lib/now/reminder-items";
 import type { AccountCard, NowData } from "@/lib/now/load";
 import { dayLabel, ordinalCutoff, rangeLabel, relativeDay, shortDate, weekdayName } from "@/lib/now/format";
 import { manilaDate, type Envelope, type NowTxn, type NowView } from "@/lib/now/summary";
@@ -14,10 +13,11 @@ import { LinkPending } from "./link-pending";
 import { Money } from "./money";
 import { QuickAddButton } from "./quick-add";
 import { BillList } from "./bill-list";
-import { PaydayCard, PanelPicker } from "./payday-card";
-import { DueCard } from "./lending/loan-actions";
+import { PanelPicker } from "./payday-card";
+import type { StackAccount } from "./kit/card-stack";
 import type { PaybackChoice } from "@/lib/lending/load";
 import { RemindersBell } from "./accounts/reminders-bell";
+import { HeroAmount } from "@/components/v13/hero-eye";
 
 /** The envelopes you chose to show (all when you have not chosen). */
 const shownEnvelopes = (all: Envelope[], ids: string[] | null) => (ids ? all.filter((e) => ids.includes(e.categoryId)) : all);
@@ -25,34 +25,25 @@ const shownEnvelopes = (all: Envelope[], ids: string[] | null) => (ids ? all.fil
 type Ready = Extract<NowData, { kind: "ready" }>;
 const CARD_COLORS = ["#2F5BD7", "#087A5A", "#B03030", "#7A3FB8", "#0F7A95", "#B83A86"];
 
-export function NowPage({ data, pending, paybacks = [], reminders = [] }: { data: Ready; pending: number; paybacks?: PaybackChoice[]; reminders?: CardReminder[] }) {
+const stackAccount = (a: AccountCard): StackAccount => ({ id: a.id, name: a.name, kind: a.kind === "ewallet" ? "E-wallet" : a.kind, color: a.color ?? stableColor(a.id, CARD_COLORS), balanceText: `${formatPesos(cardView(a.kind, a.balance).figure)}${a.kind === "credit" ? " owed" : ""}` });
+
+export function NowPage({ data, paybacks = [], reminders = [] }: { data: Ready; paybacks?: PaybackChoice[]; reminders?: ReminderItem[] }) {
   const { view, today } = data;
   return (
     <main className="v-main">
       <div className="v-stack v-l">
-        <div className="v-row v-sp v-wrap">
+        <div className="v-row v-sp">
           <div>
             <h1>{dayLabel(today)}</h1>
             <div className="v-lbl">
               {ordinalCutoff(view.cutoff)} cutoff · {rangeLabel(view.period.start, view.period.end)} · payday {shortDate(view.nextPayday)}
             </div>
           </div>
-          <div className="v-row v-wrap">
-            <RemindersBell reminders={reminders} today={today} />
-            <HideAmounts className="v-btn" withIcon />
-            <Link className="v-btn" href="/inbox">
-              Inbox {pending > 0 ? <span className="v-pill v-ok">{pending} to check</span> : null}
-            </Link>
-          </div>
+          <RemindersBell
+            items={reminders}
+            ctx={{ accounts: data.accounts.map(stackAccount), own: data.accounts.filter((a) => a.kind !== "credit").map(stackAccount), payAccountId: data.payAccountId, choices: paybacks, categories: data.spendCategories, today, paydays: data.paydays }}
+          />
         </div>
-
-        {data.payday ? (
-          <PaydayCard amount={data.payday.amount} cutoff={data.payday.cutoff} bonuses={data.payday.bonuses} accountId={data.payday.accountId} accounts={data.accounts.map((a) => ({ id: a.id, name: a.name, kind: a.kind }))} />
-        ) : null}
-
-        {data.dueLoans.map((loan) => (
-          <DueCard key={loan.id} loan={loan} ctx={{ choices: paybacks, accounts: data.accounts.map((a) => ({ id: a.id, name: a.name })), categories: data.spendCategories, today, paydays: data.paydays }} />
-        ))}
 
         <div className="v-top2">
           <Hero view={view} today={today} />
@@ -73,14 +64,7 @@ export function NowPage({ data, pending, paybacks = [], reminders = [] }: { data
             <Envelopes envelopes={shownEnvelopes(view.envelopes, data.nowCategories)} dayNumber={view.dayNumber} daysTotal={view.daysTotal} />
           </section>
           <aside className="v-stack">
-            <Bills view={view} accounts={data.accounts} />
-            {data.settleOpen > 0 ? (
-              <section className="v-card" aria-labelledby="st">
-                <h2 id="st">Settle office days</h2>
-                <div className="v-sm v-muted" style={{ margin: "2px 0 8px" }}>{data.settleOpen} office day{data.settleOpen === 1 ? "" : "s"} to settle: under or over budget, or skipped.</div>
-                <Link className="v-btn v-sm v-pri" href="/budget">Settle in Budget</Link>
-              </section>
-            ) : null}
+            <BillList bills={view.bills} accounts={data.accounts.map((a) => ({ id: a.id, name: a.name, kind: a.kind }))} payAccountId={data.payAccountId} />
             <div className="v-note">
               <b>Next payday, {shortDate(data.nextPay.date)}:</b> <Money value={data.nextPay.amount} /> lands (your {ordinalCutoff(data.nextPay.cutoff)} cutoff).
             </div>
@@ -99,7 +83,9 @@ function Hero({ view, today }: { view: NowView; today: ReturnType<typeof isoDate
       <div className="v-top3">
         <div>
           <div className="v-lbl" id="safe">Safe to spend today</div>
-          <div className="v-big v-xl num">{formatPesos(view.today)}</div>
+          <HeroAmount>
+            <div className="v-big v-xl num">{formatPesos(view.today)}</div>
+          </HeroAmount>
           {view.pool === 0 ? (
             <div className="v-muted">No budget line counts towards your daily amount yet. Mark your Wants lines in Budget.</div>
           ) : (
@@ -199,7 +185,7 @@ function Recent({ txns, today }: { txns: NowTxn[]; today: ReturnType<typeof isoD
       {txns.length === 0 ? (
         <p className="v-muted v-sm" style={{ marginTop: 12 }}>Nothing yet this cutoff. Press + to add your first spend.</p>
       ) : (
-        txns.map((t) => {
+        txns.slice(0, 5).map((t) => {
           const day = manilaDate(t.occurredAt);
           const heading = day !== lastDay ? <div className="v-day">{relativeDay(day, today)}</div> : null;
           lastDay = day;
@@ -322,30 +308,6 @@ function Envelopes({ envelopes, dayNumber, daysTotal }: { envelopes: Envelope[];
         );
       })}
     </div>
-  );
-}
-
-function Bills({ view, accounts }: { view: NowView; accounts: AccountCard[] }) {
-  const sent = view.bills.filter((b) => b.sent).length;
-  return (
-    <section className="v-card" aria-labelledby="bt">
-      <div className="v-row v-sp">
-        <h2 id="bt">Bills and transfers</h2>
-        <Link className="v-sm" href="/pay-checklist">Pay checklist →</Link>
-        {view.bills.length > 0 ? <span className={`v-pill ${sent === view.bills.length ? "v-ok" : ""}`}>{sent} of {view.bills.length} sent</span> : null}
-      </div>
-      {view.bills.length === 0 ? (
-        <p className="v-muted v-sm" style={{ marginTop: 8 }}>Budget lines that go to an account show here for the cutoff.</p>
-      ) : (
-        <>
-          <BillList bills={view.bills} accounts={accounts.map((a) => ({ id: a.id, name: a.name }))} />
-          <div className="v-row v-sp" style={{ paddingTop: 10, borderTop: "1px solid var(--line)", marginTop: 2 }}>
-            <b>Sent this cutoff</b>
-            <b className="v-num"><Money value={view.billsTotalSent} /></b>
-          </div>
-        </>
-      )}
-    </section>
   );
 }
 

@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { archiveFund, reorderFunds, saveFund } from "@/app/(v13)/funds/actions";
 import { money, parsePesos } from "@/lib/domain/money";
 import { FUND_COLORS as COLORS } from "@/lib/bonuses/colors";
 import type { FedBy } from "@/lib/budget/fund-link";
+import { moveTo } from "@/lib/funds/reorder";
 import { useConfirm, useToast } from "../feedback";
 import { Money } from "../money";
 import { MonthOfYear } from "../pickers";
 import { Pick } from "../pick";
+import { SectionHead } from "../section-head";
 
 export interface FundCard {
   id: string;
@@ -95,8 +97,14 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
   const ask = useConfirm();
   const toast = useToast();
   const [archiving, setArchiving] = useState(false);
+  const [ordering, startOrder] = useTransition();
+  const [dragging, setDragging] = useState<string | null>(null);
+  const rowsBox = useRef<HTMLDivElement>(null);
+  const savedOrder = useRef(order);
   const byId = new Map(funds.map((f) => [f.id, f]));
-  const list = order.map((id) => byId.get(id)).filter((f): f is FundCard => !!f);
+  // A fund added since the page opened goes last, an archived one drops out.
+  const ids = [...order.filter((id) => byId.has(id)), ...funds.filter((f) => !order.includes(f.id)).map((f) => f.id)];
+  const list = ids.map((id) => byId.get(id)!);
   const set = (c: Partial<Draft>) => setD((x) => ({ ...x, ...c }));
 
   const pick = (id: string | "new") => {
@@ -105,15 +113,54 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
     setError(null);
     setNote(null);
   };
-  const move = (i: number, by: -1 | 1) => {
-    const next = [...order];
-    const j = i + by;
-    [next[i], next[j]] = [next[j]!, next[i]!];
-    setOrder(next);
-    start(async () => {
-      const r = await reorderFunds(next);
-      if (r.error) setError(r.error);
+  const saveOrder = (next: string[], from: string[]) => {
+    if (next.join() === from.join()) return;
+    startOrder(async () => {
+      const r = await reorderFunds(next).catch(() => ({ error: "Could not save the order. Try again." }));
+      if (r.error) {
+        setOrder(savedOrder.current);
+        toast(r.error, "bad");
+      } else {
+        savedOrder.current = next;
+        toast("Order saved.");
+      }
     });
+  };
+  /** Drag a row by its handle, with a mouse or a finger. The list reorders under the pointer and saves on drop. */
+  const grab = (e: React.PointerEvent, id: string) => {
+    if (e.button !== 0 || dragging) return;
+    e.preventDefault();
+    setDragging(id);
+    const from = ids;
+    let next = ids;
+    const stop = new AbortController();
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      for (const row of rowsBox.current?.querySelectorAll<HTMLElement>("[data-sort]") ?? []) {
+        const over = row.dataset.sort!;
+        const box = row.getBoundingClientRect();
+        if (over === id || ev.clientY < box.top || ev.clientY > box.bottom) continue;
+        next = moveTo(next, id, next.filter((x) => x !== id).indexOf(over) + (ev.clientY < box.top + box.height / 2 ? 0 : 1));
+        setOrder(next);
+      }
+    };
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      stop.abort();
+      setDragging(null);
+      if (ev.type === "pointercancel") setOrder(from);
+      else saveOrder(next, from);
+    };
+    window.addEventListener("pointermove", move, { signal: stop.signal });
+    window.addEventListener("pointerup", end, { signal: stop.signal });
+    window.addEventListener("pointercancel", end, { signal: stop.signal });
+  };
+  const arrow = (e: React.KeyboardEvent, id: string) => {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    const next = moveTo(ids, id, ids.indexOf(id) + (e.key === "ArrowUp" ? -1 : 1));
+    setOrder(next);
+    saveOrder(next, ids);
   };
 
   const fed = (d.id ? byId.get(d.id)?.fedBy : undefined) ?? [];
@@ -155,13 +202,19 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
 
   const cap = (f: FundCard) => f.target ?? f.tranches?.[f.tranches.length - 1] ?? 0;
   return (
+    <>
+    <SectionHead title="Savings" tab="/funds" description="Where the savings pool goes each month, first come first served." action={<button type="button" className="v-btn v-pri" onClick={() => { pick("new"); requestAnimationFrame(() => document.getElementById("edh")?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }}>+ New fund</button>} />
     <div className="v-cols5">
       <section aria-labelledby="po">
-        <div className="v-row v-sp" style={{ marginBottom: 8 }}><h2 id="po">Default priority</h2><span className="v-xs v-muted">Top gets filled first</span></div>
+        <div className="v-row v-sp" style={{ marginBottom: 8 }}><h2 id="po">Default priority</h2><span className="v-xs v-muted" role="status">{ordering ? "Saving order…" : "Top gets filled first"}</span></div>
+        <div ref={rowsBox} aria-busy={ordering}>
         {list.map((f, i) => {
           const p = cap(f) > 0 ? Math.min(100, (f.balance / cap(f)) * 100) : 0;
           return (
-            <div key={f.id} className="v-row" style={{ alignItems: "stretch", gap: 8 }}>
+            <div key={f.id} data-sort={f.id} className={`v-fundrow ${dragging === f.id ? "v-dragging" : ""}`}>
+              <button type="button" className="v-fundgrip" aria-label={`Reorder ${f.name}, priority ${i + 1} of ${list.length}. Drag, or use the up and down arrow keys.`} onPointerDown={(e) => grab(e, f.id)} onKeyDown={(e) => arrow(e, f.id)}>
+                <svg viewBox="0 0 16 22" aria-hidden="true">{[5, 11, 17].map((y) => <g key={y}><circle cx="5" cy={y} r="1.8" /><circle cx="11" cy={y} r="1.8" /></g>)}</svg>
+              </button>
               <button type="button" className="v-fund v-grow" aria-pressed={sel === f.id} onClick={() => pick(f.id)}>
                 <span className="v-n">{i + 1}</span>
                 <i className="v-dot" style={{ background: f.color, width: 14, height: 14 }} />
@@ -169,20 +222,16 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
                   <div className="v-bar" role="img" aria-label={`${f.name} ${Math.round(p)} percent of target`}><i style={{ width: `${p}%`, background: f.color }} /></div></span>
                 <span style={{ textAlign: "right" }}><b className="v-num"><Money value={money(f.balance)} /></b>{cap(f) > 0 ? <span className="v-xs v-muted v-num" style={{ display: "block" }}>of <Money value={money(cap(f))} /></span> : null}</span>
               </button>
-              <div className="v-mv">
-                <button type="button" className="v-iconbtn v-s" onClick={() => move(i, -1)} disabled={i === 0 || busy} aria-label={`Move ${f.name} up`}>↑</button>
-                <button type="button" className="v-iconbtn v-s" onClick={() => move(i, 1)} disabled={i === list.length - 1 || busy} aria-label={`Move ${f.name} down`}>↓</button>
-              </div>
             </div>
           );
         })}
+        </div>
         {list.length === 0 ? <p className="v-muted">No funds yet. Add one to start filling it from your savings pool.</p> : null}
-        <button type="button" className="v-btn v-pri" style={{ marginTop: 8 }} onClick={() => pick("new")}>+ New fund</button>
         <div className="v-note" style={{ marginTop: 12 }}>Any month can use a different order, a pinned amount or a skip. Those live on the Forecast, never here.</div>
       </section>
 
       <section className="v-card" aria-labelledby="edh">
-        <div className="v-row v-sp"><h2 id="edh">{d.id ? d.name || "Fund" : "New fund"}</h2>{d.id ? <span className="v-pill">Priority {order.indexOf(d.id) + 1} of {order.length}</span> : null}</div>
+        <div className="v-row v-sp"><h2 id="edh">{d.id ? d.name || "Fund" : "New fund"}</h2>{d.id ? <span className="v-pill">Priority {ids.indexOf(d.id) + 1} of {ids.length}</span> : null}</div>
         <div className="v-stack" style={{ marginTop: 14 }}>
           <div className="v-grid2">
             <label className="v-field"><span className="v-flab">Name</span><input value={d.name} maxLength={40} onChange={(e) => set({ name: e.target.value })} /></label>
@@ -203,8 +252,9 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
               <div className="v-field"><span className="v-flab">Account</span>
                 <Pick label="Account" value={d.accountId || null} options={accounts.map((x) => ({ value: x.id, label: x.name }))} onChange={(v) => set({ accountId: v })} placeholder="Pick an account" />
               </div>
-              <label className="v-field"><span className="v-flab">Share of it (%) <span className="v-xs v-muted">leave empty if this fund is the whole account</span></span>
+              <label className="v-field"><span className="v-flab">Share of it (%)</span>
                 <input value={d.shareBp} inputMode="decimal" onChange={(e) => set({ shareBp: e.target.value })} placeholder="100" />
+                <span className="v-xs v-muted">Empty if this fund is the whole account</span>
               </label>
             </div>
           ) : (
@@ -255,5 +305,6 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
         </div>
       </section>
     </div>
+    </>
   );
 }

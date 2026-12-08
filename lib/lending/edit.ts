@@ -88,7 +88,7 @@ export async function checkLinkedEdit(supabase: SupabaseClient, link: LoanLink, 
 /** Takes an item out of its loan, so it can be filed as something else. The transaction itself is left for the edit to file. */
 export async function unlinkLoanItem(supabase: SupabaseClient, link: LoanLink): Promise<Result> {
   if (link.role === "lent") {
-    if (link.paid > 0) return { error: "This loan already has paybacks. Remove the loan on the Lending page first." };
+    if (link.paid > 0) return { error: "This loan already has paybacks. Remove the loan under Debts, Lending, first." };
     const r = await supabase.from("loans").delete().eq("id", link.loan.id);
     return r.error ? { error: FAILED } : { ok: true };
   }

@@ -195,7 +195,7 @@ export function InboxEditForm({ t, cards, categories, lending, refunds, today, o
           ) : null}
           {link ? (
             <p className="v-xs v-muted" style={{ margin: 0 }}>
-              {filed === "normal" ? (link.role === "lent" ? "Saving removes this loan. One that has paybacks has to be removed on the Lending page. " : "Saving removes this payback, so the money is owed again. ") : "This is part of a loan: a new amount or date changes the loan too. "}
+              {filed === "normal" ? (link.role === "lent" ? "Saving removes this loan. One that has paybacks has to be removed under Debts, Lending. " : "Saving removes this payback, so the money is owed again. ") : "This is part of a loan: a new amount or date changes the loan too. "}
               <Link href="/lending">Open Lending</Link>
             </p>
           ) : null}

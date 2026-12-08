@@ -89,3 +89,6 @@
 .v13 .v-env summary>.v-row.v-sp{flex-wrap:wrap}
 /* the fanned and peeking cards stack among themselves, never over a pinned footer */
 .v13 .v-csbox{isolation:isolate;z-index:0}
+
+/* a view that is loading keeps its content mounted but out of sight; otherwise the wrapper does not affect the layout */
+.v13 .v-swapkeep{display:contents}.v13 .v-swaphide{display:none}

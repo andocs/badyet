@@ -218,7 +218,7 @@ export function SetupWizard({ thisMonth, rerun, existing }: { thisMonth: YearMon
             {step === 4 ? (
               <>
                 <h2>Where should savings go?</h2>
-                <p className="v-muted">Pick a starter set, or none. Caps and account links come later on the Funds page.</p>
+                <p className="v-muted">Pick a starter set, or none. Caps and account links come later on the Savings page.</p>
                 <div className="v-stack">
                   <button type="button" className="v-fundopt" role="checkbox" aria-checked={emergency} onClick={() => setEmergency(!emergency)}><span className="v-chk" aria-hidden="true"><V13Icon name="check" /></span><span><b>Emergency fund</b><span className="v-xs v-muted" style={{ display: "block" }}>Fills in ₱100,000 steps.</span></span></button>
                   <button type="button" className="v-fundopt" role="checkbox" aria-checked={travel} onClick={() => setTravel(!travel)}><span className="v-chk" aria-hidden="true"><V13Icon name="check" /></span><span><b>Travel</b><span className="v-xs v-muted" style={{ display: "block" }}>Fills to ₱50,000 and starts again every January.</span></span></button>

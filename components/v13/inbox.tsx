@@ -2,7 +2,9 @@
 
 import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { confirmAsRefund, confirmTransaction, ignoreTransaction, notARefund, splitPair } from "@/app/(v13)/inbox/actions";
+import { blockedWords, confirmWords, type Filing } from "@/lib/inbox/activity";
 import { canSplit, mergeTransfers } from "@/lib/inbox/transfer-rows";
+import { InboxActivity, type Activity } from "./inbox-activity";
 import { useConfirm, useToast } from "./feedback";
 import type { RefundData } from "@/lib/refunds/data";
 import { AUTO_NOTE, isRefundRow, needsCategory, NO_PURCHASE, purchaseOptions, refundEffect, refundFor, refundLabel } from "@/lib/refunds/forms";
@@ -24,7 +26,7 @@ import { CardStack, type StackAccount } from "./kit/card-stack";
 import { SlideSwitch } from "./kit/slide-switch";
 import { Money } from "./money";
 import { Pick } from "./pick";
-import { Band, Chips, DueChips, fromText, SheetHead, SwitchRow, TYPE_ICONS } from "./split/parts";
+import { Band, Chips, DueChips, fromText, SwitchRow, TYPE_ICONS } from "./split/parts";
 
 export interface InboxTxn {
   id: string;
@@ -66,7 +68,7 @@ const when = (iso: string, today: IsoDate) => `${relativeDay(manilaDate(iso), to
  * Inbox. Phones show one list at a time (All activity or To check); desktop shows To check as wide cards with All activity beside it.
  * Nothing moves a balance until it is confirmed, and "Not mine" ignores a row for good.
  */
-export function InboxView({ txns, categories, held, accounts, cards, today, bills, lending, refunds }: { txns: InboxTxn[]; categories: Category[]; held: HeldCapture[]; accounts: { id: string; name: string }[]; cards: StackAccount[]; today: IsoDate; bills: { id: string; name: string }[]; lending: { lend: LendContext; open: Loan[]; loans: Loan[] } | null; refunds: RefundData }) {
+export function InboxView({ txns, activity, categories, held, accounts, cards, today, bills, lending, refunds }: { txns: InboxTxn[]; activity: Activity;categories: Category[]; held: HeldCapture[]; accounts: { id: string; name: string }[]; cards: StackAccount[]; today: IsoDate; bills: { id: string; name: string }[]; lending: { lend: LendContext; open: Loan[]; loans: Loan[] } | null; refunds: RefundData }) {
   // The two sides of a transfer are one card, as they are one row in All activity.
   const pending = mergeTransfers(txns.filter((t) => t.status === "pending")).map((r) => ({ ...r.t, paired: r.into }));
   // Captures no account has claimed sit in the same list, among the others by time.
@@ -122,6 +124,12 @@ export function InboxView({ txns, categories, held, accounts, cards, today, bill
   const restDue = (t: InboxTxn) => rest[t.id] ?? dueChips(lending!.lend.today, lending!.lend.paydays).find((c) => c.date > lending!.lend.today)!.date;
 
   const open = txns.find((t) => t.id === openId) ?? null;
+  // An edit can move the open item out of what the list shows: the sheet then closes.
+  useEffect(() => {
+    if (openId && !open) dialog.current?.close();
+  }, [openId, open]);
+  const listed = new Set(activity.ids);
+  const rows = mergeTransfers(txns.filter((t) => listed.has(t.id)));
   const pick = (t: InboxTxn) => (t.id in picks ? picks[t.id]! : t.categoryId);
   const ruleOn = (t: InboxTxn) => (t.id in rules ? rules[t.id]! : t.guess === "rule");
   // Refunds: money in can give back a purchase, one still waiting here included.
@@ -365,22 +373,20 @@ export function InboxView({ txns, categories, held, accounts, cards, today, bill
     typeOf(t) === "normal" ? (
       <SwitchRow title={`Always put ${t.who} here`} hint="Makes a rule from your choice" label={`Always put ${t.who} under this category`} on={ruleOn(t)} onToggle={() => setRules((r) => ({ ...r, [t.id]: !ruleOn(t) }))} />
     ) : null;
-  /** One line under the sheet: what confirming will do, or what is still missing. */
-  const footLine = (t: InboxTxn) => {
-    const amount = pesoText(t.amount);
-    if (!canConfirm(t)) {
-      if (toOthers(t)) return "Say whose account it is and what the money is.";
-      if (lendingIt(t)) return "Say who you are lending to.";
-      if (payingBack(t)) return "That is more than is still owed.";
-      return pick(t) === null ? "Pick a category to confirm." : "Waiting for the other side of a possible transfer.";
-    }
-    if (t.kind === "transfer" || (isAsT(t) && !toOthers(t))) return "A transfer: not counted as spending";
-    if (toOthers(t)) return `${amount} sent to ${ownerOf(t).trim()}`;
-    if (lendingIt(t)) return `${amount} lent to ${draftOf(t).borrower.trim()}`;
-    if (payingBack(t)) return `Comes off what ${loanFor(t).borrower} owes`;
-    const name = categories.find((c) => c.id === (refunding(t) ? (purchaseOf(t)?.categoryId ?? pick(t)) : pick(t)))?.name;
-    if (refunding(t)) return name ? `Goes back to ${name}` : "Cancels that purchase out";
-    return `${amount} ${t.amount < 0 ? "to" : "income in"} ${name}`;
+  /** The sheet's one button: what confirming will do, or what is still missing. */
+  const footLabel = (t: InboxTxn) => {
+    if (busy[t.id]) return busy[t.id] === "ignore" ? ignoreText(t) : confirmText(t);
+    if (!canConfirm(t)) return blockedWords({ toOthers: toOthers(t), lending: lendingIt(t), payingBack: payingBack(t), noCategory: pick(t) === null });
+    const category = (id: string | null) => categories.find((c) => c.id === id)?.name ?? null;
+    const into = t.amount < 0 ? (t.peerAccount ?? cards.find((a) => a.id === otherOf(t))?.name ?? null) : t.account;
+    const [how, name]: [Filing, string | null] =toOthers(t) ? ["others", ownerOf(t).trim()]
+      : t.kind === "transfer" || isAsT(t) ? ["transfer", into]
+      : lendingIt(t) ? ["lent", draftOf(t).borrower.trim()]
+      : payingBack(t) ? ["payback", loanFor(t).borrower]
+      : refunding(t) ? ["refund", category(purchaseOf(t)?.categoryId ?? pick(t))]
+      : [t.amount < 0 ? "spend" : "income", category(pick(t))];
+    const [before, after] = confirmWords(how, name);
+    return <span>{before}<Money value={money(Math.abs(t.amount))} />{after}</span>;
   };
   const avatar = (t: InboxTxn) => (
     <span className="v-av" style={{ background: t.amount > 0 ? "#087A5A" : "#B03030" }} aria-hidden="true">
@@ -410,7 +416,7 @@ export function InboxView({ txns, categories, held, accounts, cards, today, bill
               <button type="button" aria-pressed={view === "p"} onClick={() => setView("p")}>{label(waiting)}</button>
             </div>
           </div>
-          <div className="v-lbl" style={{ marginTop: 4 }}>{view === "a" ? "Everything that moved your money, newest first." : waiting ? `${waiting} waiting for you. One tap each.` : "Nothing waiting."}</div>
+          <div className="v-lbl" style={{ marginTop: 4 }}>Check what came in, then find anything older.</div>
         </div>
 
         {waiting > 0 ? (
@@ -487,33 +493,30 @@ export function InboxView({ txns, categories, held, accounts, cards, today, bill
 
           <div className="v-colR">
             <h2 className="v-wide" style={{ marginBottom: 8 }}>All activity</h2>
-            <div className="v-card">
-              {txns.length === 0 ? (
-                <p className="v-muted" style={{ margin: 0 }}>Nothing yet. Spending you add with + shows up here.</p>
-              ) : (
-                <ul className="v-list" style={{ margin: 0 }}>
-                  {mergeTransfers(txns).map(({ t, into }) => (
-                    <li key={t.id} style={{ padding: 0 }}>
-                      <button type="button" className={`v-arow${busy[t.id] ? " v-busyrow" : ""}`} aria-busy={!!busy[t.id]} onClick={() => openDetail(t.id)} aria-label={`${into ? `Transfer from ${t.account} to ${into.account}` : t.who}, ${(into ? Math.abs(t.amount) : t.amount) / 100} pesos${t.status === "pending" ? ", pending" : ""}. Open details`}>
-                        {avatar(t)}
-                        <span className="v-grow">
-                          <b>{into ? `${t.account} → ${into.account}` : t.who}</b>
-                          <span className="v-xs v-muted" style={{ display: "block" }}>{refundLabel(t, refunds) ?? t.loanTag ?? (t.otherOwner && t.status === "confirmed" ? `To ${t.otherOwner} (others)` : t.kind === "transfer" ? "Transfer" : (t.categoryName ?? "No category"))}{into ? "" : ` · ${t.account}`}{refunds.refunded.includes(t.id) ? " · refunded" : ""}</span>
-                          <span className="v-xs v-muted" style={{ display: "block" }}>{when(t.occurredAt, today)}</span>
-                          {refunds.links[t.id]?.auto ? <span className="v-pill v-ok">Filed automatically</span> : null}
-                        </span>
-                        <span className="v-ar">
-                          {/* Money moved between your own accounts is neither in nor out. */}
-                          {into ? <b><Money value={money(Math.abs(t.amount))} /></b> : <b className={t.amount > 0 ? "v-pos" : ""}><Money value={money(t.amount)} signed /></b>}
-                          {busy[t.id] ? <span className="v-pend"><span className="v-spin" aria-hidden="true" />saving</span> : t.status === "pending" ? <span className="v-pend">pending</span> : null}
-                        </span>
-                        <V13Icon name="chev" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+            <InboxActivity
+              activity={activity}
+              rows={rows}
+              today={today}
+              accounts={cards.map((a) => ({ value: a.id, label: a.name, color: a.color }))}
+              categories={[...categories.map((c) => ({ value: c.id, label: c.name })), ...(lending ? [{ value: "lending", label: "Lending" }] : []), { value: "transfer", label: "Transfer" }]}
+              renderRow={({ t, into }) => (
+                <button type="button" className={`v-arow${busy[t.id] ? " v-busyrow" : ""}`} aria-busy={!!busy[t.id]} onClick={() => openDetail(t.id)} aria-label={`${into ? `Transfer from ${t.account} to ${into.account}` : t.who}, ${(into ? Math.abs(t.amount) : t.amount) / 100} pesos${t.status === "pending" ? ", pending" : ""}. Open details`}>
+                  {avatar(t)}
+                  <span className="v-grow">
+                    <b>{into ? `${t.account} → ${into.account}` : t.who}</b>
+                    <span className="v-xs v-muted" style={{ display: "block" }}>{refundLabel(t, refunds) ?? t.loanTag ?? (t.otherOwner && t.status === "confirmed" ? `To ${t.otherOwner} (others)` : t.kind === "transfer" ? "Transfer" : (t.categoryName ?? "No category"))}{into ? "" : ` · ${t.account}`}{refunds.refunded.includes(t.id) ? " · refunded" : ""}</span>
+                    <span className="v-xs v-muted" style={{ display: "block" }}>{timeLabel(t.occurredAt)}</span>
+                    {refunds.links[t.id]?.auto ? <span className="v-pill v-ok">Filed automatically</span> : null}
+                  </span>
+                  <span className="v-ar">
+                    {/* Money moved between your own accounts is neither in nor out. */}
+                    {into ? <b><Money value={money(Math.abs(t.amount))} /></b> : <b className={t.amount > 0 ? "v-pos" : ""}><Money value={money(t.amount)} signed /></b>}
+                    {busy[t.id] ? <span className="v-pend"><span className="v-spin" aria-hidden="true" />saving</span> : t.status === "pending" ? <span className="v-pend">pending</span> : null}
+                  </span>
+                  <V13Icon name="chev" />
+                </button>
               )}
-            </div>
+            />
           </div>
         </div>
 
@@ -531,7 +534,22 @@ export function InboxView({ txns, categories, held, accounts, cards, today, bill
             ) : (
               <>
                 <div className="v-qbody">
-                  <SheetHead id="dt" icon={open.who[0]} color={open.amount > 0 ? "#087A5A" : "#B03030"} title={open.who} sub={`${open.account} · ${fromText(open.source)} · ${when(open.occurredAt, today).toLowerCase()}`} onClose={closeDetail} />
+                  <div className="v-shh">
+                    <span className="v-shic" style={{ background: open.amount > 0 ? "#087A5A" : "#B03030" }} aria-hidden="true">{open.who[0]}</span>
+                    <div className="v-grow">
+                      <h2 id="dt">{open.who}</h2>
+                      <div className="v-xs v-muted">{`${open.account} · ${fromText(open.source)} · ${when(open.occurredAt, today).toLowerCase()}`}</div>
+                    </div>
+                    <button type="button" className="v-iconbtn v-s" aria-label="Edit" title="Edit" disabled={!!busy[open.id]} onClick={() => setEditing(true)}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" /></svg>
+                    </button>
+                    {open.status === "pending" ? (
+                      <button type="button" className="v-iconbtn v-s v-notmine" aria-label="Not mine" title="Not mine" disabled={!!busy[open.id]} onClick={() => ignore(open)}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.7 5.7l12.6 12.6" /></svg>
+                      </button>
+                    ) : null}
+                    <button type="button" className="v-iconbtn v-s" onClick={closeDetail} aria-label="Close"><V13Icon name="x" /></button>
+                  </div>
                   <Band label={open.amount > 0 ? "Money in" : "Money out"} value={<Money value={money(Math.abs(open.amount))} />} sub={bandNote(open)} />
                   <dl className="v-kv v-calc">
                     <dt>Account</dt><dd>{open.account}{open.peerAccount ? ` ↔ ${open.peerAccount}` : ""}</dd>
@@ -577,18 +595,11 @@ export function InboxView({ txns, categories, held, accounts, cards, today, bill
                   ) : null}
                 </div>
                 <div className="v-qfoot">
-                  {open.status === "pending" ? <div className="v-sm" role="status">{footLine(open)}</div> : null}
-                  <div className="v-row v-wrap" style={{ gap: 10 }}>
-                    {open.status === "pending" ? (
-                      <>
-                        <button type="button" className="v-btn v-pri v-grow" disabled={!!busy[open.id] || !canConfirm(open)} onClick={() => confirm(open)}>{confirmText(open)}</button>
-                        <button type="button" className="v-btn" disabled={!!busy[open.id]} onClick={() => ignore(open)}>{ignoreText(open)}</button>
-                      </>
-                    ) : (
-                      <button type="button" className="v-btn v-grow" onClick={closeDetail}>Done</button>
-                    )}
-                    <button type="button" className="v-btn" disabled={!!busy[open.id]} onClick={() => setEditing(true)}>Edit</button>
-                  </div>
+                  {open.status === "pending" ? (
+                    <button type="button" className="v-btn v-pri v-confirmbig" disabled={!!busy[open.id] || !canConfirm(open)} onClick={() => confirm(open)}>{footLabel(open)}</button>
+                  ) : (
+                    <button type="button" className="v-btn v-pri v-confirmbig" onClick={closeDetail}>Done</button>
+                  )}
                 </div>
               </>
             )}

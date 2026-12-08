@@ -2,8 +2,7 @@ import Link from "next/link";
 import { signOut } from "@/app/auth/actions";
 import { HideAmounts } from "@/components/hide-amounts";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { NotificationsCard, PaydaysCard } from "@/components/v13/settings";
-import { EXPORTS } from "@/lib/export/csv";
+import { ExportData, NotificationsCard, PaydaysCard } from "@/components/v13/settings";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Settings · Bad(yet)" };
@@ -49,8 +48,8 @@ export default async function Settings() {
         </section>
         <section className="v-card v-stack" aria-labelledby="yd">
           <h2 id="yd">Your data</h2>
-          <p className="v-xs v-muted" style={{ margin: 0 }}>Each file is a CSV of one table. Only your own rows are included.</p>
-          <div className="v-row v-wrap" style={{ gap: 6 }}>{EXPORTS.map((n) => <a key={n} className="v-btn v-sm" href={`/export/${n}`}>{n.replace(/_/g, " ")}</a>)}</div>
+          <p className="v-xs v-muted" style={{ margin: 0 }}>CSV files with only your own rows.</p>
+          <ExportData />
           <form action={signOut}><button type="submit" className="v-btn v-sm">Sign out</button></form>
         </section>
       </div>

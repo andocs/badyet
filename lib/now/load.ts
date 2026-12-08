@@ -65,6 +65,8 @@ export type NowData =
       /** Where a written-off loan can count. */
       spendCategories: { id: string; name: string }[];
       paydays: { first: number; second: number };
+      /** The account you pay bills from (also where the pay lands); null until chosen. */
+      payAccountId: string | null;
     };
 
 interface SettingsRow { first_payday_day: number; second_payday_day: number; office_days: number[]; rto_amount: number }
@@ -122,7 +124,7 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
     loadLending(supabase),
   ]);
   const extra = (nowExtra.error ? null : nowExtra.data) as { pay_account_id: string | null; now_categories: string[] | null } | null;
-
+  const payAccountId = extra?.pay_account_id && rows<AccountRow>(accts).some((a) => a.id === extra.pay_account_id) ? extra.pay_account_id : null;
 
   const salaryEvents = rows<SalaryEventRow>(events).map(salaryEventOf);
   if (!salaryEvents.some((e) => e.kind === "start")) return { kind: "setup", reason: "no-salary" };
@@ -270,12 +272,13 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
             amount: here.pay[view.cutoff].takeHome,
             cutoff: view.cutoff,
             bonuses: bonusesLanding(rows<BonusRuleLite>(bonusRuleRes), budgetMonth, view.cutoff),
-            accountId: extra?.pay_account_id && accountRows.some((a) => a.id === extra.pay_account_id) ? extra.pay_account_id : null,
+            accountId: payAccountId,
           }
         : null,
     nowCategories: extra?.now_categories ?? null,
     dueLoans: dueLoans(lending.loans, today),
     spendCategories: categories.filter((c) => !isBuiltInCategory(c.name)).map((c) => ({ id: c.id, name: c.name })),
     paydays,
+    payAccountId,
   };
 }

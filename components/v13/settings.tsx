@@ -1,10 +1,12 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import { deleteRule, savePaydays, setNotifCapture } from "@/app/(v13)/settings/actions";
+import { EXPORTS, type ExportName } from "@/lib/export/csv";
 import type { FormState } from "@/lib/form-state";
 import { useConfirm, useToast } from "./feedback";
 import { DayOfMonth } from "./pickers";
+import { SheetHead } from "./sheet";
 
 /** Runs a server action and reports the result as a toast, so every save looks the same. */
 export function useAct() {
@@ -31,6 +33,60 @@ export function PaydaysCard({ first, second }: { first: number; second: number }
       <p className="v-xs v-muted" style={{ margin: 0 }}>Cutoffs run payday to payday: paid the {ord(a)} covers the {ord(a + 1)}–{ord(b - 1)}; paid the {ord(b)} covers the {ord(b)}–{ord(a)} of next month.</p>
       <div className="v-row v-wrap"><button type="button" className="v-btn v-sm v-pri" disabled={p.busy} aria-busy={p.busy} onClick={() => p.act(() => savePaydays({ first: a, second: b }), "Paydays saved.")}>Save paydays</button></div>
     </section>
+  );
+}
+
+/** One button that opens a sheet with a switch per table, then downloads a CSV for each one left on. */
+export function ExportData() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const toast = useToast();
+  const [off, setOff] = useState<ReadonlySet<ExportName>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const picked = EXPORTS.filter((n) => !off.has(n));
+  const toggle = (n: ExportName) =>
+    setOff((cur) => {
+      const next = new Set(cur);
+      if (!next.delete(n)) next.add(n);
+      return next;
+    });
+  const download = async () => {
+    setBusy(true);
+    for (const n of picked) {
+      const a = document.createElement("a");
+      a.href = `/export/${n}`;
+      a.download = "";
+      a.click();
+      // Browsers drop downloads that start all at once.
+      await new Promise((done) => setTimeout(done, 300));
+    }
+    setBusy(false);
+    dialog.current?.close();
+    toast(`Downloading ${picked.length} ${picked.length === 1 ? "file" : "files"}.`);
+  };
+  return (
+    <>
+      <div className="v-row">
+        <button type="button" className="v-btn v-pri" onClick={() => { setOff(new Set()); dialog.current?.showModal(); }}>Export your data</button>
+      </div>
+      <dialog ref={dialog} className="v-fdlg" aria-label="Export your data" onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
+        <div className="v-qa">
+          <div className="v-grab" aria-hidden="true" />
+          <SheetHead icon="↓" title="Export your data" sub="One CSV for each table" onClose={() => dialog.current?.close()} />
+          <div style={{ maxHeight: "46vh", overflow: "auto", flex: "none" }}>
+            {EXPORTS.map((n) => {
+              const name = n.charAt(0).toUpperCase() + n.slice(1).replace(/_/g, " ");
+              return (
+                <div key={n} className="v-row v-sp" style={{ padding: "8px 0" }}>
+                  <b>{name}</b>
+                  <button type="button" className="v-sw" role="switch" aria-checked={!off.has(n)} aria-label={name} disabled={busy} onClick={() => toggle(n)} />
+                </div>
+              );
+            })}
+          </div>
+          <button type="button" className="v-btn v-pri" disabled={busy || picked.length === 0} aria-busy={busy} onClick={download}>{busy ? "Downloading…" : "Download selected"}</button>
+        </div>
+      </dialog>
+    </>
   );
 }
 

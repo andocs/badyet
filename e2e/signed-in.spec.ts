@@ -18,6 +18,7 @@ for (const path of ["/", "/inbox", "/accounts", "/pay", "/budget", "/bonuses", "
 
 test("settings: a CSV export downloads", async ({ page }) => {
   await page.goto("/settings");
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator('a[href="/export/accounts"]').click()]);
+  await page.getByRole("button", { name: "Export your data" }).click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download selected" }).click()]);
   expect(download.suggestedFilename()).toBe("badyet-accounts.csv");
 });

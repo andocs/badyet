@@ -14,6 +14,8 @@ import { SlideSwitch } from "../kit/slide-switch";
 import { Stepper } from "../kit/stepper";
 import { Money } from "../money";
 import { DatePicker } from "../pickers";
+import { HeroAmount } from "@/components/v13/hero-eye";
+import { SectionHead } from "../section-head";
 
 const Peso = ({ value }: { value: number }) => <Money value={money(value)} />;
 const kindText = (kind: string) => (kind === "loan" ? "Loan" : "Card plan");
@@ -55,8 +57,9 @@ export function LoansManager({ plans, accounts, today, missing }: { plans: PlanR
   }, [sheet]);
   const set = (c: Partial<LoanDraft>) => setSheet((s) => (s && "draft" in s ? { draft: { ...s.draft, ...c } } : s));
 
+  const head = (action?: React.ReactNode) => <SectionHead title="Debts" tab="/installments" description="Card plans and loans." action={action} />;
   if (missing) {
-    return <section className="v-card"><p className="v-xs v-muted" style={{ margin: 0 }}>Loans need a database update first: apply supabase/migrations/20261210000000_installment_plans.sql, then reload.</p></section>;
+    return <>{head()}<section className="v-card"><p className="v-xs v-muted" style={{ margin: 0 }}>Loans need a database update first: apply supabase/migrations/20261210000000_installment_plans.sql, then reload.</p></section></>;
   }
 
   const list = loanViews(plans, today);
@@ -187,9 +190,12 @@ export function LoansManager({ plans, accounts, today, missing }: { plans: PlanR
 
   return (
     <>
+      {head(<button type="button" className="v-btn v-pri" onClick={() => open({ draft: blankDraft(today) })}>+ Add a loan</button>)}
       <section className="v-hero" aria-label="Still to pay">
         <div className="v-lbl">Still to pay</div>
-        <div className="v-big"><Peso value={totals.owed} /></div>
+        <HeroAmount>
+          <div className="v-big"><Peso value={totals.owed} /></div>
+        </HeroAmount>
         <div className="v-row v-wrap" style={{ gap: 8, marginTop: 6 }}>
           <span className="v-pill"><Peso value={totals.monthly} /> a month</span>
           <span className="v-pill">{totals.debtFree ? `Debt free by ${monthText(totals.debtFree)}` : "Nothing left to pay"}</span>
@@ -197,9 +203,8 @@ export function LoansManager({ plans, accounts, today, missing }: { plans: PlanR
         </div>
       </section>
 
-      <div className="v-row v-sp v-wrap">
+      <div className="v-row">
         <div className="v-loanfilter"><SlideSwitch label="Show" value={filter} onChange={(v) => setFilter(v as LoanFilter)} options={filterOptions(list)} /></div>
-        <button type="button" className="v-btn v-pri" onClick={() => open({ draft: blankDraft(today) })}>+ Add a loan</button>
       </div>
 
       {plans.length === 0 ? <div className="v-note">No loans yet. Add a card plan or a loan and it appears in your budget as its own line.</div> : shown.length === 0 ? <div className="v-note">Nothing here.</div> : null}

@@ -10,6 +10,7 @@ import { useToast } from "./feedback";
 import { V13Icon } from "./icons";
 import { Pick } from "./pick";
 import { Money } from "./money";
+import { SwapRegion } from "./swap-region";
 
 type Ready = Extract<ChecklistData, { kind: "ready" }>;
 
@@ -54,7 +55,7 @@ export function PayChecklistView({ data }: { data: Ready }) {
       <div className="v-row v-sp v-wrap">
         <div>
           <h1>Pay checklist</h1>
-          <div className="v-lbl">Move money from your payroll account to each wallet. Tick a line when it is sent: the transfer is recorded and your balances move. Transfers the app spots in your notifications and emails tick lines by themselves.</div>
+          <div className="v-lbl">Tick each transfer as you send it.</div>
         </div>
         <div className="v-seg" role="group" aria-label="Cutoff">
           {tab("first", "1st cutoff", "/pay-checklist?c=1")}
@@ -62,6 +63,7 @@ export function PayChecklistView({ data }: { data: Ready }) {
         </div>
       </div>
 
+      <SwapRegion shape="list">
       <section className="v-card v-stack" aria-label="Progress" style={{ gap: 10 }}>
         <div className="v-row v-sp v-wrap" style={{ gap: 16 }}>
           <div style={{ minWidth: 240 }}>
@@ -102,6 +104,7 @@ export function PayChecklistView({ data }: { data: Ready }) {
           ))}
         </details>
       ) : null}
+      </SwapRegion>
     </div>
   );
 }

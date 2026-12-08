@@ -1,0 +1,71 @@
+/* rev-85: Now, reminders, bills. */
+.v13 .v-top2{align-items:start}
+
+/* Bell: icon only, with the number waiting. */
+.v13 .v-iconbtn.v-bell{position:relative;width:44px;height:44px;padding:0;color:var(--ink)}
+.v13 .v-bell .v-bellcount{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;display:grid;place-items:center;background:var(--red);color:var(--bg);font-size:11px;font-weight:800}
+
+/* What a reminder is about, by colour: coming in, to pay, to do, target. */
+.v13 .v-k-in{--c:var(--accent-text)}
+.v13 .v-k-out{--c:var(--red)}
+.v13 .v-k-do{--c:var(--gold-text)}
+.v13 .v-k-goal{--c:var(--violet)}
+.v13 .v-remav{width:36px;height:36px;border-radius:99px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.v13 .v-remav .v-i{width:18px;height:18px}
+.v13 .v-rempill{white-space:nowrap;font-weight:800;border-radius:99px;padding:6px 11px;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);font-size:13px}
+
+/* The list under the bell, in the top layer; placed by the component. */
+.v13 .v-remdrop{position:fixed;inset:auto;margin:0;padding:6px 12px 10px;overflow:auto;overscroll-behavior:contain;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px rgba(0,0,0,.35);text-align:left}
+.v13 .v-remdrop h2{font-size:14px;padding:8px 0 0;margin:0}
+.v13 .v-remday{display:flex;justify-content:space-between;gap:8px;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:12px 2px 5px}
+.v13 .v-remday em{font-style:normal;color:var(--red)}
+.v13 .v-remday em.v-ok{color:var(--accent-text)}
+.v13 .v-remline{display:flex;gap:11px;align-items:center;width:100%;border:0;background:none;padding:10px 2px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.v13 .v-remline+.v-remline{border-top:1px solid var(--line)}
+.v13 .v-remline:hover{background:var(--soft)}
+.v13 .v-remline>.v-grow{min-width:0;line-height:1.3;overflow-wrap:anywhere}
+.v13 .v-remline>.v-grow>b,.v13 .v-remline>.v-grow>span{display:block}
+
+/* The sheet that answers one. */
+.v13 .v-remsteps{display:flex;gap:6px}
+.v13 .v-remsteps i{height:5px;flex:1;border-radius:99px;background:var(--line)}
+.v13 .v-remsteps i.v-on{background:var(--accent)}
+.v13 .v-remmoney{flex:none;border-radius:14px;padding:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 28%,var(--surface)),var(--surface) 85%);border:1px solid var(--line)}
+.v13 .v-remmoney b{display:block;font:800 30px var(--font-display);overflow-wrap:anywhere}
+.v13 .v-remq{font-size:13px;font-weight:800;color:var(--muted);text-align:center}
+.v13 .v-remnote{margin:0;text-align:center}
+.v13 .v-remchips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.v13 .v-remsheet{max-height:92dvh;overflow-y:auto}
+.v13 .v-remsheet>*{flex-shrink:0}
+.v13 .v-remsheet .v-wide{width:100%;justify-content:center}
+.v13 .v-remback{align-self:flex-start}
+.v13 .v-rounds{display:flex;justify-content:space-around;gap:6px;padding:6px 0}
+.v13 .v-rounds>*{display:flex;flex-direction:column;align-items:center;gap:7px;border:0;background:none;padding:0;font:700 12px var(--font-body),system-ui,sans-serif;color:var(--ink);max-width:84px;text-align:center;cursor:pointer;text-decoration:none}
+.v13 .v-rounds a:hover{text-decoration:none}
+.v13 .v-rounds span{width:58px;height:58px;border-radius:99px;display:grid;place-items:center;background:var(--soft)}
+.v13 .v-rounds .v-i{width:22px;height:22px;stroke-width:2}
+.v13 .v-rounds>.v-main-answer span{background:var(--accent);color:var(--on-accent)}
+.v13 .v-rounds>:disabled{opacity:.45;cursor:default}
+.v13 .v-rempopup{text-align:center;align-items:center;gap:10px}
+.v13 .v-rempopup .v-remav{width:56px;height:56px}
+.v13 .v-rempopup .v-remav .v-i{width:26px;height:26px}
+html[data-hide="1"] .v13 .v-remsheet .v-csbox button>span:last-child{visibility:hidden}
+
+/* Bills and transfers: tick to send. */
+.v13 .v-billrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.v13 .v-billrow:first-child{border-top:0}
+.v13 .v-billrow>.v-grow{min-width:0;line-height:1.3;overflow-wrap:anywhere}
+.v13 .v-billrow.v-sent .v-billname{text-decoration:line-through;color:var(--muted)}
+.v13 .v-billrow.v-pending{opacity:.6}
+.v13 .v-billrow .v-chk[aria-checked=false] .v-spin{color:var(--ink)}
+.v13 .v-billrow .v-num{white-space:nowrap}
+.v13 .v-needpay{border:2px solid var(--gold);border-radius:12px;padding:10px;margin:8px 0}
+.v13 .v-needopts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}
+.v13 .v-billundo{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:12px;padding:6px 12px;margin-top:8px;font-size:12px}
+
+@media(prefers-reduced-motion:no-preference){
+ .v13 .v-shake{animation:v85shake .4s}
+ .v13 .v-rounds>* span{transition:transform .15s}
+ .v13 .v-rounds>:not(:disabled):hover span{transform:translateY(-3px)}
+}
+@keyframes v85shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}

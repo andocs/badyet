@@ -21,8 +21,8 @@ export interface MoveAccount {
 }
 
 /** Move money: a card stack for each side, the amount, and both balances after. */
-export function MoveFields({ accounts }: { accounts: MoveAccount[] }) {
-  const [from, setFrom] = useState(accounts[0]!.id);
+export function MoveFields({ accounts, initialFrom }: { accounts: MoveAccount[]; /** The account the pop-up was opened from. */ initialFrom?: string }) {
+  const [from, setFrom] = useState(initialFrom ?? accounts[0]!.id);
   const [to, setTo] = useState(accounts[1]!.id);
   const [amount, setAmount] = useState("");
   const source = accounts.find((a) => a.id === from) ?? accounts[0]!;

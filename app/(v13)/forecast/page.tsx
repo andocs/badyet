@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ForecastView, type FundMeta } from "@/components/v13/funds/forecast-view";
+import { SectionHead } from "@/components/v13/section-head";
 import { forecastInput, forecastRows, totalBalance } from "@/lib/funds/forecast";
 import { loadFunds } from "@/lib/funds/load";
 import { runProjection } from "@/lib/engine/projection";
@@ -21,7 +22,7 @@ export default async function Forecast({ searchParams }: PageProps<"/forecast">)
     return (
       <main className="v-main">
         <div className="v-stack v-l v-narrow">
-          <h1>Where I&apos;ll be</h1>
+          <SectionHead title="Savings" tab="/forecast" />
           <div className="v-card v-stack">
             <p style={{ margin: 0 }}>{!hasStart ? "The forecast needs your salary. Add it under Salary and tax." : "The forecast needs at least one fund to fill from your savings pool."}</p>
             <Link className="v-btn v-pri" href={!hasStart ? "/pay" : "/funds"}>{!hasStart ? "Open Salary and tax" : "Open Funds"}</Link>

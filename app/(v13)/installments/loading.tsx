@@ -3,7 +3,8 @@ import { SkelCard, SkelPage } from "@/components/v13/skeleton-parts";
 
 export default function Loading() {
   return (
-    <SkelPage label="Loans">
+    <SkelPage label="Debts">
+      <Skeleton width="min(360px, 100%)" height={48} radius={999} />
       <Skeleton height={130} />
       <div className="v-grid2">
         <Skeleton height={150} />

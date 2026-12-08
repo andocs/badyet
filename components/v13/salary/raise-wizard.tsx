@@ -366,13 +366,13 @@ function Compare({ view }: { view: { b: ReturnType<typeof buildMonthPay>; a: Ret
   };
   return (
     <div className="v-scrollx">
-      <table className="v-cmp">
+      <table className="v-cmp v-stacktable">
         <thead><tr><th>Per month</th><th>Before</th><th>After</th><th>Change</th></tr></thead>
         <tbody>
           {rows.map(([l, b, a]) => (
-            <tr key={l}><td>{l}</td><td className="v-num"><Money value={money(b)} /></td><td className="v-num"><Money value={money(a)} /></td><td className="v-num">{dif(b, a)}</td></tr>
+            <tr key={l}><td data-label="Per month">{l}</td><td data-label="Before" className="v-num"><Money value={money(b)} /></td><td data-label="After" className="v-num"><Money value={money(a)} /></td><td data-label="Change" className="v-num">{dif(b, a)}</td></tr>
           ))}
-          <tr className="v-tot"><td>Take-home</td><td className="v-num"><Money value={view.b.takeHome} /></td><td className="v-num"><Money value={view.a.takeHome} /></td><td className="v-num">{dif(view.b.takeHome, view.a.takeHome)}</td></tr>
+          <tr className="v-tot"><td data-label="Per month">Take-home</td><td data-label="Before" className="v-num"><Money value={view.b.takeHome} /></td><td data-label="After" className="v-num"><Money value={view.a.takeHome} /></td><td data-label="Change" className="v-num">{dif(view.b.takeHome, view.a.takeHome)}</td></tr>
         </tbody>
       </table>
     </div>

@@ -9,6 +9,9 @@ import { Money } from "../money";
 import { V13Icon } from "../icons";
 import { Pick } from "../pick";
 import { useRouter } from "next/navigation";
+import { HeroAmount } from "@/components/v13/hero-eye";
+import { SectionHead } from "../section-head";
+import { SwapRegion } from "../swap-region";
 
 export interface FundMeta { id: string; name: string; color: string; blurb: string; /** Resets to zero each year. */ resets?: boolean }
 
@@ -62,19 +65,25 @@ export function ForecastView({ funds, rows: rowsIn, startTotal, withoutTotal, ov
 
   return (
     <div className="v-stack v-l">
-      <div className="v-row v-sp v-wrap">
-        <div><h1>Where I&apos;ll be</h1><div className="v-lbl">{rows.length} months from {label(rows[0]!.month)}. Tap a month for the story.</div></div>
-        <div className="v-seg" role="group" aria-label="View">
-          <button type="button" aria-pressed={view === "c"} onClick={() => setView("c")}>Chart</button>
-          <button type="button" aria-pressed={view === "y"} onClick={() => setView("y")}>Year by year</button>
-        </div>
-      </div>
+      <SectionHead
+        title="Savings"
+        tab="/forecast"
+        description={<>{rows.length} months from {label(rows[0]!.month)}. Tap a month for the story.</>}
+        action={
+          <div className="v-seg" role="group" aria-label="View">
+            <button type="button" aria-pressed={view === "c"} onClick={() => setView("c")}>Chart</button>
+            <button type="button" aria-pressed={view === "y"} onClick={() => setView("y")}>Year by year</button>
+          </div>
+        }
+      />
 
       <section className="v-hero" aria-labelledby="hh">
         <div className="v-row v-sp v-wrap">
           <div>
             <div className="v-lbl" id="hh">{label(last.month)}, all my funds together</div>
-            <div className="v-big v-xl num">{(total / 100).toLocaleString("en-PH", { style: "currency", currency: "PHP" })}</div>
+            <HeroAmount>
+              <div className="v-big v-xl num">{(total / 100).toLocaleString("en-PH", { style: "currency", currency: "PHP" })}</div>
+            </HeroAmount>
             <div className="v-muted">up <Money value={money(total - startTotal)} /> from <Money value={money(startTotal)} /> today</div>
             {withoutTotal !== null && Math.abs(total - withoutTotal) > 50 ? <div className="v-sm" style={{ marginTop: 4 }}>Without your expected raises: <Money value={money(withoutTotal)} /> (<Money value={money(withoutTotal - total)} signed />).</div> : null}
           </div>
@@ -91,6 +100,7 @@ export function ForecastView({ funds, rows: rowsIn, startTotal, withoutTotal, ov
         {budgets.length > 0 ? <div className="v-xs v-muted" style={{ marginTop: 6 }}>{budgets.find((b) => b.key === budget)?.note}</div> : null}
         <div className="v-fx">{funds.map((f) => <div key={f.id}><span className="v-xs" style={{ color: "#B9C9DD" }}>{f.name}</span><b><Money value={last.funds[f.id]?.balance ?? money(0)} /></b></div>)}</div>
       </section>
+      <SwapRegion busy={switching}>
 
       <div className="v-cols6">
         <div className="v-stack v-l">
@@ -212,6 +222,7 @@ export function ForecastView({ funds, rows: rowsIn, startTotal, withoutTotal, ov
           </div>
         ) : null}
       </dialog>
+      </SwapRegion>
     </div>
   );
 }

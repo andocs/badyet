@@ -1,0 +1,30 @@
+/* rev-85: Menu, Savings, Debts, funds. */
+
+/* Title left, main button right, the two-way page switch under them. */
+.v13 .v-sechead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.v13 .v-sechead>div:first-child{flex:1 1 180px;min-width:0}
+.v13 .v-sechead>.v-btn{white-space:nowrap}
+.v13 .v-secswitch{max-width:360px}
+
+/* Funds: drag handle on the left of each row. */
+.v13 .v-fundrow{display:flex;align-items:stretch;gap:4px}
+.v13 .v-fundrow>.v-fund{min-width:0}
+.v13 .v-fundgrip{flex:none;width:32px;margin-bottom:8px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);display:grid;place-items:center;cursor:grab;touch-action:none;user-select:none}
+.v13 .v-fundgrip svg{width:16px;height:22px;fill:currentColor}
+.v13 .v-dragging>.v-fundgrip{cursor:grabbing;color:var(--accent-text)}
+.v13 .v-dragging>.v-fund{border-color:var(--accent);transform:scale(1.02);opacity:.85}
+.v13 .v-cols5 .v-field{min-width:0}
+
+/* Narrow screens: each table row is a card with a label per value. The head stays as the month tickboxes. */
+@media(max-width:759px){
+ .v13 .v-gridwrap:has(>.v-stackt){overflow:visible;border:0;background:none}
+ .v13 table.v-stackt,.v13 .v-stackt thead,.v13 .v-stackt tbody{display:block;width:100%;min-width:0}
+ .v13 .v-stackt thead tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+ .v13 .v-stackt thead th{display:block;border:1px solid var(--line);border-radius:10px;text-align:center}
+ .v13 .v-stackt thead th:first-child{display:none}
+ .v13 .v-stackt tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px;margin-bottom:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+ .v13 .v-stackt tbody td{display:block;min-width:0;border:0;border-radius:8px;text-align:center}
+ .v13 .v-stackt tbody td::before{content:attr(data-label);display:block;font-size:11px;font-weight:700;color:var(--muted)}
+ .v13 .v-stackt tbody td:first-child{grid-column:1 / -1;position:static;min-width:0;padding:2px 4px;text-align:left;background:none}
+ .v13 .v-stackt tbody td:first-child::before{content:none}
+}

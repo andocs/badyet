@@ -3,7 +3,8 @@ import { SkelCard, SkelPage } from "@/components/v13/skeleton-parts";
 
 export default function Loading() {
   return (
-    <SkelPage label="Funds">
+    <SkelPage label="Savings">
+      <Skeleton width="min(360px, 100%)" height={48} radius={999} />
       <div className="v-cols5">
         <SkelCard rows={4} />
         <div className="v-card v-stack">

@@ -7,6 +7,7 @@ import { addMonths, monthOf, type YearMonth } from "@/lib/domain/dates";
 import { money } from "@/lib/domain/money";
 import { donutArcs, firstMonth, gridStep, historyView, monthName, monthShort, seriesColor, shortAmount, type HistoryData, type Range, type Slice } from "@/lib/history/months";
 import { shortDate } from "@/lib/now/format";
+import { HeroAmount } from "@/components/v13/hero-eye";
 
 type View = ReturnType<typeof historyView>;
 
@@ -47,7 +48,9 @@ export function HistoryBoard({ data }: { data: HistoryData }) {
       </div>
       <section className="v-hero">
         <div className="v-lbl">{v.heading}</div>
-        <div className="v-big"><Money value={money(v.total)} /></div>
+        <HeroAmount>
+          <div className="v-big"><Money value={money(v.total)} /></div>
+        </HeroAmount>
         <div className="v-row v-wrap v-hpills">
           {v.change !== null ? (
             <span className="v-pill">
