@@ -1,0 +1,88 @@
+/* Final mockups. Builds on ../round3/motion.css and ../v13-shared.css. */
+.cmpf { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.col { display: flex; flex-direction: column; gap: 8px; }
+.tagf { align-self: flex-start; font: 800 11px Gabarito; letter-spacing: .08em; border-radius: 99px; padding: 4px 12px; background: var(--accent); color: var(--on-accent); }
+.tagf.old { background: var(--soft); color: var(--muted); border: 1px dashed var(--muted); }
+.shot { width: 440px; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+.drawer { width: 460px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; }
+.drawer > .body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.drawer > .foot { background: var(--soft); padding: 12px 18px; display: flex; flex-direction: column; gap: 8px; }
+.shh { display: flex; align-items: center; gap: 12px; }
+.ic { width: 40px; height: 40px; border-radius: 99px; display: grid; place-items: center; font: 800 16px Gabarito; color: #fff; flex: none; }
+.xb { width: 34px; height: 34px; border-radius: 99px; border: 1px solid var(--line); background: var(--soft); color: var(--muted); cursor: pointer; font-weight: 800; flex: none; }
+.sec { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.sec > h3 { margin: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.calc { background: var(--soft); border-radius: 10px; padding: 10px 14px; }
+.calc div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 14px; }
+.calc span { color: var(--muted); } .calc .t { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 8px; font-weight: 800; } .calc .t span { color: var(--ink); }
+.note2 { border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; color: var(--muted); font-size: 13px; }
+.warn { background: var(--gold-tint); color: var(--gold-text); border-radius: 8px; padding: 8px 12px; font-weight: 700; font-size: 13px; }
+.okb { background: var(--tint); color: var(--accent-text); border-radius: 8px; padding: 8px 12px; font-weight: 700; font-size: 13px; }
+.u .msg + .tick { right: 0; }
+.u.small input { font-size: 16px; }
+
+/* ---- card stack: a card slides up and tilts left when hovered, like pulling a folder from a case ---- */
+.cs { position: relative; transition: height .45s var(--ease); }
+.cs button { position: absolute; left: 0; right: 0; top: 0; height: 64px; border: 0; border-radius: 12px; color: #fff; text-align: left; padding: 10px 14px; cursor: pointer; display: flex; justify-content: space-between; align-items: flex-start; font: 700 12px inherit; box-shadow: 0 -3px 10px rgba(0,0,0,.35); transform: translateY(var(--y)) scale(var(--s, 1)); transform-origin: right bottom; transition: transform .35s var(--ease), box-shadow .25s; }
+.cs button b { display: block; font: 800 15px Gabarito; } .cs button small { opacity: .85; font-weight: 700; }
+.cs button span:last-child { font: 800 15px Gabarito; font-variant-numeric: tabular-nums; }
+.cs.fan button:hover, .cs.fan button:focus-visible { transform: translate(-6px, calc(var(--y) - 12px)) rotate(-3.5deg); box-shadow: 0 12px 22px rgba(0,0,0,.5); }
+.cs:not(.fan) button:first-of-type:hover { transform: translate(-4px, -8px) rotate(-2.5deg); box-shadow: 0 12px 22px rgba(0,0,0,.5); }
+.cs-hint { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+/* ---- splitter people ---- */
+.peeps { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: none; position: sticky; top: 0; background: var(--surface); z-index: 3; }
+.peep { flex: none; width: 66px; border: 0; background: none; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; font: 800 12px inherit; transition: transform .2s var(--ease); }
+.peep:hover { transform: translateY(-3px); }
+.peep .av { width: 44px; height: 44px; font-size: 17px; border: 3px solid transparent; transition: border-color .2s; }
+.peep.on .av { border-color: var(--ink); animation: pop .3s var(--ease); }
+.peep small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11px; }
+.itm { background: var(--soft); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; transition: box-shadow .2s, opacity .2s; }
+.faces { display: flex; flex-wrap: wrap; gap: 8px; }
+.face { position: relative; width: 52px; border: 0; background: none; color: var(--muted); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; font: 800 11px inherit; padding: 0; transition: transform .2s var(--ease); }
+.face:hover { transform: translateY(-3px); }
+.face .av { width: 38px; height: 38px; opacity: .28; filter: grayscale(.6); transition: opacity .2s, filter .2s; }
+.face.on { color: var(--ink); } .face.on .av { opacity: 1; filter: none; animation: pop .28s var(--ease); }
+.face .badge2 { position: absolute; top: -3px; right: 4px; min-width: 18px; height: 18px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font: 800 11px/18px Gabarito; padding: 0 3px; animation: pop .25s var(--ease); }
+.each { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 12px; font-weight: 700; color: var(--muted); }
+.itm.reset { padding: 10px 12px; width: 100%; }
+.itm.mine { box-shadow: inset 0 0 0 2px var(--accent); } .itm.notmine { opacity: .6; }
+.mini { border: 0; background: var(--surface); color: var(--ink); border-radius: 99px; padding: 4px 10px; font: 800 12px inherit; cursor: pointer; }
+.res { border: 1px solid var(--line); border-radius: 10px; }
+.res > button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 0; background: none; color: var(--ink); cursor: pointer; font: 800 14px inherit; }
+.res > button b.num { margin-left: auto; }
+.res .kv { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 12px; color: var(--muted); } .res .kv b { color: var(--ink); }
+.prog { display: flex; gap: 6px; }
+.prog button { flex: 1; border: 0; background: none; color: var(--muted); font: 800 12px inherit; cursor: pointer; padding: 0; }
+.prog i { display: block; height: 4px; border-radius: 2px; background: var(--line); margin-bottom: 5px; position: relative; overflow: hidden; }
+.prog i::after { content: ""; position: absolute; inset: 0; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .4s var(--ease); }
+.prog .done i::after { transform: scaleX(1); } .prog .on { color: var(--accent-text); }
+
+/* ---- text input candidates ---- */
+label.bad, .o.bad { animation: shake .35s; }
+label.bad input, .o.bad input { color: var(--red); }
+label.bad span, .o.bad label { color: var(--red) !important; }
+.ledger { display: grid; grid-template-columns: 110px minmax(0,1fr); align-items: center; border-bottom: 1px dashed var(--line); transition: background .2s; padding: 2px 6px; border-radius: 6px; }
+.ledger:focus-within { background: var(--tint); border-bottom-color: var(--accent); }
+.ledger span { color: var(--muted); font-weight: 700; font-size: 13px; transition: color .2s, transform .25s var(--ease); } .ledger:focus-within span { color: var(--accent-text); transform: translateX(3px); }
+.ledger input { background: none; border: 0; outline: none; color: var(--ink); font: 800 16px Gabarito; text-align: right; padding: 10px 0; min-width: 0; }
+.well { display: block; background: var(--soft); border-radius: 12px; padding: 8px 12px 4px; box-shadow: inset 0 2px 6px rgba(0,0,0,.25); transition: box-shadow .25s, transform .25s var(--ease); }
+.well span { display: block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.well input { width: 100%; background: none; border: 0; outline: none; color: var(--ink); font: 800 18px Gabarito; padding: 4px 0 6px; }
+.well:focus-within { box-shadow: inset 0 0 0 2px var(--accent); transform: translateY(-2px); } .well:focus-within span { color: var(--accent-text); }
+.brk { position: relative; display: block; padding: 6px 14px; }
+.brk span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+.brk input { width: 100%; background: none; border: 0; outline: none; color: var(--ink); font: 800 18px Gabarito; padding: 2px 0; }
+.brk i, .brk b { position: absolute; width: 12px; height: 12px; border: 2px solid var(--muted); transition: all .3s var(--ease); }
+.brk i { left: 0; top: 0; border-right: 0; border-bottom: 0; } .brk b { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+.brk:focus-within i, .brk:focus-within b { width: calc(100% - 2px); height: calc(100% - 2px); border-color: var(--accent); border-radius: 8px; }
+.hl { display: block; } .hl span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+.hl input { width: 100%; border: 0; outline: none; color: var(--ink); font: 800 19px Gabarito; padding: 4px 6px; background: linear-gradient(transparent 55%, var(--tint) 55%) no-repeat; background-size: 0% 100%; transition: background-size .35s var(--ease); }
+.hl input:focus, .hl input:not(:placeholder-shown) { background-size: 100% 100%; }
+.cap { display: flex; align-items: center; gap: 0; border: 2px solid var(--line); border-radius: 99px; overflow: hidden; transition: border-color .2s; }
+.cap span { padding: 10px 14px; background: var(--soft); font-weight: 800; font-size: 13px; color: var(--muted); transition: background .25s, color .25s; white-space: nowrap; }
+.cap input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--ink); font: 800 16px Gabarito; padding: 0 14px; }
+.cap:focus-within { border-color: var(--accent); } .cap:focus-within span { background: var(--accent); color: var(--on-accent); }
+.bigamt { text-align: center; } .bigamt input { width: 100%; text-align: center; background: none; border: 0; outline: none; color: var(--ink); font: 800 44px Gabarito; font-variant-numeric: tabular-nums; }
+.bigamt .chips { justify-content: center; }

@@ -51,7 +51,9 @@
     const after = net.map((v, i) => v - discount[i]);
 
     const serviceBase = s.serviceOn === "before" ? base.map((v, i) => v - vatExempt[i]) : after;
-    const service = allocate(Math.round((serviceBase.reduce((a, b) => a + b, 0) * s.service) / 100), serviceBase);
+    /* A percent, or the flat figure printed on the receipt when the percent does not match it. */
+    const serviceTotal = s.serviceType === "amt" ? cents(s.serviceAmount) : Math.round((serviceBase.reduce((a, b) => a + b, 0) * s.service) / 100);
+    const service = allocate(serviceTotal, serviceBase);
     const fee = (value, how) => allocate(cents(value), how === "equal" ? ids.map(() => 1) : after);
     const delivery = fee(s.delivery, s.deliveryHow);
     const tip = fee(s.tip, s.tipHow);
