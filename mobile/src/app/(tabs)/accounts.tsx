@@ -9,6 +9,10 @@ import { shortDate } from '@/lib/now/format';
 import { manilaDate } from '@/lib/now/summary';
 import { AccountTile, TileSkeleton } from '~/components/AccountTile';
 import { AddAccountSheet, EditAccountSheet, MoveSheet, ReconcileSheet } from '~/components/AccountSheets';
+import { CardBilling, CardSettingsSheet } from '~/components/CardBilling';
+import { loadCards, type Card as CreditCard } from '@/lib/cards/load';
+import { isoDate } from '@/lib/domain/dates';
+import { todayManila } from '@/lib/plans/validate';
 import { Amount, Body, Card, Label, Notice, Screen } from '~/components/ui';
 import { loadAccounts, type AccountCard } from '~/lib/accounts';
 import { moveAccount } from '~/lib/accountsWrite';
@@ -97,7 +101,7 @@ function Calc({ a }: { a: AccountCard }) {
   );
 }
 
-function Detail({ a, onClose, onAction, onMove, moving }: { a: AccountCard; onClose: () => void; onAction: (kind: 'reconcile' | 'move' | 'edit') => void; onMove: (dir: 'earlier' | 'later') => void; moving: boolean }) {
+function Detail({ a, card, onClose, onAction, onMove, moving }: { a: AccountCard; card: CreditCard | null; onClose: () => void; onAction: (kind: 'reconcile' | 'move' | 'edit' | 'card') => void; onMove: (dir: 'earlier' | 'later') => void; moving: boolean }) {
   const c = useTheme();
   const { hide } = useHide();
   const insets = useSafeAreaInsets();
@@ -122,6 +126,7 @@ function Detail({ a, onClose, onAction, onMove, moving }: { a: AccountCard; onCl
             </Text>
           </View>
           <Calc a={a} />
+          {card ? <CardBilling card={card} onEdit={() => onAction('card')} /> : null}
           {a.fund ? (
             <View style={[s.pill, { backgroundColor: c.tint }]}>
               <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 13 }}>Linked to {a.fund} fund</Text>
@@ -159,12 +164,14 @@ export default function Accounts() {
   const c = useTheme();
   const router = useRouter();
   const { data, error, refreshing, reload } = useLoad(() => loadAccounts(supabase));
+  const cards = useLoad(() => loadCards(supabase, isoDate(todayManila())));
   const [openId, setOpenId] = useState<string | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
-  const [sheet, setSheet] = useState<'reconcile' | 'move' | 'edit' | 'add' | null>(null);
+  const [sheet, setSheet] = useState<'reconcile' | 'move' | 'edit' | 'card' | 'add' | null>(null);
   const all = data ? [...data.spending, ...data.funds] : [];
   const open = all.find((a) => a.id === openId) ?? null;
+  const card = cards.data?.cards.find((x) => x.id === openId) ?? null;
   const move = async (dir: 'earlier' | 'later') => {
     if (!open || moving) return;
     setMoving(true);
@@ -181,6 +188,7 @@ export default function Accounts() {
     setSheet(null);
     setOpenId(null);
     void reload();
+    void cards.reload();
   };
 
   return (
@@ -228,7 +236,8 @@ export default function Accounts() {
           </Pressable>
         </>
       ) : null}
-      {open && !sheet ? <Detail a={open} onClose={() => setOpenId(null)} onAction={setSheet} onMove={move} moving={moving} /> : null}
+      {card && sheet === 'card' ? <CardSettingsSheet card={card} onClose={() => setSheet(null)} onSaved={done} /> : null}
+      {open && !sheet ? <Detail a={open} card={card} onClose={() => setOpenId(null)} onAction={setSheet} onMove={move} moving={moving} /> : null}
       {open && sheet === 'reconcile' ? <ReconcileSheet a={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
       {open && sheet === 'move' ? <MoveSheet accounts={all} from={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
       {open && sheet === 'edit' ? <EditAccountSheet a={open} onClose={() => setSheet(null)} onSaved={done} /> : null}

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { anchorAmount, parseAccountEdit, parseNewAccount } from "@/lib/accounts/v13";
 import { requireAuthed } from "@/lib/auth/require";
+import { parseCardSettings, saveCardSettings } from "@/lib/cards/save";
 import { parsePesos } from "@/lib/domain/money";
 import type { FormState } from "@/lib/form-state";
 
@@ -57,6 +58,9 @@ export async function editAccount(_prev: FormState, fd: FormData): Promise<FormS
   const parsed = parseAccountEdit(strings(fd));
   if (!parsed.ok) return { error: parsed.error };
   const a = parsed.value;
+  // The card fields are only on a card's form; check them before anything is saved.
+  const card = fd.has("statementDay") ? parseCardSettings(strings(fd)) : null;
+  if (card && !card.ok) return { error: card.error };
   const { data, error } = await supabase
     .from("accounts")
     .update({ name: a.name, institution: a.institution, last4: a.last4, color: a.color })
@@ -65,8 +69,9 @@ export async function editAccount(_prev: FormState, fd: FormData): Promise<FormS
     .select("id");
   if (error) return { error: error.code === "23505" ? "You already have an account with that name." : "Could not save the account. Try again." };
   if (!data || data.length === 0) return { error: "That account was not found." };
+  const saved = card ? await saveCardSettings(supabase, id, card.value) : null;
   refresh();
-  return { ok: true };
+  return saved && "error" in saved ? { error: saved.error } : { ok: true };
 }
 
 /** Sets the account's real balance now. It becomes the latest anchor; confirmed transactions after it move it from there. */

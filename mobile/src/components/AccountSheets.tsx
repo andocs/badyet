@@ -105,6 +105,8 @@ export function AddAccountSheet({ onClose, onSaved }: { onClose: () => void; onS
   const [last4, setLast4] = useState('');
   const [color, setColor] = useState<string>(ACCOUNT_COLORS[0]);
   const [limit, setLimit] = useState('');
+  const [statementDay, setStatementDay] = useState('');
+  const [dueDay, setDueDay] = useState('');
   const { problem, busy, run } = useSave(onSaved);
   return (
     <Sheet title="Add account" onClose={onClose}>
@@ -122,9 +124,17 @@ export function AddAccountSheet({ onClose, onSaved }: { onClose: () => void; onS
         <Input value={opening} onChangeText={setOpening} keyboardType="decimal-pad" placeholder="0.00" />
       </Field>
       {kind === 'credit' ? (
-        <Field label="Credit limit (₱)">
-          <Input value={limit} onChangeText={setLimit} keyboardType="decimal-pad" placeholder="50,000" />
-        </Field>
+        <>
+          <Field label="Credit limit (₱)">
+            <Input value={limit} onChangeText={setLimit} keyboardType="decimal-pad" placeholder="50,000" />
+          </Field>
+          <Field label="Statement day (1 to 31)">
+            <Input value={statementDay} onChangeText={setStatementDay} keyboardType="number-pad" maxLength={2} />
+          </Field>
+          <Field label="Due day (1 to 31)">
+            <Input value={dueDay} onChangeText={setDueDay} keyboardType="number-pad" maxLength={2} />
+          </Field>
+        </>
       ) : null}
       <Field label="Last four digits (optional)">
         <Input value={last4} onChangeText={setLast4} keyboardType="number-pad" maxLength={4} placeholder="0000" />
@@ -134,7 +144,7 @@ export function AddAccountSheet({ onClose, onSaved }: { onClose: () => void; onS
       </Field>
       <SheetActions
         onClose={onClose}
-        onSave={() => run(() => addAccount(supabase, { name, kind, opening, last4, color, creditLimit: limit }))}
+        onSave={() => run(() => addAccount(supabase, { name, kind, opening, last4, color, creditLimit: limit, statementDay, dueDay }))}
         busy={busy}
         saveLabel="Add"
         problem={problem}

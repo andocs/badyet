@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-78 Split a bill
+- **Active slice / milestone:** rev-79 Cards setup + billing period
 - **Gate:** none
-- **Next action:** Build rev-78 Split a bill
-- **User to-do now:** Reopen the phone app twice; check the card on Now and Accounts; for a card payment use Transfer with the card as the other account
+- **Next action:** Build rev-79..82 on stacked branches; merge only at the end (user, 2026-12-08)
+- **User to-do now:** Review rev-78: split a bill
 
 ## 3. Execution log
 
@@ -58,6 +58,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-06 19:44 | rev-77 | Card payment: marking an item with the 'Credit card payment' category saved only one side (card untouched); category no longer offered or suggested, confirm/edit refuse it and say to use Transfer with the card as other account; real 'doubling' not reproduced; Now/account proof in owed terms; pending transfer pairs one card; 755 web / 203 phone; Vercel success | f1904e4
 - 2026-12-06 19:46 | rev-77 | Published: merged to main (Vercel success) and OTA to preview | 91460b8
 - 2026-12-08 12:42 | rev-78 | Scoped request: splits, cards, history, planned-vs-spent question; found Wants double-count when a Wants category has its own budget line (not yet reproduced by test) | -
+- 2026-12-08 13:02 | rev-78 | Split a bill built (web and phone); web tests, typecheck, lint, build and mobile tests, typecheck, lint pass; Vercel preview success | 372b409
+- 2026-12-08 13:02 | rev-78 | User: complete rev-79..82 before merging anything | -
 
 ## 4. Open questions
 
@@ -99,7 +101,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,718,280 | 26,611,630 | 961,426 | 16,601,794 | 1,280,798,248 | 4,898,067 |  |
+| **Cumulative** | 6,894,468 | 28,406,987 | 1,000,314 | 16,742,779 | 1,291,318,955 | 4,947,632 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -190,6 +192,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | Rev 75 Grab receipt | 0 | 0 | 0 | 914,270 | 54,570,956 | 169,743 |  |
 | Rev 76 write off loans | 0 | 0 | 0 | 17,787 | 2,453,301 | 4,921 |  |
 | Rev 77 cards and transfers | 0 | 0 | 0 | 889,634 | 18,882,504 | 32,003 |  |
+| rev-78 | 78,166 | 670,927 | 16,290 | 73,631 | 1,867,592 | 23,285 |  |
 
 <!-- END SUMMARY -->
 
@@ -239,6 +242,16 @@ Mobile (planned): cd mobile; npm install; npx expo start (dev client); npm test 
 Web tests (Windows): start from `cd "D:/projects/badyet"` with a capital D. With a lower-case drive letter, Vitest 4 loads twice and every file fails with "Cannot read properties of undefined (reading 'config')".
 
 ## Slice handoffs (what the user does after each slice)
+
+AFTER REV-78: what you do now
+1. Get the code:   branch rev/78-split-bill (pushed; Vercel preview passed). Merge to main + phone update after you approve
+2. Install deps:   no new deps
+3. Database:       no DB changes
+4. Config:         none
+5. Start the app:  Vercel preview of the branch, or npm run dev -> http://localhost:3000
+6. Check these:    Quick add 3000, Split this bill, 2 people -> Now counts 1000, account down 3000, Lending shows 2 x 1000; split a captured expense from Inbox edit; file a repayment as Loan payback (not income)
+7. Known limits:   phone split on add needs a connection (else split later from Inbox); no one-tap unsplit (remove the share on Lending, then file it again from Inbox); a late second bank message for the same payment might show again (not tested)
+Reply: Approve / Request changes / Pause
 
 AFTER REV-42: what you do now
 1. Get the code:   git fetch && git checkout rev/42-pay-checklist   (merge to main after you approve)
