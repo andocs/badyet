@@ -2,7 +2,10 @@ import { NowPage, NowSetup } from "@/components/v13/now";
 import { loadNow } from "@/lib/now/load";
 import { loadCards } from "@/lib/cards/load";
 import { cardReminders } from "@/lib/cards/reminders";
+import { money } from "@/lib/domain/money";
 import { loadLinkable } from "@/lib/lending/load";
+import { loadOfficeToSettle } from "@/lib/now/office";
+import { reminderItems, type OfficeToSettle } from "@/lib/now/reminder-items";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Now · Bad(yet)" };
@@ -12,9 +15,13 @@ export default async function Now() {
   if (!supabase) return <NowSetup reason="no-salary" />;
   const data = await loadNow(supabase);
   if (data.kind === "setup") return <NowSetup reason={data.reason} />;
-  const { count } = await supabase.from("transactions").select("id", { count: "exact", head: true }).eq("status", "pending");
-  const paybacks = data.dueLoans.length > 0 ? await loadLinkable(supabase, "in") : [];
+  const noOffice: OfficeToSettle = { days: [], excess: money(0) };
   // A reminder that cannot be worked out must not take the page down.
-  const { cards } = await loadCards(supabase, data.today).catch(() => ({ cards: [] }));
-  return <NowPage data={data} pending={count ?? 0} paybacks={paybacks} reminders={cardReminders(cards, data.today)} />;
+  const [paybacks, { cards }, office] = await Promise.all([
+    data.dueLoans.length > 0 ? loadLinkable(supabase, "in") : [],
+    loadCards(supabase, data.today).catch(() => ({ cards: [] })),
+    data.settleOpen > 0 ? loadOfficeToSettle(supabase).catch(() => noOffice) : noOffice,
+  ]);
+  const reminders = reminderItems({ today: data.today, periodStart: data.view.period.start, payday: data.payday, loans: data.dueLoans, office, cards, cardReminders: cardReminders(cards, data.today) });
+  return <NowPage data={data} paybacks={paybacks} reminders={reminders} />;
 }

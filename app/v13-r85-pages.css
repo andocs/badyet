@@ -1,0 +1,25 @@
+/* rev-85: Salary, settings, descriptions, narrow tables. */
+
+/* Salary timeline: Events, Recurring allowances and Projected raises are equal columns */
+.v13 .v-tl3{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+@media(max-width:999px){.v13 .v-tl3{grid-template-columns:minmax(0,1fr)}}
+
+/* Payslip builder: Summary, savings plan and other deductions share the right column.
+   The Summary does not stick there, or it would cover the cards under it. */
+.v13 .v-pbside{min-width:0}
+.v13 .v-pbside .v-pbsum2{position:static}
+.v13 .v-pbside .v-two{align-items:end}
+
+/* Narrow screens: each table row is a card with a label per value */
+@media(max-width:759px){
+ .v13 table.v-stacktable,.v13 table.v-stacktable tbody,.v13 table.v-stacktable tr,.v13 table.v-stacktable td{display:block;width:100%;min-width:0}
+ .v13 table.v-stacktable thead{display:none}
+ .v13 table.v-stacktable tr{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px}
+ .v13 table.v-stacktable td,.v13 table.v-stacktable td:first-child,.v13 table.v-stacktable td:last-child{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 0;text-align:right;white-space:normal}
+ .v13 table.v-stacktable td::before{content:attr(data-label);color:var(--muted);text-align:left;margin-right:auto}
+ .v13 .v-slip .v-scrollx{padding:10px 12px 0}
+
+ /* Card billing: Statement, Paid and Still to pay as rows */
+ .v13 .v-stat3{grid-template-columns:minmax(0,1fr)}
+ .v13 .v-stat3>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+}

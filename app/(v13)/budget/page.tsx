@@ -21,6 +21,8 @@ import { PlanBar } from "@/components/v13/budget/plan-bar";
 import { payrollOnLines } from "@/lib/budget/payroll";
 import { YearMonths } from "@/components/v13/budget/year-months";
 import { CategoriesCard, PoolsCard, RtoCard, SettleCard } from "@/components/v13/budget/side-cards";
+import { HeroAmount } from "@/components/v13/hero-eye";
+import { SwapRegion } from "@/components/v13/swap-region";
 
 export const metadata = { title: "Budget · Bad(yet)" };
 
@@ -74,6 +76,7 @@ export default async function Budget({ searchParams }: { searchParams: Promise<{
                   <Link href={`/budget?c=2${keepPlan("&")}`} className="v-segl" aria-current={view === "second" ? "true" : undefined}>2nd cutoff{cutoffKey === "second" ? " (now)" : ""}</Link>
                 </div>
               ) : null}
+              <SwapRegion shape="list">
               {fut && cmp ? <Compare shown={shown} without={yearWithout?.find((m) => m.month === month) ?? null} /> : null}
               <BudgetBoard
                 groups={groups}
@@ -90,6 +93,7 @@ export default async function Budget({ searchParams }: { searchParams: Promise<{
                 reimbursements={screen.reimbursements}
                 funds={fundCards}
               />
+              </SwapRegion>
               {topUpRaises.length > 0 ? (
                 <div className="v-note">Top-ups come from raises: <b>{topUpRaises.join(", ")}</b>. Change or remove the raise and they follow.</div>
               ) : null}
@@ -115,7 +119,9 @@ function Summary({ screen, data }: { screen: BudgetScreen; data: BudgetData }) {
         <div className="v-row v-sp v-wrap">
           <div>
             <div className="v-lbl">Left of take-home, {monthLabel(shown.month)}{shown.assumed ? " (assumed raise)" : ""}</div>
-            <div className="v-big" style={{ fontSize: 38 }}><span className="amt v-num">{formatPesos(money(Math.max(0, rest)))}</span><span className="v-lbl" style={{ fontSize: 18, fontWeight: 700 }}> / <span className="amt v-num">{formatPesos(take)}</span></span></div>
+            <HeroAmount>
+              <div className="v-big" style={{ fontSize: 38 }}><span className="amt v-num">{formatPesos(money(Math.max(0, rest)))}</span><span className="v-lbl" style={{ fontSize: 18, fontWeight: 700 }}> / <span className="amt v-num">{formatPesos(take)}</span></span></div>
+            </HeroAmount>
           </div>
         </div>
         <div className="v-row v-wrap" style={{ marginTop: 10, gap: 8 }}>

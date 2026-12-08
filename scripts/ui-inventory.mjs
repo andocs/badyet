@@ -76,14 +76,17 @@ try {
   const inDialog = (text) => page.locator("dialog[open] button:visible", { hasText: text }).first();
   const inboxRow = () => page.locator("main li button:visible, main button.v-row:visible, main .v-list button:visible").first();
   const budgetRow = () => page.locator("main .v-bl:visible, main tbody tr:visible").first();
+  const accountCard = () => page.locator("main .v-acard:visible").first();
+  const anyBtn = (text) => page.locator("dialog[open] button:visible", { hasText: text }).or(page.locator("main button:visible", { hasText: text })).last();
   const POPUPS = [
     ["quick-add", "/", ["key:n"]],
     ["inbox-item", "/inbox", [inboxRow]],
-    ["inbox-edit", "/inbox", [inboxRow, () => inDialog(/^Edit$/)]],
-    ["move-money", "/accounts", [() => btn("Move money")]],
-    ["reconcile", "/accounts", [() => btn("Reconcile")]],
+    ["inbox-edit", "/inbox", [inboxRow, () => page.locator('dialog[open] [aria-label="Edit"]')]],
+    // Below the widest size the details of a card open as a sheet, so the card is tapped first.
+    ["move-money", "/accounts", [accountCard, () => anyBtn("Move money")]],
+    ["reconcile", "/accounts", [accountCard, () => anyBtn("Reconcile")]],
     ["add-account", "/accounts", [() => btn("Add account")]],
-    ["edit-account", "/accounts", [() => btn("Edit account")]],
+    ["edit-account", "/accounts", [accountCard, () => anyBtn("Edit account")]],
     ["budget-line", "/budget", [budgetRow]],
     ["category", "/budget", [() => btn("+ Category")]],
     ["pool", "/budget", [() => btn("New pool")]],
@@ -117,6 +120,12 @@ try {
   const saveExpense = () => click(page.locator("dialog[open] button:visible", { hasText: /save expense/i }));
   const typeAmount = () => page.locator("dialog[open]").getByLabel(/amount/i).first().fill("250");
   const patchSettings = (values) => fetch(`http://localhost:${API}/rest/v1/user_settings?user_id=eq.${USER.id}`, { method: "PATCH", body: JSON.stringify(values) });
+  const openReminders = async () => {
+    await go("/");
+    await page.evaluate(() => localStorage.setItem("card-reminders", JSON.stringify({ popped: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()) })));
+    await go("/");
+    await click(page.locator(".v-bell"));
+  };
   // Each returns what to photograph: a locator, or nothing for the whole window.
   const STATES = {
     "reminders-list": async () => { await go("/"); await page.evaluate(() => localStorage.setItem("card-reminders", JSON.stringify({ popped: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()) }))); await go("/"); await click(page.locator(".v-bell")); },
@@ -134,15 +143,22 @@ try {
     "loading-skeleton": async () => { await go("/"); await closeReminder(); sample.delayMs = 4000; await click(page.locator('a[href="/accounts"]:visible')); await page.waitForTimeout(900); },
     "saving": async () => { await quickAdd(); await typeAmount(); sample.delayMs = 4000; await saveExpense(); await page.waitForTimeout(900); },
     "toast-saved": async () => { await quickAdd(); await typeAmount(); await saveExpense(); await page.waitForTimeout(1500); },
-    "now-payday-prompt": async () => {
-      const today = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", day: "2-digit" }).format(new Date()));
-      // Yesterday was payday, so today is early in a new cutoff and the prompt asks.
-      const paid = today > 1 ? today - 1 : 28;
-      await patchSettings({ first_payday_day: paid, second_payday_day: paid > 14 ? paid - 14 : paid + 14 });
+    "reminder-sheet": async () => { await openReminders(); await click(page.locator(".v-remline", { hasText: /Ben/ })); return dialog(); },
+    "reminder-sheet-step2": async () => { await openReminders(); await click(page.locator(".v-remline", { hasText: /Ben/ })); await click(page.locator("dialog[open] .v-rounds button")); await page.waitForTimeout(500); return dialog(); },
+    "account-details": async () => { await go("/accounts"); await click(page.locator("main .v-acard:visible")); await page.waitForTimeout(600); return (await open.count()) ? dialog() : undefined; },
+    "inbox-filter": async () => { await go("/inbox"); await click(page.locator(".v-find button")); },
+    "inbox-filter-dates": async () => { await go("/inbox"); await click(page.locator(".v-find button")); await click(text("Pick dates")); },
+    "inbox-filtered": async () => { await go("/inbox"); await click(page.locator(".v-find button")); await click(text("This month")); await page.waitForTimeout(1500); },
+    "export-data": async () => { await go("/settings"); await click(text("Export your data")); return dialog(); },
+    "tab-loading": async () => { await go("/pay"); sample.delayMs = 4000; await click(page.locator('a[href="/pay?tab=payslip"]:visible')); await page.waitForTimeout(900); },
+    "bills-ask-account": async () => {
+      await patchSettings({ pay_account_id: null });
       await go("/"); await closeReminder();
+      await click(page.locator('section[aria-labelledby="bt"] .v-chk'));
+      return page.locator('section[aria-labelledby="bt"]');
     },
   };
-  const slow = ["loading-skeleton", "saving"];
+  const slow = ["loading-skeleton", "saving", "tab-loading"];
   for (const [size, viewport] of Object.entries(SIZES)) {
     await page.setViewportSize(viewport);
     for (const [name, run] of Object.entries(STATES)) {
@@ -158,7 +174,7 @@ try {
       if (ok === true) index.push([file, `${name} (${size})`]);
       log(`${file}: ${ok === true ? "ok" : ok}`);
     }
-    await patchSettings({ first_payday_day: 10, second_payday_day: 25 });
+    await patchSettings({ first_payday_day: 10, second_payday_day: 25, pay_account_id: "10000000-0000-4000-8000-000000000004" });
   }
   // The money-flow pictures are taken by scripts/ui-flows.mjs; list them here too.
   const flows = path.join(OUT, "flows");

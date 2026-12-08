@@ -9,6 +9,8 @@ import { loadLending } from "@/lib/lending/load";
 import { bonusNotes, draws } from "@/lib/lending/model";
 import { RulesPanel } from "@/components/v13/bonuses/rules";
 import { Money } from "@/components/v13/money";
+import { HeroAmount } from "@/components/v13/hero-eye";
+import { SwapRegion } from "@/components/v13/swap-region";
 
 export const metadata = { title: "Bonuses · Bad(yet)" };
 
@@ -37,13 +39,14 @@ export default async function Bonuses({ searchParams }: { searchParams: Promise<
         <div className="v-row v-sp v-wrap">
           <div>
             <h1>Bonuses</h1>
-            <div className="v-lbl">Every bonus, gross to net, and where each peso goes. It works like a small budget of its own.</div>
+            <div className="v-lbl">Each bonus, and where it goes.</div>
           </div>
         </div>
         <div className="v-seg v-fit" role="group" aria-label="Bonus year">
           {years.map((yr) => <Link key={yr} href={`/bonuses?y=${yr}`} className="v-segl" aria-current={yr === year ? "true" : undefined}>{yr}{yr === data.thisYear ? " · this year" : ""}</Link>)}
         </div>
 
+        <SwapRegion>
         <div className="v-cols4">
           <div className="v-stack">
             {!hasStart ? (
@@ -54,7 +57,9 @@ export default async function Bonuses({ searchParams }: { searchParams: Promise<
                   <div className="v-row v-sp v-hrow">
                     <div>
                       <div className="v-lbl" id="hh">Bonus money in {year}, after tax</div>
-                      <div className="v-big v-xl num">{formatPesos(sum.net)}</div>
+                      <HeroAmount>
+                        <div className="v-big v-xl num">{formatPesos(sum.net)}</div>
+                      </HeroAmount>
                       <div className="v-muted"><Money value={sum.gross} /> gross · <Money value={sum.tax} /> tax · {sum.count} bonus{sum.count === 1 ? "" : "es"}{prev ? <> · <b><Money value={money(sum.net - prev.net)} signed /></b> vs {year - 1}</> : null}</div>
                     </div>
                     <span className="v-pip" aria-hidden="true" />
@@ -84,6 +89,7 @@ export default async function Bonuses({ searchParams }: { searchParams: Promise<
             <div className="v-note"><b>Edit a rule</b> to choose which cutoff its bonus lands in; the payslip builder reads it. <b>Shared ₱90,000 cap.</b> The part of each bonus left after its de minimis counts toward one cap per year. Past it, the excess is taxed. The 13th month has no de minimis.</div>
           </aside>
         </div>
+        </SwapRegion>
       </div>
     </main>
   );

@@ -9,13 +9,14 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** released rev-78..84
+- **Active slice / milestone:** rev-85 UI notes: built, merged, published
 - **Gate:** none
-- **Next action:** User reopens the phone app and reports anything off
+- **Next action:** User checks the live site (saving on the real database, inbox search). Phone app not changed. Open question: replace real category names and a shortened transaction ID in docs/mockups/final.
 - **User to-do now:** Reopen the phone app twice; check split maths against a real receipt
 
 ## 3. Execution log
 
+- earlier: 15 events (2026-12-08 to 2026-12-08) covering mockups, ui-rules, rev-83
 - earlier: 15 events (2026-12-04 to 2026-12-08) covering rev-76, rev-77, rev-78, rev-79, rev-80, rev-81, rev-82, mockups
 - earlier: 15 events (2026-11-30 to 2026-12-04) covering rev-70, rev-71, rev-72, rev-73, rev-74, rev-75, rev-76
 - earlier: 15 events (2026-11-29 to 2026-11-30) covering rev-64, rev-65, rev-66, rev-67, rev-68, rev-69
@@ -40,25 +41,19 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering slice-6, slice-7, slice-8, slice-9, phase3, rev-1, rev-2, rev-3, rev-4
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering phase1, slice-1, slice-2, slice-3, slice-4, slice-5
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering Phase 1, Phase 1 / Gate 1, phase1
-- 2026-12-08 14:06 | mockups | Round 2 in docs/mockups/round2/index.html: 41 sheets before/after, card billing with multiple payments + settings, reminders as notifications, History with pie charts, Loans. No app code changed | -
-- 2026-12-08 14:16 | mockups | Screens approved; phone reminders use a bell icon. Sheets/pop-ups to be redone from the production UI (screenshots kept in gitignored .private/) | -
-- 2026-12-08 14:38 | mockups | Compared 18 real web pop-ups with targeted suggestions in .private/prod-ui/compare.html (gitignored, has real data). Web pop-ups are right drawers or centred dialogs; many editors are in-page. Phone sheets not yet checked against the device | -
-- 2026-12-08 14:47 | mockups | Pop-ups round 3 in .private/prod-ui/compare.html: app identity + round 2 elements, every field and 26 conditional states | -
-- 2026-12-08 15:08 | mockups | UI rules saved (docs/ui/README.md, AGENTS.md, memory); screenshot inventory scripts/ui-inventory.mjs (59 pictures in .private/ui-inventory); action/feedback inventory docs/ui/actions.md + docs/mockups/round2/feedback.html; pop-ups updated (compact account picker, separate not-spending block, underlined amounts, input styles board) | -
-- 2026-12-08 15:21 | mockups | Approved: loading/feedback states; most pop-ups. Not yet: account selection and transfer/refund/payback pickers. Asked: more text/dropdown styles with microanimations (loves stepper + underlined input); full bill splitting engine mockups (in expense split + a separate screen) | -
-- 2026-12-08 15:24 | mockups | docs/mockups/round3: account/type pickers, text+dropdown styles with microanimations, working bill splitter prototype (engine.js rules tested) inside Quick add, own screen and phone | -
-- 2026-12-08 15:38 | mockups | Round 3 feedback: splitter stays inside Quick add/Inbox edit (no own screen); better people presentation on items; flat service charge amount option. Card stack account picker (hover lift+tilt like pulling a folder) and sliding type switch chosen. Inputs: underline liked but NOT the standard yet, explore others; keep shake check, notched outline, icon style only where it fits, other text/amount styles; drop fill-in-sentence. Dropdowns liked: underline, growing pill, wheel, sliding switch | -
-- 2026-12-08 15:43 | mockups | User: no tracking of money you owe others; Quick add gets the type switch; proceed with final mockup revision | -
-- 2026-12-08 15:45 | mockups | Final revision in docs/mockups/final: six pop-ups with card stack, type switch and in-sheet splitter (new people view, percent or flat service charge); controls page to choose the standard text field. Today-vs-final copy in .private/final | -
-- 2026-12-08 16:02 | mockups | Chosen standards applied to final mockups: notched field with pressed-well type (incl. check-and-shake), growing pill with header as the only dropdown, more space around the card stack. Recorded in docs/ui/README.md | -
-- 2026-12-08 16:06 | mockups | Final mockups approved. User: group slices to lessen gates -> two gates: rev-83 screens, rev-84 pop-ups+splitter+feedback | -
-- 2026-12-08 16:09 | ui-rules | User: UI inventory is taken while building, with made-up data only (added to global CLAUDE.md). rev-83/84 must produce docs/ui/inventory from a sample-data instance; production captures in .private are not the inventory | -
-- 2026-12-08 16:12 | ui-rules | Deleted the real-data screenshots (.private/final, prod-ui, ui-inventory and temp copies); none were ever committed | -
-- 2026-12-08 16:14 | rev-83 | User approved running without gates: finish all revisions, merge, publish, delete revision branches | -
 - 2026-12-08 16:31 | rev-83 | Loans, History, card billing/settings, reminders; new splitter engine; sample-data screenshot inventory docs/ui/inventory (52 pictures, no page errors); all checks pass; migration 20261231000500_card_reminders.sql to run | d9b93cd
 - 2026-12-08 19:32 | release | rev-78..84 merged to main (Vercel production success), OTA preview group 8e2e0839; 15 revision branches deleted local and remote; money flows verified on sample data (split, itemised split, transfer, payback, refund, inbox confirm, loan add) | 2514dc2
 - 2026-12-08 20:55 | migrations | User ran 20261231000400 and 20261231000500 in Supabase | -
 - 2026-12-08 22:26 | ui-inventory | 99 pictures including states, popups and flows; made-up data only | -
+- 2026-12-08 22:36 | rev-85 | Inventory pushed (9078eda); round 4 mockups drawn for UI notes, not committed | -
+- 2026-12-08 23:14 | rev-85 | Round 5 live HTML mockups built after feedback; account details approved; not committed | -
+- 2026-12-09 00:34 | rev-85 | Round 5 feedback: recommendations 3,4,5,6,9,10 approved, 7 dropped; round 6 mockups made for the rest. No app code yet. | -
+- 2026-12-09 00:50 | rev-85 | Round 6 feedback: inbox item buttons B and eye approved; round 7 mockups for the rest. No app code yet. | -
+- 2026-12-09 00:55 | rev-85 | Round 7: bills, funds, inbox approved, salary B; round 8 offers six reminder dropdown looks. No app code yet. | -
+- 2026-12-09 00:58 | rev-85 | User liked reminder looks A and D; round 9 offers five inbox-style rows by date. No app code yet. | -
+- 2026-12-09 01:03 | rev-85 | User prefers reminder look 5; round 10 offers five 1+5 mixes and five opened views. No app code yet. | -
+- 2026-12-09 01:11 | rev-85 | User chose round 9 look 1 for the list and the step-by-step sheet; round 11 offers five layouts below the amount. No app code yet. | -
+- 2026-12-09 01:36 | rev-85 | Built every approved web design (reminders, bills, inbox, accounts, salary, menu, funds, eye, scrollbars, tab loading). tsc, lint, 862 tests, build pass; money buttons checked on made-up data (office-day settle not exercised). Merged to main and pushed on the user's yes. | -
 
 ## 4. Open questions
 
@@ -100,7 +95,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 7,279,795 | 31,072,766 | 1,083,041 | 19,815,002 | 1,428,207,831 | 5,766,853 |  |
+| **Cumulative** | 7,279,795 | 31,072,766 | 1,083,041 | 21,298,305 | 1,468,612,439 | 6,214,648 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -201,6 +196,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | mockups final | 0 | 0 | 0 | 42,006 | 2,728,700 | 3,463 |  |
 | rev-83 | 89,350 | 486,176 | 15,568 | 795,949 | 36,919,269 | 263,213 |  |
 | rev-84 | 20,820 | 22,891 | 2,128 | 1,698,500 | 39,667,028 | 268,089 |  |
+| rev-85 | 0 | 0 | 0 | 852,849 | 19,840,899 | 226,627 |  |
 
 <!-- END SUMMARY -->
 

@@ -8,11 +8,13 @@ import { shortDate } from "@/lib/now/format";
 import { manilaDate } from "@/lib/now/summary";
 import { createClient } from "@/lib/supabase/server";
 import { FormDialog, QrViewer, RemoveQr } from "@/components/v13/form-dialog";
-import { AccountsBoard } from "@/components/v13/accounts/board";
-import { AccountFields, MoveFields, QrDrop, ReconcileFields } from "@/components/v13/accounts/forms";
+import { AccountsBoard, ActivityList } from "@/components/v13/accounts/board";
+import { AccountFields, MoveFields, QrDrop, ReconcileFields, type MoveAccount } from "@/components/v13/accounts/forms";
+import { sinceCheck } from "@/lib/accounts/since";
 import { Money } from "@/components/v13/money";
 import { loadCards } from "@/lib/cards/load";
 import { addAccount, editAccount, moveMoney, reconcileAccount, removeQr, uploadQr } from "./actions";
+import { HeroAmount } from "@/components/v13/hero-eye";
 
 export const metadata = { title: "Accounts · Bad(yet)" };
 
@@ -21,6 +23,7 @@ interface AnchorRow { account_id: string; as_of: string; amount: number }
 interface TxnRow { id: string; account_id: string; occurred_at: string; amount: number; merchant: string | null; kind: string; status: "pending" | "confirmed" | "ignored" }
 
 const COLORS = ["#2F5BD7", "#087A5A", "#B03030", "#7A3FB8", "#0F7A95", "#B83A86"];
+const KIND_NAME: Record<string, string> = { ewallet: "E-wallet", debit: "Debit", savings: "Savings", credit: "Credit card", cash: "Cash" };
 
 export default async function Accounts({ searchParams }: { searchParams: Promise<{ a?: string }> }) {
   const supabase = await createClient();
@@ -64,6 +67,7 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
   // Move money offers a card's unpaid statement as a quick amount.
   const cards = view.some((v) => v.kind === "credit") ? (await loadCards(supabase, isoDate(manilaDate(new Date().toISOString())))).cards : [];
   const statementOf = (id: string) => cards.find((c) => c.id === id)?.periods.find((p) => !p.open)?.remaining ?? null;
+  const moveAccounts: MoveAccount[] = view.map((v) => ({ id: v.id, name: v.name, kind: v.kind, color: v.color, balance: v.balance, statement: statementOf(v.id) }));
 
   return (
     <main className="v-main">
@@ -71,7 +75,7 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
         <div className="v-row v-sp v-wrap">
           <div>
             <h1>Accounts</h1>
-            <div className="v-lbl">Balances move when you confirm a transaction. Tap a card to see the math and its QR.</div>
+            <div className="v-lbl">Tap a card for its details.</div>
           </div>
           <div className="v-row v-wrap">
             <FormDialog trigger="+ Add account" title="Add account" sub="The card below updates as you type" icon="+" action={addAccount} submitLabel="Add account" done="Account added.">
@@ -79,7 +83,7 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
             </FormDialog>
             {view.length >= 2 ? (
               <FormDialog trigger="Move money" title="Move money" sub="Counts as a transfer, not income or an expense" icon="⇄" color="#7A3FB8" action={moveMoney} submitLabel="Move money" done="Money moved.">
-                <MoveFields accounts={view.map((v) => ({ id: v.id, name: v.name, kind: v.kind, color: v.color, balance: v.balance, statement: statementOf(v.id) }))} />
+                <MoveFields accounts={moveAccounts} />
               </FormDialog>
             ) : null}
           </div>
@@ -89,7 +93,9 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
           <div className="v-row v-sp v-wrap">
             <div>
               <div className="v-lbl">What I have right now</div>
-              <div className="v-big v-xl num">{formatPesos(owned(view))}</div>
+              <HeroAmount>
+                <div className="v-big v-xl num">{formatPesos(owned(view))}</div>
+              </HeroAmount>
             </div>
             <div className="v-row v-wrap" style={{ gap: 8 }}>
               <span className="v-pill">Spending <Money value={owned(spending)} /></span>
@@ -104,7 +110,8 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
         ) : (
           <AccountsBoard
             initial={selected?.id ?? null}
-            items={view.map((v) => ({ id: v.id, kind: v.kind, fund: !!v.fund, name: v.name, color: v.color, face: <CardFace v={v} />, panel: <Panel selected={v} qrUrl={qrUrls[v.id] ?? null} /> }))}
+            linked={view.some((v) => v.id === selectedParam)}
+            items={view.map((v) => ({ id: v.id, kind: v.kind, fund: !!v.fund, name: v.name, color: v.color, face: <CardFace v={v} />, panel: <Panel selected={v} qrUrl={qrUrls[v.id] ?? null} accounts={moveAccounts} /> }))}
           />
         )}
       </div>
@@ -132,63 +139,109 @@ function CardFace({ v }: { v: View }) {
 }
 
 
-/** One account's detail panel: the sum that proves its balance, reconcile, edit and the receive QR. */
-function Panel({ selected, qrUrl }: { selected: View; qrUrl: string | null }) {
+/** One account's details: the balance and the sum behind it, what to do with it, recent activity, edit and the receive QR. */
+function Panel({ selected, qrUrl, accounts }: { selected: View; qrUrl: string | null; accounts: MoveAccount[] }) {
+  const limit = selected.credit_limit === null ? null : money(selected.credit_limit);
+  const card = cardView(selected.kind, selected.balance, limit);
+  const since = sinceCheck(selected.own, selected.latest?.as_of ?? null);
+  const checked = selected.latest ? shortDate(isoDate(manilaDate(selected.latest.as_of))) : null;
+  const used = card.owed && limit ? Math.floor((card.figure * 100) / limit) : null;
+  const kind = `${KIND_NAME[selected.kind] ?? selected.kind}${selected.last4 ? ` ·· ${selected.last4}` : ""}`;
+  // A card is shown as what you owe, so its amounts are turned around (and a zero stays a plain zero).
+  const turn = (amount: MoneyValue) => money(card.flip(amount) || 0);
+  const proof = (
+    <div className="v-calc">
+      <div className="v-r"><span className="v-muted">{checked ? `Confirmed ${checked}` : "No balance set yet"}</span><Money value={turn(money(selected.latest?.amount ?? 0))} /></div>
+      <div className="v-r"><span className="v-muted">{card.owed ? "Charged since" : "Money out since"}</span><Money value={turn(since.out)} /></div>
+      <div className="v-r"><span className="v-muted">{card.owed ? "Paid since" : "Money in since"}</span><Money value={turn(since.in)} /></div>
+      {since.pending !== null ? <div className="v-r v-warnt"><span>Pending, not counted yet</span><Money value={turn(since.pending)} signed /></div> : null}
+    </div>
+  );
+  const reconcile = (trigger: string, className: string) => (
+    <FormDialog trigger={trigger} triggerClassName={className} title={`Reconcile ${selected.name}`} sub={`${kind}${checked ? ` · last confirmed ${checked}` : ""}`} color={selected.color} action={reconcileAccount} submitLabel="Save balance" done="Balance saved.">
+      <input type="hidden" name="account" value={selected.id} />
+      <ReconcileFields credit={card.owed} app={card.figure}>{proof}</ReconcileFields>
+    </FormDialog>
+  );
+
   return (
-              <aside className="v-card v-detail" aria-label="Account details">
-                <div className="v-row">
-                  <span className="v-av" style={{ background: selected.color }} aria-hidden="true">{selected.name[0]}</span>
-                  <div className="v-grow">
-                    <h2>{selected.name}</h2>
-                    <div className="v-xs v-muted">{selected.kind}{selected.last4 ? ` ·· ${selected.last4}` : ""}</div>
-                  </div>
-                  <b className="v-disp" style={{ fontSize: 20 }}><Money value={selected.kind === "credit" ? creditOwed(selected.balance) : selected.balance} />{selected.kind === "credit" ? " owed" : ""}</b>
-                </div>
+    <>
+      <div className="v-ahead">
+        <span className="v-av" style={{ background: selected.color }} aria-hidden="true">{selected.name[0]}</span>
+        <div className="v-grow">
+          <h2>{selected.name}</h2>
+          <div className="v-xs v-muted">{kind}{selected.fund ? ` · linked to ${selected.fund} fund` : ""}</div>
+        </div>
+        <FormDialog trigger="Edit account" triggerClassName="v-btn v-sm" title={`Edit ${selected.name}`} sub={kind} icon="✎" color={selected.color} action={editAccount} submitLabel="Save" done="Account saved.">
+          <AccountFields colors={ACCOUNT_COLORS} account={{ id: selected.id, name: selected.name, kind: selected.kind, institution: selected.institution, last4: selected.last4, color: selected.color, figure: card.owed ? `${formatPesos(card.figure)} owed` : formatPesos(card.figure) }} />
+        </FormDialog>
+      </div>
 
-                <Calc v={selected} />
+      <div className="v-abal">
+        <div className="v-lbl">{card.word.now}</div>
+        <div className="v-abig"><Money value={card.figure} /></div>
+        {!card.owed ? proof : (
+          <>
+            {used !== null ? (
+              <>
+                <div className="v-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, used)}%` }} /></div>
+                <div className="v-xs v-muted">{used}% of <Money value={limit!} /> · <Money value={card.available!} /> available</div>
+              </>
+            ) : null}
+            {since.pending !== null ? <div className="v-xs v-warnt">Pending, not counted yet: <Money value={turn(since.pending)} signed /></div> : null}
+          </>
+        )}
+      </div>
 
-                {selected.kind === "credit" ? (
-                  <Link className="v-btn v-pri" href={`/accounts/${selected.id}`} style={{ width: "100%", marginBottom: 10 }}>Billing, payments and card settings →</Link>
-                ) : null}
+      <div className="v-abtns">
+        {card.owed ? (
+          <>
+            {accounts.some((a) => a.kind !== "credit") ? <Link className="v-btn v-sm v-pri" href={`/accounts/${selected.id}?pay=1`}>Record a payment</Link> : null}
+            <Link className="v-btn v-sm" href={`/accounts/${selected.id}`}>Billing periods</Link>
+            {reconcile("Reconcile", "v-btn v-sm")}
+          </>
+        ) : (
+          <>
+            {reconcile("Reconcile with real balance", "v-btn v-sm v-pri")}
+            {accounts.length >= 2 ? (
+              <FormDialog trigger="Move money" triggerClassName="v-btn v-sm" title="Move money" sub="Counts as a transfer, not income or an expense" icon="⇄" color="#7A3FB8" action={moveMoney} submitLabel="Move money" done="Money moved.">
+                <MoveFields accounts={accounts} initialFrom={selected.id} />
+              </FormDialog>
+            ) : null}
+          </>
+        )}
+      </div>
 
-                <div className="v-row v-wrap" style={{ gap: 8, marginBottom: 14 }}>
-                  <FormDialog trigger="Reconcile with real balance" triggerClassName="v-btn v-sm" title={`Reconcile ${selected.name}`} sub={`${selected.kind}${selected.latest ? ` · last confirmed ${shortDate(isoDate(manilaDate(selected.latest.as_of)))}` : ""}`} color={selected.color} action={reconcileAccount} submitLabel="Save balance" done="Balance saved.">
-                    <input type="hidden" name="account" value={selected.id} />
-                    <ReconcileFields credit={selected.kind === "credit"} app={selected.kind === "credit" ? creditOwed(selected.balance) : selected.balance}>
-                      <Calc v={selected} />
-                    </ReconcileFields>
-                  </FormDialog>
-                  <FormDialog trigger="Edit account" triggerClassName="v-btn v-sm" title={`Edit ${selected.name}`} sub={selected.kind} icon="✎" color={selected.color} action={editAccount} submitLabel="Save" done="Account saved.">
-                    <AccountFields colors={ACCOUNT_COLORS} account={{ id: selected.id, name: selected.name, kind: selected.kind, institution: selected.institution, last4: selected.last4, color: selected.color, figure: selected.kind === "credit" ? `${formatPesos(creditOwed(selected.balance))} owed` : formatPesos(selected.balance) }} />
-                  </FormDialog>
-                  {selected.fund ?<span className="v-pill v-ok">Linked to {selected.fund} fund</span> : null}
-                </div>
+      <ActivityList
+        since={checked}
+        rows={since.rows.map((t) => ({ id: t.id, date: shortDate(isoDate(manilaDate(t.occurred_at))), label: t.merchant ?? (t.kind === "transfer" ? "Transfer" : "Transaction"), amount: t.amount }))}
+      />
 
-                <div className="v-qrbox">
-                  {qrUrl ? (
-                    <div className="v-qrimg">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={qrUrl} alt={`Receive QR for ${selected.name}`} />
-                    </div>
-                  ) : null}
-                  <div>
-                    <b>Receive QR</b>
-                    <div className="v-xs v-muted" style={{ margin: "2px 0 8px" }}>
-                      {qrUrl ? "Saved so you can show it when someone pays you. Only the receive QR, never a card number." : selected.fund ? "Fund accounts rarely take payments, so no QR needed." : "Nothing saved yet. PNG, JPEG or WebP, up to 1 MB."}
-                    </div>
-                    <div className="v-row v-wrap" style={{ gap: 8 }}>
-                      {qrUrl ? (
-                        <QrViewer url={qrUrl} caption={selected.name}>
-                          <QrUpload account={selected} trigger="Replace" />
-                          <RemoveQr account={selected.id} name={selected.name} action={removeQr} />
-                        </QrViewer>
-                      ) : null}
-                      <QrUpload account={selected} trigger={qrUrl ? "Replace" : "Add a QR image"} />
-                      {qrUrl ? <RemoveQr account={selected.id} name={selected.name} action={removeQr} /> : null}
-                    </div>
-                  </div>
-                </div>
-              </aside>
+      <div className="v-aline">
+        {qrUrl ? (
+          <div className="v-qrimg">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={qrUrl} alt={`Receive QR for ${selected.name}`} />
+          </div>
+        ) : null}
+        <div className="v-grow">
+          <b>Receive QR</b>
+          <div className="v-xs v-muted">
+            {qrUrl ? "Saved so you can show it when someone pays you. Only the receive QR, never a card number." : selected.fund ? "Fund accounts rarely take payments, so no QR needed." : "Nothing saved yet. PNG, JPEG or WebP, up to 1 MB."}
+          </div>
+        </div>
+        <div className="v-row v-wrap" style={{ gap: 8 }}>
+          {qrUrl ? (
+            <QrViewer url={qrUrl} caption={selected.name}>
+              <QrUpload account={selected} trigger="Replace" />
+              <RemoveQr account={selected.id} name={selected.name} action={removeQr} />
+            </QrViewer>
+          ) : null}
+          <QrUpload account={selected} trigger={qrUrl ? "Replace" : "Add a QR image"} />
+          {qrUrl ? <RemoveQr account={selected.id} name={selected.name} action={removeQr} /> : null}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -197,30 +250,5 @@ function QrUpload({ account, trigger }: { account: View; trigger: string }) {
     <FormDialog trigger={trigger} triggerClassName="v-btn v-sm" title="Receive QR" sub={account.name} icon="▦" color="#0F7A95" action={uploadQr} submitLabel="Upload" done="QR image saved." progress="Uploading the image…">
       <QrDrop account={account.id} />
     </FormDialog>
-  );
-}
-
-/** "The sum that proves it":last confirmed balance, confirmed transactions after it, the balance now, and pending rows not counted. */
-function Calc({ v }: { v: View }) {
-  const card = cardView(v.kind, v.balance);
-  const after = v.latest ? v.own.filter((t) => t.status === "confirmed" && Date.parse(t.occurred_at) > Date.parse(v.latest!.as_of)) : [];
-  const pending = v.own.filter((t) => t.status === "pending");
-  return (
-    <div className="v-calc">
-      <div className="v-r">
-        <span className="v-muted">{card.word.last}{v.latest ? ` · ${shortDate(isoDate(manilaDate(v.latest.as_of)))}` : ""}</span>
-        <Money value={card.flip(money(v.latest?.amount ?? 0))} />
-      </div>
-      {after.map((t) => (
-        <div className="v-r" key={t.id}>
-          <span>{t.merchant ?? (t.kind === "transfer" ? "Transfer" : "Transaction")} <span className="v-xs v-muted">{shortDate(isoDate(manilaDate(t.occurred_at)))}</span></span>
-          <Money value={card.flip(money(t.amount))} signed />
-        </div>
-      ))}
-      <div className="v-r v-t"><span>{card.word.now}</span><Money value={card.flip(v.balance)} /></div>
-      {pending.length > 0 ? (
-        <div className="v-r v-warnt"><span>Pending, not counted yet</span><Money value={card.flip(sum(pending.map((t) => money(t.amount))))} signed /></div>
-      ) : null}
-    </div>
   );
 }

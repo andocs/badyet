@@ -38,10 +38,6 @@ export default async function Funds() {
   return (
     <main className="v-main">
       <div className="v-stack v-l">
-        <div>
-          <h1>Savings funds</h1>
-          <div className="v-lbl">Where the savings pool goes each month, first come first served.</div>
-        </div>
         <FundsManager funds={cards} accounts={d.budget.accounts} />
       </div>
     </main>

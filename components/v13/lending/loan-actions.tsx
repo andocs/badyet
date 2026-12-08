@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { paybackLoan, postponePayback, writeOff } from "@/app/(v13)/lending/actions";
 import type { IsoDate } from "@/lib/domain/dates";
-import { dueBadge, paybackAmount, paybackEffect, paybackInput, pesoText, promptDetail, receivedOptions, writeOffEffect } from "@/lib/lending/forms";
+import { paybackAmount, paybackEffect, paybackInput, pesoText, receivedOptions, writeOffEffect } from "@/lib/lending/forms";
 import type { PaybackChoice } from "@/lib/lending/load";
 import { dueChips, outstandingOf, type Loan } from "@/lib/lending/model";
 import { useToast } from "../feedback";
@@ -23,7 +23,7 @@ export interface PaybackContext {
 
 type Mode = "ask" | "full" | "part" | "postpone" | "off";
 
-/** Paid in full, part of it, or postponed (which needs a new date). Used by the Now card and the Lending page. */
+/** Paid in full, part of it, or postponed (which needs a new date). Used on the Lending page. */
 export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackContext; onDone?: () => void }) {
   const owed = outstandingOf(loan);
   const next = dueChips(ctx.today, ctx.paydays).find((c) => c.date > ctx.today)!.date;
@@ -123,20 +123,5 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
       ) : null}
       {error ? <p className="v-flag v-bad" role="alert" style={{ margin: 0 }}>{error}</p> : null}
     </div>
-  );
-}
-
-/** "Did Sam pay you back?": shown on Now from the expected day until you answer. */
-export function DueCard({ loan, ctx }: { loan: Loan; ctx: PaybackContext }) {
-  const badge = dueBadge(loan, ctx.today);
-  return (
-    <section className="v-card v-stack v-due" aria-label={`Payback due from ${loan.borrower}`} style={{ gap: 10 }}>
-      <div className="v-row v-sp v-wrap">
-        <h2>Did {loan.borrower} pay you back?</h2>
-        <span className="v-pill v-warn">{badge.text}</span>
-      </div>
-      <div className="v-sm">{promptDetail(loan)}</div>
-      <LoanActions loan={loan} ctx={ctx} />
-    </section>
   );
 }

@@ -42,6 +42,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const [ask, setAsk] = useState<{ options: ConfirmOptions; resolve: (ok: boolean) => void } | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(0);
+  const stack = useRef<HTMLDivElement>(null);
 
   const confirm = useCallback((options: ConfirmOptions) => new Promise<boolean>((resolve) => setAsk({ options, resolve })), []);
   const toast = useCallback((text: string, kind: "ok" | "bad" = "ok") => {
@@ -53,6 +54,14 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (ask && !dialog.current?.open) dialog.current?.showModal();
   }, [ask]);
+
+  // A sheet or modal sits in the browser's top layer, so the messages have to be put there too, above whatever opened last.
+  useEffect(() => {
+    const el = stack.current;
+    if (!el?.showPopover) return;
+    if (el.matches(":popover-open")) el.hidePopover();
+    if (toasts.length) el.showPopover();
+  }, [toasts]);
 
   const answer = (ok: boolean) => {
     ask?.resolve(ok);
@@ -83,7 +92,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
       </dialog>
-      <div className="v-toasts" role="status" aria-live="polite">
+      <div ref={stack} popover="manual" className="v-toasts" role="status" aria-live="polite">
         {toasts.map((t) => <div key={t.id} className={`v-toast ${t.kind === "bad" ? "v-bad" : ""}`}>{t.text}</div>)}
       </div>
     </FeedbackCtx.Provider>

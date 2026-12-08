@@ -15,6 +15,7 @@ import { LendFields, newDraft, type LendContext, type LendDraft } from "./fields
 import { LoanActions, type PaybackContext } from "./loan-actions";
 import { Pick } from "../pick";
 import { DatePicker } from "../pickers";
+import { SectionHead } from "../section-head";
 
 /** Money lent by hand: cash, or something already recorded that the app did not file as a loan. */
 function LendForm({ ctx, accounts, outgoing, onClose }: { ctx: LendContext; accounts: { id: string; name: string }[]; outgoing: PaybackChoice[]; onClose: () => void }) {
@@ -89,8 +90,9 @@ export function LendingManager({ loans, lend, payback, outgoing, ready }: { loan
   const total = sum(open.map(outstandingOf));
   const due = dueLoans(loans, lend.today).length;
 
+  const head = (action?: React.ReactNode) => <SectionHead title="Debts" tab="/lending" description="Who owes you, and when." action={action} />;
   if (!ready) {
-    return <section className="v-card"><p className="v-xs v-muted" style={{ margin: 0 }}>Lending needs a database update first: apply supabase/migrations/20261230000000_lending.sql, then reload.</p></section>;
+    return <>{head()}<section className="v-card"><p className="v-xs v-muted" style={{ margin: 0 }}>Lending needs a database update first: apply supabase/migrations/20261230000000_lending.sql, then reload.</p></section></>;
   }
 
   const show = (id: string) => { setShownId(id); setError(null); };
@@ -127,13 +129,12 @@ export function LendingManager({ loans, lend, payback, outgoing, ready }: { loan
   };
 
   return (
+    <>
+    {head(<button type="button" className="v-btn v-pri" aria-expanded={adding} onClick={() => setAdding(!adding)}>+ Lend money</button>)}
     <div className="v-lend2">
       <div className="v-stack">
         <section className="v-card v-stack" style={{ gap: 4 }}>
-          <div className="v-row v-sp v-wrap">
-            <h2>Owed to you</h2>
-            <button type="button" className="v-btn v-sm v-pri" aria-expanded={adding} onClick={() => setAdding(!adding)}>+ Lend money</button>
-          </div>
+          <h2>Owed to you</h2>
           <div className="v-big v-num" style={{ fontSize: 30 }}><Money value={total} /></div>
           <div className="v-xs v-muted">
             {open.length === 0 ? "Nothing is out right now." : `${open.length} loan${open.length === 1 ? "" : "s"}${due ? ` · ${due} due` : ""}.`} Use + Lend money for cash, or anything the app did not catch.
@@ -165,5 +166,6 @@ export function LendingManager({ loans, lend, payback, outgoing, ready }: { loan
         </section>
       ) : null}
     </div>
+    </>
   );
 }

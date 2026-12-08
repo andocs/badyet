@@ -11,10 +11,6 @@ export default async function Lending() {
   return (
     <main className="v-main">
       <div className="v-stack v-l">
-        <div>
-          <h1>Lending</h1>
-          <div className="v-lbl">Who owes you, when it is due, and where it came from.</div>
-        </div>
         <LendingManager loans={d.loans} lend={d.lend} payback={d.payback} outgoing={d.outgoing} ready={d.ready} />
       </div>
     </main>

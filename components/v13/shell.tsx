@@ -20,11 +20,9 @@ export function V13Shell({ children, pending, accounts, categories }: { children
     { label: "Salary and tax", icon: "salary", href: "/pay" },
     { label: "Budget", icon: "budget", href: "/budget", also: ["/subscriptions"] },
     { label: "Pay checklist", icon: "check", href: "/pay-checklist" },
-    { label: "Loans", icon: "wallet", href: "/installments" },
+    { label: "Debts", icon: "wallet", href: "/installments", also: ["/lending"] },
     { label: "Bonuses", icon: "gift", href: "/bonuses" },
-    { label: "Funds", icon: "fund", href: "/funds" },
-    { label: "Forecast", icon: "forecast", href: "/forecast" },
-    { label: "Lending", icon: "wallet", href: "/lending" },
+    { label: "Savings", icon: "fund", href: "/funds", also: ["/forecast"] },
   ];
   return (
     <div className="v13">

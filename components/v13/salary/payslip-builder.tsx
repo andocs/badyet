@@ -33,7 +33,7 @@ const MOVABLE = new Set(["sss", "philhealth", "pagibig", "penboost", "custom"]);
  * The payslip builder: both cutoffs side by side for a month. Edit the layout (split of base and tax, where each deduction sits, your own
  * lines, amounts) and watch the take-home change; save it to apply from that month on. Allowances sit where their own setting says.
  */
-export function PayslipBuilder({ input, paydays, month, months }: { input: SalaryInput; paydays: { first: number; second: number }; month: YearMonth; months: { value: YearMonth; label: string }[] }) {
+export function PayslipBuilder({ input, paydays, month, months, children }: { input: SalaryInput; paydays: { first: number; second: number }; month: YearMonth; months: { value: YearMonth; label: string }[]; /** Cards shown under the Summary, in the right column. */ children?: React.ReactNode }) {
   const [drafts, setDrafts] = useState<Drafts>(() => fresh(input.templates, month));
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -203,13 +203,16 @@ export function PayslipBuilder({ input, paydays, month, months }: { input: Salar
             <Slip key={c} cutoff={c} slip={pay[c]} payday={paydays[c]} drafts={drafts[c]} salary={salary} onAllowance={changeAllowance} onChange={(k, ch) => update(c, k, ch)} onMove={(k) => move(c, k)} onRemove={(k) => remove(c, k)} onAdd={(spec) => add(c, spec)} onRemoveEdit={(source, label, savedOn) => removeEdit(savedOn ?? c, source, label)} />
           ))}
         </div>
-        <aside className="v-card v-pbsum2" aria-labelledby="pbs">
-          <h2 id="pbs">Summary</h2>
-          <div className="v-ln"><span>Total earnings</span><b className="v-num"><Money value={total("earning")} /></b></div>
-          <div className="v-ln"><span>Total deductions</span><b className="v-num"><Money value={total("deduction")} /></b></div>
-          <div className="v-pbtake"><span className="v-lbl">Take-home pay</span><b className="v-num"><Money value={pay.takeHome} /></b></div>
-          <p className="v-xs v-muted" style={{ margin: 0 }}>&quot;Save from this month on&quot; applies this layout to both cutoffs from this month on. &quot;This month only&quot; saves just the amounts you changed, for this month.</p>
-        </aside>
+        <div className="v-stack v-pbside">
+          <aside className="v-card v-pbsum2" aria-labelledby="pbs">
+            <h2 id="pbs">Summary</h2>
+            <div className="v-ln"><span>Total earnings</span><b className="v-num"><Money value={total("earning")} /></b></div>
+            <div className="v-ln"><span>Total deductions</span><b className="v-num"><Money value={total("deduction")} /></b></div>
+            <div className="v-pbtake"><span className="v-lbl">Take-home pay</span><b className="v-num"><Money value={pay.takeHome} /></b></div>
+            <p className="v-xs v-muted" style={{ margin: 0 }}>&quot;Save from this month on&quot; applies this layout to both cutoffs from this month on. &quot;This month only&quot; saves just the amounts you changed, for this month.</p>
+          </aside>
+          {children}
+        </div>
       </div>
 
       <details className="v-card">
@@ -223,15 +226,15 @@ export function PayslipBuilder({ input, paydays, month, months }: { input: Salar
                 <b><Money value={money((w.taxable * 24) as number)} /></b>
               </div>
               <div className="v-scrollx">
-                <table className="v-br">
+                <table className="v-br v-stacktable">
                   <thead><tr><th>Bracket</th><th>Amount in it</th><th>Rate</th><th>Tax</th></tr></thead>
                   <tbody>
                     {w.steps.map((st) => (
                       <tr key={st.lower} className={st.hit ? "v-hit" : ""} style={st.amountIn === 0 ? { color: "var(--muted)" } : undefined}>
-                        <td>{fmt(st.lower)} to {st.upper === null ? "and above" : fmt(st.upper)}</td>
-                        <td className="v-num">{st.amountIn === 0 ? "—" : <Money value={st.amountIn} />}</td>
-                        <td className="v-num">{st.rateBp / 100}%</td>
-                        <td className="v-num">{st.amountIn === 0 ? "—" : <Money value={st.tax} />}</td>
+                        <td data-label="Bracket">{fmt(st.lower)} to {st.upper === null ? "and above" : fmt(st.upper)}</td>
+                        <td data-label="Amount in it" className="v-num">{st.amountIn === 0 ? "—" : <Money value={st.amountIn} />}</td>
+                        <td data-label="Rate" className="v-num">{st.rateBp / 100}%</td>
+                        <td data-label="Tax" className="v-num">{st.amountIn === 0 ? "—" : <Money value={st.tax} />}</td>
                       </tr>
                     ))}
                   </tbody>
