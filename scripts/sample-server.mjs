@@ -14,6 +14,9 @@ const day = (back, hour = 12) => {
   return d.toISOString();
 };
 const ymd = (back) => day(back).slice(0, 10);
+/** How long every read waits, so the capture can photograph loading states. */
+export const sample = { delayMs: 0 };
+
 const monthStart = (offset) => {
   const d = new Date();
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + offset, 1)).toISOString().slice(0, 10);
@@ -79,11 +82,19 @@ function fixtures() {
     accounts, balance_anchors, category_groups, categories, budget_lines_v2, transactions,
     user_settings: [{ user_id: USER.id, first_payday_day: 10, second_payday_day: 25, office_days: [1, 2], rto_amount: 30_000, gmail_alert_check: true, pay_account_id: payroll, now_categories: null }],
     salary_events: [{ id: id(500), effective_month: monthStart(-12), kind: "start", pct_bp: null, new_base: 6_000_000, allowance_id: null, one_off_amount: null, one_off_taxable: false, status: "confirmed", title: "Analyst", grade: null, note: null }],
-    pay_settings: [], plan_assumptions: [],
+    pay_settings: [{ sss_override: null, philhealth_override: null, pagibig_override: null, tax_override_first: null, tax_override_second: null, other_deduction: 0, savings_plan_bp: 600, savings_plan_amount: null, savings_plan_fund_id: id(802) }],
+    plan_assumptions: [],
+    funds: [["Emergency", "cap", 30_000_000, "#12987A"], ["Travel", "cap", 8_000_000, "#4A7FE8"], ["Payroll plan", "cap", null, "#9A6BE0"]]
+      .map(([name, rule, target, color], i) => ({ id: id(800 + i), name, color, priority: i + 1, rule, target, tranches: null, max_per_month: null, fixed_amount: null, reset_month: null, linked_account_id: i === 0 ? nest : null, share_bp: null, start_balance: i === 0 ? null : 1_500_000, archived_at: null })),
+    allowances: [{ id: id(850), payslip_cutoff: "second", name: "Internet", amount: 150_000, frequency: "monthly", pay_month: null, taxable: false, starts_on: monthStart(-10), ends_on: null }],
+    bonus_rules: [{ id: id(860), payslip_cutoff: "first", recurrence: "yearly", kind: "thirteenth", name: "13th month", pay_month: 12, once_on: null, formula: "base_multiple", base_multiple_bp: 10_000, eligible_amount: null, component_num: null, fixed_amount: null, de_minimis: 0, archived_at: null }],
     installment_plans: [
       ["Phone", "card", 3_000_000, 12, -6, card], ["Laptop", "card", 1_100_000, 10, -4, card], ["Car", "loan", 11_400_000, 24, -8, payroll],
     ].map(([name, kind, price, term_count, start, account_id], i) => ({ id: id(600 + i), name, kind, price, down_payment: 0, term_count, rate_bp: kind === "loan" ? 600 : 0, first_due_on: monthStart(start), cutoff: i === 1 ? "second" : "first", account_id, created_at: day(200) })),
-    loans: [{ id: id(700), borrower: "Ana", amount: 100_000, lent_on: ymd(6), due_on: ymd(-6), from_kind: "none", from_ref: null, from_name: null, account_id: pocket, txn_id: lent.id, txn_added: false, note: null }],
+    loans: [
+      { id: id(700), borrower: "Ana", amount: 100_000, lent_on: ymd(6), due_on: ymd(-6), from_kind: "none", from_ref: null, from_name: null, account_id: pocket, txn_id: lent.id, txn_added: false, note: null },
+      { id: id(701), borrower: "Ben", amount: 45_000, lent_on: ymd(12), due_on: ymd(1), from_kind: "none", from_ref: null, from_name: null, account_id: sprout, txn_id: null, txn_added: false, note: null },
+    ],
     loan_events: [],
   };
 }
@@ -152,6 +163,7 @@ export function startSampleServer(port) {
       return;
     }
 
+    const answer = () => {
     let rows = selected();
     const order = url.searchParams.get("order");
     if (order) {
@@ -172,6 +184,9 @@ export function startSampleServer(port) {
       return rows.length === 1 ? send(200, rows[0], range) : send(406, { code: "PGRST116", message: "no single row", details: `Results contain ${rows.length} rows` });
     }
     return send(200, req.method === "HEAD" ? undefined : rows, range);
+    };
+    if (sample.delayMs) setTimeout(answer, sample.delayMs);
+    else answer();
   });
   return new Promise((resolve) => server.listen(port, () => resolve(server)));
 }

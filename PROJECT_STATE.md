@@ -11,8 +11,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** released rev-78..84
 - **Gate:** none
-- **Next action:** User runs two migrations, reopens the phone app, reports anything off
-- **User to-do now:** Run migrations 20261231000400 and 20261231000500 in Supabase; reopen the phone app twice
+- **Next action:** User reopens the phone app and reports anything off
+- **User to-do now:** Reopen the phone app twice; check split maths against a real receipt
 
 ## 3. Execution log
 
@@ -57,6 +57,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 16:14 | rev-83 | User approved running without gates: finish all revisions, merge, publish, delete revision branches | -
 - 2026-12-08 16:31 | rev-83 | Loans, History, card billing/settings, reminders; new splitter engine; sample-data screenshot inventory docs/ui/inventory (52 pictures, no page errors); all checks pass; migration 20261231000500_card_reminders.sql to run | d9b93cd
 - 2026-12-08 19:32 | release | rev-78..84 merged to main (Vercel production success), OTA preview group 8e2e0839; 15 revision branches deleted local and remote; money flows verified on sample data (split, itemised split, transfer, payback, refund, inbox confirm, loan add) | 2514dc2
+- 2026-12-08 20:55 | migrations | User ran 20261231000400 and 20261231000500 in Supabase | -
+- 2026-12-08 22:26 | ui-inventory | 99 pictures including states, popups and flows; made-up data only | -
 
 ## 4. Open questions
 

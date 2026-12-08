@@ -8,14 +8,14 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
-import { SAMPLE_EMAIL, sessionCookie, startSampleServer } from "./sample-server.mjs";
+import { SAMPLE_EMAIL, sample, sessionCookie, startSampleServer, USER } from "./sample-server.mjs";
 
 const OUT = path.resolve("docs/ui/inventory");
 const API = 54399;
 const WEB = 3111;
 const origin = `http://localhost:${WEB}`;
 const SIZES = { desktop: { width: 1280, height: 900 }, phone: { width: 390, height: 844 } };
-const ROUTES = ["/", "/inbox", "/accounts", "/history", "/budget", "/pay", "/pay-checklist", "/installments", "/bonuses", "/funds", "/forecast", "/lending", "/rules", "/settings"];
+const ROUTES = ["/", "/inbox", "/accounts", "/history", "/budget", "/pay", "/pay-checklist", "/installments", "/bonuses", "/funds", "/forecast", "/lending", "/rules", "/settings", "/pay?tab=payslip", "/pay/new", "/setup", "/forecast/override"];
 const log = (m) => console.log(m);
 
 const server = await startSampleServer(API);
@@ -62,7 +62,7 @@ try {
       const res = await go(route);
       if (!res || res.status() >= 400) { problems.push(`${route}: status ${res?.status() ?? "no answer"}`); continue; }
       await closeReminder();
-      const file = `screens/${size}${route === "/" ? "-now" : route.replace(/\//g, "-")}.png`;
+      const file = `screens/${size}${route === "/" ? "-now" : route.replace(/\?tab=/, "-").replace(/\//g, "-")}.png`;
       if (await shot(file)) index.push([file, `${route} (${size})`]);
       log(file);
     }
@@ -108,6 +108,61 @@ try {
       log(`${file}: ${ok ? "ok" : "not found"}`);
     }
   }
+  /* States: things only seen after a click, a wait or on a certain day. */
+  const click = (locator) => locator.first().click({ timeout: 4000 });
+  const text = (t) => page.locator("button:visible", { hasText: t });
+  const dialog = () => open.last();
+  const card = "/accounts/10000000-0000-4000-8000-000000000006";
+  const quickAdd = async () => { await go("/"); await closeReminder(); await page.keyboard.press("n"); await dialog().waitFor(); await page.waitForTimeout(600); };
+  const saveExpense = () => click(page.locator("dialog[open] button:visible", { hasText: /save expense/i }));
+  const typeAmount = () => page.locator("dialog[open]").getByLabel(/amount/i).first().fill("250");
+  const patchSettings = (values) => fetch(`http://localhost:${API}/rest/v1/user_settings?user_id=eq.${USER.id}`, { method: "PATCH", body: JSON.stringify(values) });
+  // Each returns what to photograph: a locator, or nothing for the whole window.
+  const STATES = {
+    "reminders-list": async () => { await go("/"); await page.evaluate(() => localStorage.setItem("card-reminders", JSON.stringify({ popped: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()) }))); await go("/"); await click(page.locator(".v-bell")); },
+    "reminder-popup": async () => { await go("/"); await page.evaluate(() => localStorage.removeItem("card-reminders")); await go("/"); await dialog().waitFor(); return dialog(); },
+    "card-settings": async () => { await go(card); await closeReminder(); await click(text("Card settings")); return dialog(); },
+    "card-stack-open": async () => { await quickAdd(); await click(page.locator("dialog[open] .v-csbox button")); return dialog(); },
+    "lend-money": async () => { await go("/lending"); await click(text("Lend money")); },
+    "dropdown-open": async () => { await go("/lending"); await click(text("Lend money")); await page.waitForTimeout(500); await click(page.locator("main .v-pk:visible").first()); },
+    "new-fund": async () => { await go("/funds"); await click(text("New fund")); return (await open.count()) ? dialog() : undefined; },
+    "new-bonus": async () => { await go("/bonuses"); await click(text("+ Yearly")); return (await open.count()) ? dialog() : undefined; },
+    "new-rule": async () => { await go("/rules"); await click(text("New rule")); return (await open.count()) ? dialog() : undefined; },
+    "field-error": async () => { await quickAdd(); await saveExpense(); return dialog(); },
+    "confirm-delete": async () => { await go("/lending"); await click(page.getByRole("button", { name: /remove/i })); return dialog(); },
+    "more-menu": async () => { await go("/"); await closeReminder(); await click(page.getByRole("button", { name: "More" }).or(page.getByRole("link", { name: "More" }))); },
+    "loading-skeleton": async () => { await go("/"); await closeReminder(); sample.delayMs = 4000; await click(page.locator('a[href="/accounts"]:visible')); await page.waitForTimeout(900); },
+    "saving": async () => { await quickAdd(); await typeAmount(); sample.delayMs = 4000; await saveExpense(); await page.waitForTimeout(900); },
+    "toast-saved": async () => { await quickAdd(); await typeAmount(); await saveExpense(); await page.waitForTimeout(1500); },
+    "now-payday-prompt": async () => {
+      const today = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", day: "2-digit" }).format(new Date()));
+      // Yesterday was payday, so today is early in a new cutoff and the prompt asks.
+      const paid = today > 1 ? today - 1 : 28;
+      await patchSettings({ first_payday_day: paid, second_payday_day: paid > 14 ? paid - 14 : paid + 14 });
+      await go("/"); await closeReminder();
+    },
+  };
+  const slow = ["loading-skeleton", "saving"];
+  for (const [size, viewport] of Object.entries(SIZES)) {
+    await page.setViewportSize(viewport);
+    for (const [name, run] of Object.entries(STATES)) {
+      if (name === "more-menu" && size === "desktop") continue;
+      const file = `states/${size}-${name}.png`;
+      const ok = await run().then(async (target) => {
+        if (!slow.includes(name)) await page.waitForTimeout(500);
+        fs.mkdirSync(path.join(OUT, "states"), { recursive: true });
+        await (target ?? page).screenshot({ path: path.join(OUT, file), timeout: 15_000 });
+        return true;
+      }).catch((e) => e.message.split("\n")[0]);
+      sample.delayMs = 0;
+      if (ok === true) index.push([file, `${name} (${size})`]);
+      log(`${file}: ${ok === true ? "ok" : ok}`);
+    }
+    await patchSettings({ first_payday_day: 10, second_payday_day: 25 });
+  }
+  // The money-flow pictures are taken by scripts/ui-flows.mjs; list them here too.
+  const flows = path.join(OUT, "flows");
+  for (const f of fs.existsSync(flows) ? fs.readdirSync(flows).sort() : []) index.push([`flows/${f}`, `${f.replace(/\.png$/, "")} (desktop, from ui-flows)`]);
   await browser.close();
   fs.writeFileSync(path.join(OUT, "INDEX.md"), `# UI inventory, ${new Date().toISOString().slice(0, 10)}\nMade-up data only. The phone app cannot be captured this way.\n\n${index.map(([f, w]) => `- ${f}: ${w}`).join("\n")}\n`);
   log(`done: ${index.length} pictures`);
