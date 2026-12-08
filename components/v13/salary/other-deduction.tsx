@@ -84,7 +84,7 @@ export function OtherDeductionCard({ items, groups }: { items: OtherDeductionDra
       {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
       <div className="v-row" style={{ gap: 8 }}>
         <button type="button" className="v-btn" disabled={rows.length >= MAX_OTHER_DEDUCTIONS} onClick={() => setRows((r) => [...r, blank()])}>Add a deduction</button>
-        <button type="button" className="v-btn v-pri" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+        <button type="button" className="v-btn v-pri" disabled={busy} aria-busy={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
       </div>
     </section>
   );

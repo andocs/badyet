@@ -3,6 +3,8 @@ import "../v13-kit.css";
 import "../v13-cards.css";
 import "../v13-loans.css";
 import "../v13-history.css";
+import "../v13-quickadd.css";
+import "../v13-popups.css";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/v13/auto-refresh";
 import { NavProgress } from "@/components/v13/nav-progress";

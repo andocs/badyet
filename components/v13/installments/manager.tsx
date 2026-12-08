@@ -78,7 +78,7 @@ export function LoansManager({ plans, accounts, today, missing }: { plans: PlanR
     });
   };
   const remove = async (x: LoanView) => {
-    if (!(await ask({ title: `Delete ${x.plan.name}?`, message: "Its budget line goes with it. Spending already recorded stays.", confirmLabel: "Delete", danger: true }))) return;
+    if (!(await ask({ title: `Delete ${x.plan.name}?`, goes: "The loan and its budget line", stays: "Spending already recorded", confirmLabel: "Delete", danger: true }))) return;
     start(async () => {
       const r = await deletePlan(x.plan.id);
       if (r.error) setError(r.error);
@@ -122,7 +122,7 @@ export function LoansManager({ plans, accounts, today, missing }: { plans: PlanR
           {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
           <div className="v-row">
             <button type="button" className="v-btn v-pri v-grow" disabled={busy} onClick={() => open({ draft: draftOf(x.plan) })}>Edit loan</button>
-            <button type="button" className="v-btn" disabled={busy} onClick={() => remove(x)}>{busy ? "Deleting…" : "Delete"}</button>
+            <button type="button" className="v-btn" disabled={busy} aria-busy={busy} onClick={() => remove(x)}>{busy ? "Deleting…" : "Delete"}</button>
           </div>
         </div>
       </div>
@@ -132,7 +132,7 @@ export function LoansManager({ plans, accounts, today, missing }: { plans: PlanR
   const formView = (d: LoanDraft) => {
     const p = previewDraft(d, today);
     return (
-      <div className="v-qa">
+      <div className="v-qa" inert={busy}>
         <div className="v-loanbody">
           <div className="v-grab" aria-hidden="true" />
           <div className="v-row v-sp">
@@ -179,7 +179,7 @@ export function LoansManager({ plans, accounts, today, missing }: { plans: PlanR
         <div className="v-loanfoot">
           {p.ok ? <div className="v-xs v-muted"><b><Peso value={p.summary.payment} /> a month</b> from the {cutoffText(d.cutoff)}.</div> : null}
           {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
-          <button type="button" className="v-btn v-pri" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save loan"}</button>
+          <button type="button" className="v-btn v-pri" disabled={busy} aria-busy={busy} onClick={save}>{busy ? "Saving…" : error ? "Try again" : "Save loan"}</button>
         </div>
       </div>
     );

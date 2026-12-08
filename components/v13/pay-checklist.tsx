@@ -6,6 +6,7 @@ import { chooseWallet, choosePayAccount, sendRest, tickLine, undoTransfer, untic
 import type { ChecklistData } from "@/lib/bills/load";
 import { restOf, type ChecklistLineOut, type WalletOut } from "@/lib/bills/checklist";
 import { money } from "@/lib/domain/money";
+import { useToast } from "./feedback";
 import { V13Icon } from "./icons";
 import { Pick } from "./pick";
 import { Money } from "./money";
@@ -20,17 +21,25 @@ export function PayChecklistView({ data }: { data: Ready }) {
   const name = (id: string) => accounts.find((a) => a.id === id)?.name ?? "Account";
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
-  const run = (fn: () => Promise<{ error?: string }>) =>
+  const toast = useToast();
+  // The row or button that is running, so it shows its own spinner.
+  const [acting, setActing] = useState<string | null>(null);
+  const run: Run = (key, ok, fn) => {
+    setActing(key);
     start(async () => {
       setError(null);
       const r = await fn();
-      if (r.error) setError(r.error);
+      if (r.error) {
+        setError(r.error);
+        toast(r.error, "bad");
+      } else toast(ok);
     });
+  };
 
   const tick = (l: ChecklistLineOut) => {
     if (!payrollId) return setError("Pick the account your pay lands in first.");
-    if (l.how === "ticked" && l.txnId) return run(() => untickLine(l.txnId!));
-    if (!l.sent) run(() => tickLine({ lineId: l.id, from: payrollId, amount: (l.amount / 100).toFixed(2) }));
+    if (l.how === "ticked" && l.txnId) return run(l.id, `${l.name}: unticked.`, () => untickLine(l.txnId!));
+    if (!l.sent) run(l.id, `${l.name}: sent.`, () => tickLine({ lineId: l.id, from: payrollId, amount: (l.amount / 100).toFixed(2) }));
   };
   const pct = checklist.total > 0 ? Math.round((checklist.sent / checklist.total) * 100) : 0;
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -58,7 +67,7 @@ export function PayChecklistView({ data }: { data: Ready }) {
           <div style={{ minWidth: 240 }}>
             <div className="v-lab">Send from</div>
             <div style={{ marginTop: 6 }}>
-              <Pick label="Send from" value={payrollId} placeholder="Pick the account your pay lands in" options={accountOptions} disabled={busy} onChange={(id) => run(() => choosePayAccount(id))} />
+              <Pick label="Send from" value={payrollId} placeholder="Pick the account your pay lands in" options={accountOptions} disabled={busy} onChange={(id) => run("from", "Send-from account saved.", () => choosePayAccount(id))} />
             </div>
           </div>
           <div style={{ flex: 1, minWidth: 240 }}>
@@ -74,7 +83,7 @@ export function PayChecklistView({ data }: { data: Ready }) {
         <div className="v-note">No budget line has a wallet yet. Pick a wallet for a line below and it shows up here.</div>
       ) : (
         <div className="v-ckgrid">
-          {checklist.wallets.map((w) => <WalletCard key={w.walletId} w={w} name={name(w.walletId)} payrollId={payrollId} busy={busy} onTick={tick} run={run} />)}
+          {checklist.wallets.map((w) => <WalletCard key={w.walletId} w={w} name={name(w.walletId)} payrollId={payrollId} busy={busy} acting={busy ? acting : null} onTick={tick} run={run} />)}
         </div>
       )}
 
@@ -87,7 +96,7 @@ export function PayChecklistView({ data }: { data: Ready }) {
               <span className="v-grow">{l.name}</span>
               <span className="v-num"><Money value={l.amount} /></span>
               <div style={{ width: 200 }}>
-                <Pick label={`Wallet for ${l.name}`} value={null} placeholder="Pick a wallet" options={accountOptions} disabled={busy} onChange={(id) => run(() => chooseWallet(l.id, id))} />
+                <Pick label={`Wallet for ${l.name}`} value={null} placeholder="Pick a wallet" options={accountOptions} disabled={busy} onChange={(id) => run(l.id, "Wallet saved.", () => chooseWallet(l.id, id))} />
               </div>
             </div>
           ))}
@@ -97,7 +106,9 @@ export function PayChecklistView({ data }: { data: Ready }) {
   );
 }
 
-function WalletCard({ w, name, payrollId, busy, onTick, run }: { w: WalletOut; name: string; payrollId: string | null; busy: boolean; onTick: (l: ChecklistLineOut) => void; run: (fn: () => Promise<{ error?: string }>) => void }) {
+type Run = (key: string, ok: string, fn: () => Promise<{ error?: string }>) => void;
+
+function WalletCard({ w, name, payrollId, busy, acting, onTick, run }: { w: WalletOut; name: string; payrollId: string | null; busy: boolean; acting: string | null; onTick: (l: ChecklistLineOut) => void; run: Run }) {
   const pct = w.total > 0 ? Math.round((w.sent / w.total) * 100) : 0;
   const isPayroll = w.walletId === payrollId;
   const rest = restOf(w);
@@ -108,7 +119,7 @@ function WalletCard({ w, name, payrollId, busy, onTick, run }: { w: WalletOut; n
       <div className="v-row v-sp v-wrap">
         <span className="v-xs v-muted">{sentCount} of {w.lines.length} sent · <Money value={w.sent} /> of <Money value={w.total} /></span>
         {!isPayroll && rest.amount > 0 ? (
-          <button type="button" className={`v-btn v-sm ${w.sent === 0 ? "v-pri" : ""}`} disabled={busy || !payrollId} onClick={() => run(() => sendRest({ from: payrollId!, to: w.walletId, amount: rest.amount }))}>
+          <button type="button" className={`v-btn v-sm ${w.sent === 0 ? "v-pri" : ""}`} disabled={busy || !payrollId} aria-busy={acting === w.walletId} onClick={() => run(w.walletId, `Sent to ${name}.`, () => sendRest({ from: payrollId!, to: w.walletId, amount: rest.amount }))}>
             {w.sent === 0 ? "Send all " : "Send the rest "}<Money value={rest.amount} />
           </button>
         ) : null}
@@ -116,10 +127,10 @@ function WalletCard({ w, name, payrollId, busy, onTick, run }: { w: WalletOut; n
       <div className="v-bar" role="img" aria-label={`${name}: ${pct} percent sent`}><i style={{ width: `${pct}%` }} /></div>
       <div>
         {w.lines.map((l) => (
-          <div key={l.id} className={`v-ckl ${l.sent ? "v-dn" : ""}`}>
+          <div key={l.id} className={`v-ckl ${l.sent ? "v-dn" : ""} ${acting === l.id ? "v-busy" : ""}`}>
             <button type="button" className="v-ckb" aria-pressed={l.sent} disabled={busy || (l.sent && l.how !== "ticked")} onClick={() => onTick(l)}
               aria-label={l.sent ? `${l.name}: ${HOW[l.how ?? "ticked"]}${l.how === "ticked" ? ". Tap to undo" : ""}` : `Mark ${l.name} sent`} title={l.sent ? HOW[l.how ?? "ticked"] : undefined}>
-              <V13Icon name="check" />
+              {acting === l.id ? <span className="v-spin" aria-hidden="true" /> : <V13Icon name="check" />}
             </button>
             <span className="v-grow v-ckn">{l.name}{l.reimbursed ? <span className="v-pill v-warn" style={{ marginLeft: 8 }}>reimbursed later</span> : null}{l.pending ? <span className="v-pill v-est" style={{ marginLeft: 8 }}>confirm in Inbox</span> : null}</span>
             <span className="v-num"><Money value={l.amount} /></span>
@@ -130,7 +141,7 @@ function WalletCard({ w, name, payrollId, busy, onTick, run }: { w: WalletOut; n
       {w.lumps.map((t) => (
         <div key={t.id} className="v-row v-sp v-xs">
           <span className="v-muted">Transfer <Money value={t.amount} />{t.pending ? " (waiting in Inbox)" : ""}</span>
-          <button type="button" className="v-btn v-sm v-ghost" disabled={busy} onClick={() => run(() => undoTransfer(t.id))}>Undo</button>
+          <button type="button" className="v-btn v-sm v-ghost" disabled={busy} aria-busy={acting === t.id} onClick={() => run(t.id, "Transfer undone.", () => undoTransfer(t.id))}>Undo</button>
         </div>
       ))}
     </section>

@@ -68,7 +68,7 @@ export function SavingsPlanCard({ plan, funds, base }: { plan: { bp: number; amo
         </div>
       ) : null}
       {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
-      <div className="v-row"><button type="button" className="v-btn v-pri" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save savings plan"}</button></div>
+      <div className="v-row"><button type="button" className="v-btn v-pri" disabled={busy} aria-busy={busy} onClick={save}>{busy ? "Saving…" : "Save savings plan"}</button></div>
     </section>
   );
 }

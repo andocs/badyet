@@ -15,6 +15,7 @@ import { loadFundCards, type FundOption } from '@/lib/funds/cards';
 import { LineSheet, blankDraft, draftOf, type Draft } from '~/components/LineSheet';
 import { money } from '@/lib/domain/money';
 import { BudgetSide } from '~/components/BudgetSide';
+import { useToast } from '~/components/Toast';
 import { Amount, Body, Card, Chip, Label, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
@@ -151,6 +152,7 @@ function Board({ reimbursements, onMark, moved, groups, data, payroll, cut, onEd
 export default function Budget() {
   const c = useTheme();
   const { hide } = useHide();
+  const toast = useToast();
   const { data, error, refreshing, reload } = useLoad(async () => {
     const [budget, fundCards] = await Promise.all([loadBudget(supabase), loadFundCards(supabase)]);
     return { ...budget, fundCards };
@@ -255,6 +257,7 @@ export default function Budget() {
                   thisMonth={data.salary.thisMonth}
                   onClose={() => setPlanEdit(null)}
                   onSaved={(id) => {
+                    toast(id === null && planEdit !== 'new' ? 'Plan deleted.' : 'Plan saved.');
                     setPlanEdit(null);
                     setPlan(id ?? null);
                     void reload();
@@ -314,8 +317,9 @@ export default function Budget() {
                     takeHome={screen.takeHome}
                     planId={screen.plan.selected}
                     onClose={() => setEditing(null)}
-                    onSaved={() => {
+                    onSaved={(message) => {
                       setEditing(null);
+                      toast(message);
                       void reload();
                     }}
                   />

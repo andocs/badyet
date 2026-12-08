@@ -120,13 +120,39 @@ export function startSampleServer(port) {
     if (req.method === "OPTIONS") return send(204);
     if (url.pathname.startsWith("/auth/v1/")) return send(200, url.pathname.endsWith("/user") ? USER : {});
     if (!url.pathname.startsWith("/rest/v1/")) return send(404, { message: "not found" });
-    if (req.method !== "GET" && req.method !== "HEAD") return send(200, []);
-
-    let rows = [...(tables[url.pathname.slice("/rest/v1/".length)] ?? [])];
-    for (const [key, expression] of url.searchParams) {
-      if (["select", "order", "limit", "offset", "or", "on_conflict", "columns"].includes(key)) continue;
-      rows = rows.filter((r) => matches(r, key, expression));
+    const name = url.pathname.slice("/rest/v1/".length);
+    const table = (tables[name] ??= []);
+    const selected = () => {
+      let out = [...table];
+      for (const [key, expression] of url.searchParams) {
+        if (["select", "order", "limit", "offset", "or", "on_conflict", "columns"].includes(key)) continue;
+        out = out.filter((r) => matches(r, key, expression));
+      }
+      return out;
+    };
+    // Writes change the sample data in memory, so whole flows can be tried. Nothing is kept after the server stops.
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      let text = "";
+      req.on("data", (chunk) => (text += chunk));
+      req.on("end", () => {
+        const body = text ? JSON.parse(text) : {};
+        let changed;
+        if (req.method === "POST") {
+          changed = (Array.isArray(body) ? body : [body]).map((row) => ({ id: row.id ?? crypto.randomUUID(), archived_at: null, created_at: new Date().toISOString(), transfer_peer_id: null, ...row }));
+          table.push(...changed);
+        } else {
+          changed = selected();
+          if (req.method === "DELETE") for (const row of changed) table.splice(table.indexOf(row), 1);
+          else for (const row of changed) Object.assign(row, body);
+        }
+        if (!(req.headers.prefer ?? "").includes("return=representation")) return send(req.method === "POST" ? 201 : 204);
+        const one = (req.headers.accept ?? "").includes("vnd.pgrst.object");
+        return send(req.method === "POST" ? 201 : 200, one ? changed[0] : changed);
+      });
+      return;
     }
+
+    let rows = selected();
     const order = url.searchParams.get("order");
     if (order) {
       const keys = order.split(",").map((o) => o.split("."));

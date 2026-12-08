@@ -94,6 +94,14 @@ describe('moveMoney', () => {
     const updates = log.filter((e) => e.table === 'transactions' && e.ops.some((o) => o.name === 'update')).map((e) => e.ops.find((o) => o.name === 'update')!.args[0]);
     expect(updates).toEqual([{ transfer_peer_id: 'i' }, { transfer_peer_id: 'o' }]);
   });
+  it('puts a note on both sides when there is one', async () => {
+    const { supabase, log } = client({
+      'accounts:select': { data: [{ id: A }, { id: B }] },
+      'transactions:insert': { data: [{ id: 'o', account_id: A }, { id: 'i', account_id: B }] },
+    });
+    await moveMoney(supabase, { from: A, to: B, amount: '300', note: ' Rent ' });
+    expect((find(log, 'transactions', 'insert')?.args[0] as { note?: string }[]).map((r) => r.note)).toEqual(['Rent', 'Rent']);
+  });
 });
 
 describe('editAccount', () => {

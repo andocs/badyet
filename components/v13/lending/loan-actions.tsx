@@ -6,6 +6,7 @@ import type { IsoDate } from "@/lib/domain/dates";
 import { dueBadge, paybackAmount, paybackEffect, paybackInput, pesoText, promptDetail, receivedOptions, writeOffEffect } from "@/lib/lending/forms";
 import type { PaybackChoice } from "@/lib/lending/load";
 import { dueChips, outstandingOf, type Loan } from "@/lib/lending/model";
+import { useToast } from "../feedback";
 import { DateChips } from "./fields";
 import { Pick } from "../pick";
 import { DatePicker } from "../pickers";
@@ -35,6 +36,7 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
   const [noteOn, setNoteOn] = useState(ctx.accounts[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const toast = useToast();
 
   const options = mode === "full" || mode === "part" ? receivedOptions(ctx.choices, ctx.accounts, owed, mode === "full", ctx.today) : [];
   const key = options.some((o) => o.key === received) ? received : (options[0]?.key ?? "cash");
@@ -47,7 +49,7 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
       setError(null);
       const r = await go();
       if (r.error) setError(r.error);
-      else { setMode("ask"); onDone?.(); }
+      else { setMode("ask"); onDone?.(); toast("Loan updated."); }
     });
   const save = () =>
     run(() => paybackLoan(paybackInput(loan.id, key, mode === "full" ? (owed / 100).toFixed(2) : amount, mode === "part" && part !== null && part < owed ? nextDue : null)));
@@ -62,7 +64,7 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
   const buttons = (label: string, onClick: () => void) => (
     <div className="v-row v-wrap" style={{ justifyContent: "flex-end", gap: 8 }}>
       <button type="button" className="v-btn v-sm" disabled={busy} onClick={() => open("ask")}>Cancel</button>
-      <button type="button" className="v-btn v-sm v-pri" disabled={busy} onClick={onClick}>{busy ? "Saving…" : label}</button>
+      <button type="button" className="v-btn v-sm v-pri" disabled={busy} aria-busy={busy} onClick={onClick}>{busy ? "Saving…" : label}</button>
     </div>
   );
 

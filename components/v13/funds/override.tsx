@@ -10,6 +10,7 @@ import type { ForecastRow } from "@/lib/funds/forecast";
 import { useToast } from "../feedback";
 import { Money } from "../money";
 import { MonthPicker } from "../pickers";
+import { Progress } from "../sheet";
 import type { FundMeta } from "./forecast-view";
 import { Pick } from "../pick";
 
@@ -137,6 +138,7 @@ export function OverrideMonth({ month, funds, defaultOrder, sim, existing, month
               <button type="button" className="v-btn v-pri" disabled={busy || order.join() === defaultOrder.join()} onClick={() => run(() => saveOverride(payload(range, true)), `Order applied to ${range.length} month${range.length === 1 ? "" : "s"}.`)}>Apply order</button>
             </div>
             <div className="v-xs v-muted" style={{ marginTop: 6 }}>Copies the order only. Each month keeps its own pins, skips, bonus choice and note.</div>
+            <Progress show={busy} title="Saving…" />
           </section>
         </section>
         <aside className="v-stack">
@@ -173,9 +175,10 @@ export function OverrideBulk({ year, years, funds, rows, firstMonths }: { year: 
   const [cell, setCell] = useState<{ month: string; fund: string; v: string } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, start] = useTransition();
+  const toast = useToast();
   const yearRows = rows.filter((r) => r.year === year);
   const list = [...sel].sort();
-  const run = (fn: () => Promise<{ ok?: boolean; error?: string }>, ok: string) => start(async () => { const r = await fn(); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: ok }); });
+  const run = (fn: () => Promise<{ ok?: boolean; error?: string }>, ok: string) => start(async () => { const r = await fn(); setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: ok }); toast(r.error ?? ok, r.error ? "bad" : "ok"); });
   const apply = (op: "first" | "pin" | "skip", fundId: string, amount?: number) => run(() => bulkOverride({ months: list, op, fundId, amount }), "Done.");
   const toggle = (m: string) => setSel((s) => { const n = new Set(s); if (n.has(m)) n.delete(m); else n.add(m); return n; });
   const short = (n: number) => (n / 100).toLocaleString("en-PH", { maximumFractionDigits: 0 });
@@ -249,6 +252,7 @@ export function OverrideBulk({ year, years, funds, rows, firstMonths }: { year: 
         </div>
       ) : null}
       {msg ? <p className={`v-flag ${msg.ok ? "" : "v-bad"}`} role="status" style={msg.ok ? { background: "var(--tint)", color: "var(--accent-text)" } : undefined}>{msg.text}</p> : null}
+      <Progress show={busy} title="Saving the months…" />
     </div>
   );
 }

@@ -277,7 +277,7 @@ export function PayslipSheet({ input, thisMonth, onClose, onSaved }: { input: Sa
                   return (
                     <View style={s.between}>
                       <Text style={{ color: c.gold, fontFamily: fonts.bodyBold, fontSize: 13, flex: 1 }}>This month only: {e.amount === null ? 'calculated' : peso(e.amount, hide)}</Text>
-                      <Pressable onPress={() => void run(() => removeMonthEdits(supabase, { month, lines: [{ cutoff: e.cutoff, source: e.source, label: e.label }] }))} accessibilityRole="button" style={[s.small, { backgroundColor: c.soft }]}>
+                      <Pressable onPress={() => ask('Remove this one-month change?', `${sp.label} goes back to its usual amount for this month.`, () => run(() => removeMonthEdits(supabase, { month, lines: [{ cutoff: e.cutoff, source: e.source, label: e.label }] })))} accessibilityRole="button" style={[s.small, { backgroundColor: c.soft }]}>
                         <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 13 }}>Remove</Text>
                       </Pressable>
                     </View>

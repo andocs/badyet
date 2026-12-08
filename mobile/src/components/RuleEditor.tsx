@@ -3,7 +3,7 @@ import type { CapturePattern } from '@/lib/capture/patterns';
 import type { AccountLite } from '@/lib/capture/row';
 import { Reading, Result, Step } from '~/components/RuleSteps';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RULE_CHANNELS, RULE_KINDS, SOURCES, SOURCE_INFO, type CaptureRule, type RuleChannel, type RuleKind, type SourceKey, isCustomSlot, type SourceConfig } from '@/lib/capture/sources';
 import { Body, Chip, Label } from '~/components/ui';
@@ -313,7 +313,7 @@ export function RuleEditor({
             {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
             <View style={s.between}>
               {rule ? (
-                <Pressable onPress={remove} disabled={busy} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft }]}>
+                <Pressable onPress={() => Alert.alert('Delete this rule?', 'Messages it matched are handled by your other rules from now on.', [{ text: 'Keep', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => void remove() }])} disabled={busy} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft }]}>
                   <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>Delete</Text>
                 </Pressable>
               ) : null}

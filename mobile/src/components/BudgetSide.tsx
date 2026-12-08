@@ -13,6 +13,7 @@ import type { ProjectionMonth } from '@/lib/engine/projection';
 import { shortDate, weekdayName } from '@/lib/now/format';
 import { Amount, Card, Chip } from '~/components/ui';
 import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
+import { useToast } from '~/components/Toast';
 import { archiveCategory, createPool, saveCategory, setOfficeDay, setUsualOfficeDays, settleDay, takeFromPool, undoSettle } from '~/lib/budgetOps';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
@@ -80,8 +81,10 @@ export function BudgetSide({ data, nowRun, onChanged }: { data: BudgetData; nowR
     if ('error' in r) setProblem(r.error);
     else onChanged();
   }
+  const toast = useToast();
   const done = () => {
     setOpen(null);
+    toast('Saved.');
     onChanged();
   };
 

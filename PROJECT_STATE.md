@@ -9,7 +9,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-83 Screens (controls, Loans, History, cards, reminders)
+- **Active slice / milestone:** rev-84 Pop-ups, bill splitter, feedback
 - **Gate:** none
 - **Next action:** User asked (2026-12-08): finish rev-83 and rev-84 without gates, merge to main, publish OTA, delete revision branches
 - **User to-do now:** 
@@ -55,6 +55,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 16:09 | ui-rules | User: UI inventory is taken while building, with made-up data only (added to global CLAUDE.md). rev-83/84 must produce docs/ui/inventory from a sample-data instance; production captures in .private are not the inventory | -
 - 2026-12-08 16:12 | ui-rules | Deleted the real-data screenshots (.private/final, prod-ui, ui-inventory and temp copies); none were ever committed | -
 - 2026-12-08 16:14 | rev-83 | User approved running without gates: finish all revisions, merge, publish, delete revision branches | -
+- 2026-12-08 16:31 | rev-83 | Loans, History, card billing/settings, reminders; new splitter engine; sample-data screenshot inventory docs/ui/inventory (52 pictures, no page errors); all checks pass; migration 20261231000500_card_reminders.sql to run | d9b93cd
 
 ## 4. Open questions
 
@@ -96,7 +97,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 7,169,625 | 30,563,699 | 1,065,345 | 17,299,252 | 1,344,536,519 | 5,217,832 |  |
+| **Cumulative** | 7,258,975 | 31,049,875 | 1,080,913 | 18,116,502 | 1,388,540,803 | 5,498,764 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -195,6 +196,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | mockups round 2 | 144,828 | 1,583,057 | 36,868 | 79,643 | 4,139,827 | 39,586 |  |
 | mockups round 4 | 0 | 0 | 0 | 53,277 | 3,747,833 | 19,266 |  |
 | mockups final | 0 | 0 | 0 | 42,006 | 2,728,700 | 3,463 |  |
+| rev-83 | 89,350 | 486,176 | 15,568 | 795,949 | 36,919,269 | 263,213 |  |
 
 <!-- END SUMMARY -->
 

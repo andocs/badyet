@@ -5,7 +5,7 @@ import { archiveFund, reorderFunds, saveFund } from "@/app/(v13)/funds/actions";
 import { money, parsePesos } from "@/lib/domain/money";
 import { FUND_COLORS as COLORS } from "@/lib/bonuses/colors";
 import type { FedBy } from "@/lib/budget/fund-link";
-import { useConfirm } from "../feedback";
+import { useConfirm, useToast } from "../feedback";
 import { Money } from "../money";
 import { MonthOfYear } from "../pickers";
 import { Pick } from "../pick";
@@ -93,6 +93,8 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
   const [note, setNote] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const ask = useConfirm();
+  const toast = useToast();
+  const [archiving, setArchiving] = useState(false);
   const byId = new Map(funds.map((f) => [f.id, f]));
   const list = order.map((id) => byId.get(id)).filter((f): f is FundCard => !!f);
   const set = (c: Partial<Draft>) => setD((x) => ({ ...x, ...c }));
@@ -123,6 +125,7 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
     const target = money1(d.target), max = money1(d.max), fixed = money1(d.fixed), startBalance = money1(d.startBalance);
     if ([target, max, fixed, startBalance].some((x) => x === undefined)) return setError("Check the amounts: pesos like 1,250.50.");
     const tranches = d.rule === "steps" ? d.tranches.split(",").map((t) => parsePesos(t.trim())).filter((t): t is NonNullable<typeof t> => t !== undefined && t > 0) : null;
+    setArchiving(false);
     start(async () => {
       const r = await saveFund({
         id: d.id, name: d.name, color: d.color, rule: d.rule, target, tranches, maxPerMonth: max, fixedAmount: d.rule === "fixed" ? fixed : null,
@@ -130,16 +133,23 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
         shareBp: d.linked && d.shareBp.trim() !== "" ? Math.round(Number(d.shareBp) * 100) : null, startBalance: d.linked ? null : startBalance,
       });
       if (r.error) setError(r.error);
-      else setNote("Saved.");
+      else {
+        setNote("Saved.");
+        toast("Fund saved.");
+      }
     });
   };
   const archive = async () => {
     if (!d.id) return;
-    if (!(await ask({ title: "Archive this fund?", message: "It leaves the forecast.", confirmLabel: "Archive", danger: true }))) return;
+    if (!(await ask({ title: `Archive “${byId.get(d.id)?.name ?? d.name}”?`, goes: "The fund, from the forecast", stays: "Its linked account and your spending", confirmLabel: "Archive", danger: true }))) return;
+    setArchiving(true);
     start(async () => {
       const r = await archiveFund(d.id!);
       if (r.error) setError(r.error);
-      else pick("new");
+      else {
+        pick("new");
+        toast("Fund archived.");
+      }
     });
   };
 
@@ -241,7 +251,7 @@ export function FundsManager({ funds, accounts }: { funds: FundCard[]; accounts:
           <div className="v-note"><b>{EFFECT[d.rule]!.split(":")[0]}:</b>{EFFECT[d.rule]!.slice(EFFECT[d.rule]!.indexOf(":") + 1)}</div>
           {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
           {note ? <p className="v-flag" role="status" style={{ background: "var(--tint)", color: "var(--accent-text)" }}>{note}</p> : null}
-          <div className="v-row"><button type="button" className="v-btn v-pri" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save fund"}</button>{d.id ? <button type="button" className="v-btn" disabled={busy} onClick={archive}>Archive</button> : null}</div>
+          <div className="v-row"><button type="button" className="v-btn v-pri" disabled={busy} aria-busy={busy && !archiving} onClick={save}>{busy && !archiving ? "Saving…" : "Save fund"}</button>{d.id ? <button type="button" className="v-btn" disabled={busy} aria-busy={busy && archiving} onClick={archive}>Archive</button> : null}</div>
         </div>
       </section>
     </div>

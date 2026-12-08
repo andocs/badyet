@@ -118,7 +118,8 @@ export async function moveMoney(_prev: FormState, fd: FormData): Promise<FormSta
   if ((owned.data ?? []).length !== 2) return { error: "One of those accounts was not found." };
 
   const now = new Date().toISOString();
-  const base = { occurred_at: now, kind: "transfer", source: "transfer", status: "confirmed", confirmed_at: now };
+  const note = String(fd.get("note") ?? "").trim().slice(0, 200) || null;
+  const base = { occurred_at: now, kind: "transfer", source: "transfer", status: "confirmed", confirmed_at: now, note };
   const { data, error } = await supabase
     .from("transactions")
     .insert([

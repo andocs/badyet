@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { HistoryScreen } from '~/components/HistoryView';
 import { SlideSwitch } from '~/components/SlideSwitch';
+import { useToast } from '~/components/Toast';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { undoBillSent } from '@/lib/bills/send';
 import { isoDate } from '@/lib/domain/dates';
@@ -353,6 +354,7 @@ function Bills({ view, accounts, onChanged }: { view: NowView; accounts: Account
   const router = useRouter();
   const sent = view.bills.filter((b) => b.sent).length;
   const [paying, setPaying] = useState<Bill | null>(null);
+  const toast = useToast();
   const undo = (b: Bill) =>
     Alert.alert(`Undo ${b.name}?`, 'A payment made with Mark sent is cancelled. A captured payment stays, it just no longer marks the bill.', [
       { text: 'Keep', style: 'cancel' },
@@ -362,7 +364,10 @@ function Bills({ view, accounts, onChanged }: { view: NowView; accounts: Account
         onPress: async () => {
           const r = await undoBillSent(supabase, b.txnId!);
           if ('error' in r) Alert.alert('Could not undo', r.error);
-          else onChanged();
+          else {
+            toast(`${b.name} is not marked sent any more.`);
+            onChanged();
+          }
         },
       },
     ]);
@@ -414,6 +419,7 @@ function Bills({ view, accounts, onChanged }: { view: NowView; accounts: Account
           onClose={() => setPaying(null)}
           onSaved={() => {
             setPaying(null);
+            toast(`${paying.name} marked sent.`);
             onChanged();
           }}
         />

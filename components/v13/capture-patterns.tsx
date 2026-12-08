@@ -75,7 +75,7 @@ export function PatternsSection({ patterns: patternsIn, only, seed }: { patterns
           </p>
         ) : null}
         <div className="v-row">
-          <button type="button" className="v-btn v-sm v-pri" disabled={add.busy} onClick={() => add.act(async () => {
+          <button type="button" className="v-btn v-sm v-pri" disabled={add.busy} aria-busy={add.busy} onClick={() => add.act(async () => {
             const r = await addCapturePattern({ source, template, direction });
             if (!r.error) { setTemplate(""); setSample(""); }
             return r;

@@ -1,32 +1,43 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/lib/form-state";
+import { useConfirm, useToast } from "./feedback";
 import { V13Icon } from "./icons";
-import { Pick } from "./pick";
+import { Progress, SheetHead } from "./sheet";
+
+type Action = (prev: FormState, fd: FormData) => Promise<FormState>;
+
+interface FormProps {
+  title: string;
+  action: Action;
+  submitLabel: string;
+  /** The line under the title. */
+  sub?: string;
+  icon?: React.ReactNode;
+  color?: string;
+  /** The toast after it saved. */
+  done?: string;
+  /** Set for slow, many-step saves: shows a progress modal with this title. */
+  progress?: string;
+  children: React.ReactNode;
+}
 
 /** A button that opens a small form in a sheet. The fields are passed in; the action is a server action. */
 export function FormDialog({
   trigger,
   triggerClassName = "v-btn",
-  title,
-  action,
-  submitLabel,
   defaultOpen = false,
-  children,
-}: {
+  ...form
+}: FormProps & {
   /** Open as soon as the page shows, for a link that goes straight to the form. */
   defaultOpen?: boolean;
   trigger: React.ReactNode;
   triggerClassName?: string;
-  title: string;
-  action: (prev: FormState, fd: FormData) => Promise<FormState>;
-  submitLabel: string;
-  children: React.ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const locked = useRef(false);
   const [round, setRound] = useState(0);
-  const titleId = `fd-${title.replace(/\W+/g, "-").toLowerCase()}`;
   useEffect(() => {
     if (defaultOpen && !dialog.current?.open) dialog.current?.showModal();
   }, [defaultOpen]);
@@ -42,29 +53,34 @@ export function FormDialog({
       >
         {trigger}
       </button>
-      <dialog ref={dialog} className="v-fdlg" aria-labelledby={titleId} onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
-        <DialogForm key={round} titleId={titleId} title={title} action={action} submitLabel={submitLabel} onClose={() => dialog.current?.close()}>
-          {children}
-        </DialogForm>
+      <dialog ref={dialog} className="v-fdlg" aria-label={form.title} onClick={(e) => e.target === dialog.current && !locked.current && dialog.current?.close()} onCancel={(e) => { if (locked.current) e.preventDefault(); }}>
+        <DialogForm key={round} {...form} onLock={(v) => { locked.current = v; }} onClose={() => dialog.current?.close()} />
       </dialog>
     </>
   );
 }
 
-function DialogForm({ titleId, title, action, submitLabel, onClose, children }: { titleId: string; title: string; action: (prev: FormState, fd: FormData) => Promise<FormState>; submitLabel: string; onClose: () => void; children: React.ReactNode }) {
-  const [state, run, pending] = useActionState<FormState, FormData>(action, {});
+function DialogForm({ title, action, submitLabel, sub, icon = <V13Icon name="check" />, color, done = "Saved.", progress, onLock, onClose, children }: FormProps & { onLock: (locked: boolean) => void; onClose: () => void }) {
+  const toast = useToast();
+  // The toast is sent from inside the action, so it still shows when saving removes this dialog from the page.
+  const [state, run, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
+    const result = await action(prev, fd);
+    if (result.ok) toast(done);
+    return result;
+  }, {});
+  const close = useRef(onClose);
   useEffect(() => {
-    if (state.ok) onClose();
-  }, [state, onClose]);
+    close.current = onClose;
+    onLock(pending);
+  });
+  useEffect(() => {
+    if (state.ok) close.current();
+  }, [state]);
   return (
-    <form action={run} className="v-qa">
+    // Sent by hand rather than with `action=`, which would empty the fields after a failed save.
+    <form className="v-qa" inert={pending} onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => run(fd)); }}>
       <div className="v-grab" aria-hidden="true" />
-      <div className="v-row v-sp">
-        <h2 id={titleId}>{title}</h2>
-        <button type="button" className="v-iconbtn v-s" onClick={onClose} aria-label="Close">
-          <V13Icon name="x" />
-        </button>
-      </div>
+      <SheetHead icon={icon} color={color} title={title} sub={sub} onClose={onClose} />
       <div className="v-frm">
         {children}
         {state.error ? (
@@ -72,85 +88,60 @@ function DialogForm({ titleId, title, action, submitLabel, onClose, children }: 
             {state.error}
           </p>
         ) : null}
-        <button className="v-btn v-pri" type="submit" disabled={pending}>
-          {pending ? "Saving…" : submitLabel}
+        <button className="v-btn v-pri" type="submit" disabled={pending} aria-busy={pending}>
+          {pending ? "Saving…" : state.error ? "Try again" : submitLabel}
         </button>
       </div>
+      {progress ? <Progress show={pending} title={progress} /> : null}
     </form>
   );
 }
 
 /** The receive-QR, big, for showing to the person paying you. The image URL is a short-lived signed link. */
-export function QrViewer({ url, caption }: { url: string; caption: string }) {
+export function QrViewer({ url, caption, children }: { url: string; caption: string; /** Replace and remove. */ children?: React.ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
       <button type="button" className="v-btn v-sm v-pri" onClick={() => dialog.current?.showModal()}>
         Show big
       </button>
-      <dialog ref={dialog} className="v-qrdlg" aria-label="Receive QR" onClick={() => dialog.current?.close()}>
+      <dialog ref={dialog} className="v-qrdlg" aria-label="Receive QR" onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
         <div className="v-stack" style={{ alignItems: "center", textAlign: "center" }}>
+          <b>Pay me on {caption}</b>
+          <span className="v-xs">Show this to the person paying</span>
           <div className="v-qrimg">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={url} alt={`Receive QR for ${caption}`} />
           </div>
-          <b>{caption} · receive QR</b>
-          <button type="button" className="v-btn" onClick={() => dialog.current?.close()}>
-            Close
-          </button>
+          <div className="v-row v-wrap" style={{ justifyContent: "center", gap: 8 }}>
+            <button type="button" className="v-btn v-pri" onClick={() => dialog.current?.close()}>
+              Done
+            </button>
+            {children}
+          </div>
         </div>
       </dialog>
     </>
   );
 }
 
-/** Colour choice for a new account: radio-like swatches. */
-export function ColorPick({ colors, name = "color", initial }: { colors: readonly string[]; name?: string; initial?: string }) {
-  const [value, setValue] = useState(initial && colors.includes(initial) ? initial : colors[0]!);
+/** Removing the saved QR image: asks first, then removes. */
+export function RemoveQr({ account, name, action }: { account: string; name: string; action: Action }) {
+  const ask = useConfirm();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const remove = async () => {
+    if (!(await ask({ title: `Remove the QR for ${name}?`, goes: "The saved QR image", stays: "The account, its balance and history", confirmLabel: "Remove image", danger: true }))) return;
+    setBusy(true);
+    const fd = new FormData();
+    fd.set("account", account);
+    const r = await action({}, fd);
+    setBusy(false);
+    toast(r.error ?? "QR image removed.", r.error ? "bad" : "ok");
+  };
   return (
-    <div>
-      <input type="hidden" name={name} value={value} />
-      <div className="v-lbl" style={{ marginBottom: 6 }}>Card colour</div>
-      <div className="v-chips" role="group" aria-label="Card colour">
-        {colors.map((c) => (
-          <button key={c} type="button" className="v-swatch" style={{ background: c }} aria-pressed={value === c} aria-label={c} onClick={() => setValue(c)} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** Shows the credit-card fields only when the kind is "credit". */
-export function KindFields({ kinds }: { kinds: readonly string[] }) {
-  const [kind, setKind] = useState(kinds[0]!);
-  return (
-    <>
-      <div className="v-field">
-        <span className="v-flab">Kind</span>
-        <Pick label="Kind" value={kind} options={kinds.map((k) => ({ value: k, label: k === "ewallet" ? "E-wallet" : k.charAt(0).toUpperCase() + k.slice(1) }))} onChange={setKind} name="kind" />
-      </div>
-      <label className="v-field">
-        <span className="v-flab">{kind === "credit" ? "Amount you owe now (₱)" : "Balance now (₱)"}</span>
-        <input name="opening" inputMode="decimal" autoComplete="off" placeholder="0.00" />
-      </label>
-      {kind === "credit" ? (
-        <>
-          <label className="v-field">
-            <span className="v-flab">Credit limit (₱)</span>
-            <input name="creditLimit" inputMode="decimal" autoComplete="off" />
-          </label>
-          <div className="v-two">
-            <label className="v-field">
-              <span className="v-flab">Statement day</span>
-              <input name="statementDay" inputMode="numeric" maxLength={2} />
-            </label>
-            <label className="v-field">
-              <span className="v-flab">Due day</span>
-              <input name="dueDay" inputMode="numeric" maxLength={2} />
-            </label>
-          </div>
-        </>
-      ) : null}
-    </>
+    <button type="button" className="v-btn v-sm v-ghost" disabled={busy} aria-busy={busy} onClick={remove}>
+      Remove
+    </button>
   );
 }

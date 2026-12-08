@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Money } from '@/lib/domain/money';
+import { Skeleton, SkeletonRow } from '~/components/Skeleton';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { fonts, useTheme } from '~/lib/theme';
@@ -88,23 +89,39 @@ export function Bar({ fraction, color, over }: { fraction: number; color: string
   );
 }
 
-/** Placeholder bars while a screen's data loads: they pulse so the screen visibly responds at once. */
-export function Loading() {
-  const c = useTheme();
-  const [pulse] = useState(() => new Animated.Value(0.5));
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }), Animated.timing(pulse, { toValue: 0.5, duration: 700, useNativeDriver: true })]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
+/**
+ * Skeleton shapes while a screen's data loads. `plan` is a figure band over grouped rows; `inbox` is cards with their buttons;
+ * `form` is a few fields.
+ */
+export function Loading({ shape = 'plan' }: { shape?: 'plan' | 'inbox' | 'form' }) {
   return (
-    <Animated.View style={{ opacity: pulse, gap: 12 }} accessibilityRole="progressbar" accessibilityLabel="Loading">
-      <View style={{ height: 120, borderRadius: 14, backgroundColor: c.soft }} />
-      <View style={{ height: 76, borderRadius: 14, backgroundColor: c.soft }} />
-      <View style={{ height: 76, borderRadius: 14, backgroundColor: c.soft }} />
-    </Animated.View>
+    <View style={{ gap: 12 }} accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
+      {shape === 'inbox' ? (
+        [0, 1, 2].map((i) => (
+          <Card key={i} style={{ gap: 12 }}>
+            <SkeletonRow />
+            <Skeleton height={40} radius={999} />
+          </Card>
+        ))
+      ) : shape === 'form' ? (
+        <>
+          <Skeleton height={96} radius={14} />
+          <Skeleton height={48} radius={999} />
+          <Skeleton height={52} />
+          <Skeleton height={86} radius={12} />
+        </>
+      ) : (
+        <>
+          <Skeleton height={130} radius={14} />
+          {[0, 1].map((i) => (
+            <Card key={i}>
+              <SkeletonRow />
+              <SkeletonRow />
+            </Card>
+          ))}
+        </>
+      )}
+    </View>
   );
 }
 

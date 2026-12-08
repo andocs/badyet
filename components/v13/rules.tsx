@@ -17,6 +17,8 @@ import { addWord, ruleTitle, windowMinutes, windowParts } from "@/lib/rules/help
 import { SourcesArea } from "./capture-rules";
 import { useConfirm, useToast } from "./feedback";
 import { Pick } from "./pick";
+import { SheetHead } from "./sheet";
+import { splitMoneyApps } from "@/lib/ui/popups";
 
 export interface DeviceApp { package: string; label: string | null; seen: "installed" | "notified" }
 export interface SeenSender { address: string; emails: number }
@@ -43,7 +45,7 @@ function useRun() {
   return { busy, run };
 }
 
-function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+function Modal({ open, onClose, title, icon, color, sub, children }: { open: boolean; onClose: () => void; title: string; icon: string; color: string; sub: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -54,7 +56,7 @@ function Modal({ open, onClose, title, children }: { open: boolean; onClose: () 
   return (
     <dialog ref={ref} className="v-xdlg" aria-label={title} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
       <div className="v-qa">
-        <div className="v-row v-sp"><h2>{title}</h2><button type="button" className="v-btn v-sm" onClick={onClose}>Close</button></div>
+        <SheetHead icon={icon} color={color} title={title} sub={sub} onClose={onClose} />
         {open ? children : null}
       </div>
     </dialog>
@@ -103,6 +105,7 @@ function AppPicker({ open, onClose, apps, lastSynced, picked, onChange }: { open
   const rows: DeviceApp[] = [...picked.filter((p) => !known.has(p)).map((p) => ({ package: p, label: null, seen: "installed" as const })), ...apps];
   const needle = q.trim().toLowerCase();
   const shown = rows.filter((a) => needle === "" || a.package.toLowerCase().includes(needle) || (a.label ?? "").toLowerCase().includes(needle));
+  const grouped = splitMoneyApps(shown);
   const toggle = (p: string) => {
     const key = p.toLowerCase();
     if (picked.includes(key)) return onChange(picked.filter((x) => x !== key));
@@ -117,7 +120,7 @@ function AppPicker({ open, onClose, apps, lastSynced, picked, onChange }: { open
     if (!picked.includes(p)) toggle(p); else setErr("");
   };
   return (
-    <Modal open={open} onClose={onClose} title="Pick apps">
+    <Modal open={open} onClose={onClose} title="Pick apps" icon="▦" color="#0F7A95" sub={`${picked.length} picked`}>
       <div className="v-seg v-fit" role="group" aria-label="Where to find the app">
         <button type="button" aria-pressed={tab === "phone"} onClick={() => setTab("phone")}>From your phone</button>
         <button type="button" aria-pressed={tab === "type"} onClick={() => setTab("type")}>Type a package id</button>
@@ -129,12 +132,17 @@ function AppPicker({ open, onClose, apps, lastSynced, picked, onChange }: { open
             {lastSynced ? `These are the apps your phone has reported. The web cannot see your phone directly, so the list is saved to your account. Last synced ${when || "recently"}.` : "No apps yet. Open the phone app's Rules page so it can send its list here."}
           </div>
           <div className="v-plistbox">
-            {shown.map((a) => (
-              <label key={a.package} className="v-plist">
-                <input type="checkbox" checked={picked.includes(a.package.toLowerCase())} onChange={() => toggle(a.package)} />
-                <span style={{ flex: 1, minWidth: 0 }}><b>{a.label || a.package}</b><span className="v-xs v-muted" style={{ display: "block", overflowWrap: "anywhere" }}>{a.package}{a.seen === "notified" ? " · sent a notification lately" : ""}</span></span>
-              </label>
-            ))}
+            {([["Money apps", grouped.money], ["All other apps", grouped.other]] as const).map(([heading, list]) => (list.length === 0 ? null : (
+              <div key={heading} role="group" aria-label={heading}>
+                <div className="v-kitlab">{heading}</div>
+                {list.map((a) => (
+                  <label key={a.package} className="v-plist">
+                    <input type="checkbox" checked={picked.includes(a.package.toLowerCase())} onChange={() => toggle(a.package)} />
+                    <span style={{ flex: 1, minWidth: 0 }}><b>{a.label || a.package}</b><span className="v-xs v-muted" style={{ display: "block", overflowWrap: "anywhere" }}>{a.package}{a.seen === "notified" ? " · sent a notification lately" : ""}</span></span>
+                  </label>
+                ))}
+              </div>
+            )))}
             {shown.length === 0 ? <p className="v-muted v-sm">Nothing matches.</p> : null}
           </div>
         </>
@@ -145,7 +153,7 @@ function AppPicker({ open, onClose, apps, lastSynced, picked, onChange }: { open
         </div>
       )}
       {err ? <p className="v-sm v-bad" role="alert" style={{ margin: 0 }}>{err}</p> : null}
-      <div className="v-row v-sp"><span className="v-xs v-muted">{picked.length} picked</span><button type="button" className="v-btn v-pri" onClick={onClose}>Done</button></div>
+      <button type="button" className="v-btn v-pri" onClick={onClose}>Done</button>
     </Modal>
   );
 }
@@ -172,7 +180,7 @@ function SenderPicker({ open, onClose, seen, picked, onChange }: { open: boolean
     if (!picked.includes(s)) toggle(s); else setErr("");
   };
   return (
-    <Modal open={open} onClose={onClose} title="Pick senders">
+    <Modal open={open} onClose={onClose} title="Pick senders" icon="@" color="#7A3FB8" sub={`${picked.length} picked`}>
       <label className="v-field"><span className="v-flab">Search senders</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Address" /></label>
       <div className="v-lab">Recent senders in your Gmail</div>
       <div className="v-plistbox">
@@ -188,7 +196,7 @@ function SenderPicker({ open, onClose, seen, picked, onChange }: { open: boolean
       <div className="v-row"><button type="button" className="v-btn v-sm" onClick={addTyped}>Add</button></div>
       <div className="v-xs v-muted">A whole domain such as @bpi.com.ph matches every address at it.</div>
       {err ? <p className="v-sm v-bad" role="alert" style={{ margin: 0 }}>{err}</p> : null}
-      <div className="v-row v-sp"><span className="v-xs v-muted">{picked.length} picked</span><button type="button" className="v-btn v-pri" onClick={onClose}>Done</button></div>
+      <button type="button" className="v-btn v-pri" onClick={onClose}>Done</button>
     </Modal>
   );
 }
@@ -376,12 +384,12 @@ function Editor({ rule, accounts, categories, apps, lastSynced, seenSenders, tes
       <div className="v-row v-sp v-wrap">
         {rule ? (
           <button type="button" className="v-btn v-sm" disabled={s.busy} style={{ color: "var(--red)" }} onClick={async () => {
-            if (await ask({ title: "Delete this rule?", message: `"${ruleTitle(rule)}" will stop being applied.`, confirmLabel: "Delete", danger: true })) s.run(() => deleteCaptureRule(rule.id), "Rule deleted.", onDone);
+            if (await ask({ title: `Delete “${ruleTitle(rule)}”?`, goes: "The rule: it stops being applied", stays: "What it already recorded", confirmLabel: "Delete", danger: true })) s.run(() => deleteCaptureRule(rule.id), "Rule deleted.", onDone);
           }}>Delete rule</button>
         ) : <span />}
         <div className="v-row">
           <button type="button" className="v-btn v-sm" onClick={onDone}>Cancel</button>
-          <button type="button" className="v-btn v-sm v-pri" disabled={s.busy} onClick={save}>Save</button>
+          <button type="button" className="v-btn v-sm v-pri" disabled={s.busy} aria-busy={s.busy} onClick={save}>Save</button>
         </div>
       </div>
       <AppPicker open={dlg === "apps"} onClose={() => setDlg("")} apps={apps} lastSynced={lastSynced} picked={d.packages} onChange={(l) => set("packages", l)} />
@@ -507,7 +515,7 @@ function SourceEditor({ cfg, patterns, accounts, categories, apps, lastSynced, s
 
       <div className="v-row v-sp v-wrap">
         <button type="button" className="v-btn v-sm v-ghost" disabled={s.busy} onClick={remove}>Remove {info.label}</button>
-        <div className="v-row"><button type="button" className="v-btn v-sm" onClick={onDone}>Cancel</button><button type="button" className="v-btn v-sm v-pri" disabled={s.busy} onClick={save}>Save</button></div>
+        <div className="v-row"><button type="button" className="v-btn v-sm" onClick={onDone}>Cancel</button><button type="button" className="v-btn v-sm v-pri" disabled={s.busy} aria-busy={s.busy} onClick={save}>Save</button></div>
       </div>
       <AppPicker open={picker === "apps"} onClose={() => setPicker(null)} apps={apps} lastSynced={lastSynced} picked={packages} onChange={setPackages} />
       <SenderPicker open={picker === "senders"} onClose={() => setPicker(null)} seen={seenSenders} picked={senders} onChange={setSenders} />
@@ -647,7 +655,7 @@ function DuplicateTab({ dedupe }: { dedupe: { windowMinutes: number; matchSource
           <div className="v-xs v-muted">{matchSource ? "Only when both come from the same bank or wallet." : "Whichever app or email reported it."}</div>
         </div>
       </div>
-      <div className="v-row"><button type="button" className="v-btn v-sm v-pri" disabled={s.busy} onClick={() => s.run(() => saveDedupeRule({ windowMinutes: minutes, matchSource }), "Duplicate rule saved.")}>Save</button></div>
+      <div className="v-row"><button type="button" className="v-btn v-sm v-pri" disabled={s.busy} aria-busy={s.busy} onClick={() => s.run(() => saveDedupeRule({ windowMinutes: minutes, matchSource }), "Duplicate rule saved.")}>Save</button></div>
     </section>
   );
 }

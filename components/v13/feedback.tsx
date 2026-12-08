@@ -1,10 +1,15 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { SheetHead } from "./sheet";
 
 interface ConfirmOptions {
+  /** Name the thing: "Delete Rent?". */
   title: string;
   message?: string;
+  /** What is lost and what is kept, listed under the message. */
+  goes?: string;
+  stays?: string;
   confirmLabel?: string;
   /** Red confirm button, for removing or deleting. */
   danger?: boolean;
@@ -54,19 +59,26 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     setAsk(null);
     dialog.current?.close();
   };
+  const o = ask?.options;
 
   return (
     <FeedbackCtx.Provider value={{ confirm, toast }}>
       {children}
       <dialog ref={dialog} className="v-fdlg v-cfm" aria-labelledby="cfm-t" onCancel={(e) => { e.preventDefault(); answer(false); }} onClick={(e) => e.target === dialog.current && answer(false)}>
-        {ask ? (
+        {o ? (
           <div className="v-qa">
             <div className="v-grab" aria-hidden="true" />
-            <h2 id="cfm-t">{ask.options.title}</h2>
-            {ask.options.message ? <p className="v-muted" style={{ margin: 0 }}>{ask.options.message}</p> : null}
+            <SheetHead icon={o.danger ? "!" : "?"} color={o.danger ? "#B03030" : "#7A3FB8"} title={o.title} titleId="cfm-t" />
+            {o.message ? <p className="v-muted" style={{ margin: 0 }}>{o.message}</p> : null}
+            {o.goes || o.stays ? (
+              <div className="v-calc">
+                {o.goes ? <div className="v-r"><span className="v-muted">Goes</span><span style={{ textAlign: "right" }}>{o.goes}</span></div> : null}
+                {o.stays ? <div className="v-r"><span className="v-muted">Stays</span><span style={{ textAlign: "right" }}>{o.stays}</span></div> : null}
+              </div>
+            ) : null}
             <div className="v-row v-wrap" style={{ justifyContent: "flex-end", gap: 10 }}>
               <button type="button" className="v-btn" onClick={() => answer(false)}>Cancel</button>
-              <button type="button" className={`v-btn ${ask.options.danger ? "v-danger" : "v-pri"}`} onClick={() => answer(true)} autoFocus>{ask.options.confirmLabel ?? "Confirm"}</button>
+              <button type="button" className={`v-btn ${o.danger ? "v-danger" : "v-pri"}`} onClick={() => answer(true)} autoFocus>{o.confirmLabel ?? "Confirm"}</button>
             </div>
           </div>
         ) : null}

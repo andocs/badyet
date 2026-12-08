@@ -1,72 +1,84 @@
 import { randomUUID } from 'expo-crypto';
+import { useNetworkState } from 'expo-network';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { isoDate } from '@/lib/domain/dates';
 import { money, parsePesos } from '@/lib/domain/money';
-import { sharesOf, splitBill, splitDue, type SplitRow } from '@/lib/lending/split';
-import { lendingEnv } from '~/components/Lending';
-import { SplitFields } from '~/components/SplitFields';
+import { splitBill, type SplitRow } from '@/lib/lending/split';
 import { relativeDay, timeLabel } from '@/lib/now/format';
 import { manilaDate } from '@/lib/now/summary';
 import { todayManila } from '@/lib/plans/validate';
-import { isoDate } from '@/lib/domain/dates';
-import { Amount, Body, Card, Label, Notice, Screen } from '~/components/ui';
+import { checkDraft, newDraft, type BillDraft } from '@/lib/split/draft';
+import { CardStack } from '~/components/CardStack';
+import { AmountBand, SwitchRow, TypeSwitch, type TxType } from '~/components/Entry';
+import { lendingEnv } from '~/components/Lending';
+import { PaybackPanel, RefundPanel, TransferPanel } from '~/components/QuickMoves';
+import { Field, Input } from '~/components/Sheet';
+import { splitLine, Splitter } from '~/components/Splitter';
+import { useToast } from '~/components/Toast';
+import { Amount, Body, Card, Chip, Label, Loading, Notice, Screen } from '~/components/ui';
 import { buildExpense } from '~/lib/expense';
+import { useHide } from '~/lib/hide';
+import { peso } from '~/lib/money';
 import { outbox } from '~/lib/outboxStore';
 import { loadPickers } from '~/lib/pickers';
+import { useStackAccounts } from '~/lib/stack';
 import { supabase } from '~/lib/supabase';
 import { useSync } from '~/lib/sync';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
 
-function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  const c = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: on }}
-      style={[s.chip, { backgroundColor: on ? c.accent : c.soft }]}
-    >
-      <Text style={{ color: on ? c.onAccent : c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 export default function QuickAdd() {
   const c = useTheme();
+  const { hide } = useHide();
+  const toast = useToast();
   const { data, error, refreshing, reload } = useLoad(() => loadPickers(supabase));
   const { queued, syncing, syncNow, refresh, remove } = useSync();
+  const net = useNetworkState();
+  const offline = net.isConnected === false || net.isInternetReachable === false;
+  const cards = useStackAccounts(data?.accounts ?? []);
+  const [type, setType] = useState<TxType>('spend');
   const [amount, setAmount] = useState('');
   const [merchant, setMerchant] = useState('');
   const [accountId, setAccountId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [split, setSplit] = useState<BillDraft | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const account = accountId ?? data?.accounts[0]?.id ?? null;
+  const accountName = data?.accounts.find((a) => a.id === account)?.name;
   const today = isoDate(todayManila());
   const when = (iso: string) => `${relativeDay(manilaDate(iso), today)} ${timeLabel(iso)}`;
-  const [split, setSplit] = useState<SplitRow[] | null>(null);
-  const [dueOn, setDueOn] = useState<string>(() => splitDue(today));
+  const centavos = parsePesos(amount.trim()) ?? null;
+  const category = data?.categories.find((x) => x.id === categoryId)?.name;
+
+  const clear = () => {
+    setAmount('');
+    setMerchant('');
+    setCategoryId(null);
+    setSplit(null);
+  };
 
   const save = useCallback(async () => {
     setProblem(null);
-    setSaved(null);
-    const id = randomUUID();
-    const built = buildExpense({ id, amountText: amount, merchant, accountId: account, categoryId });
-    if ('error' in built) {
-      setProblem(built.error);
-      return;
-    }
+    let paid = amount;
+    let rows: SplitRow[] = [];
+    let dueOn = '';
     // A split is checked before the expense is saved, so a mistake saves nothing.
     if (split) {
-      const shares = sharesOf(-built.row.amount, split);
-      if ('error' in shares) {
-        setProblem(shares.error);
-        return;
-      }
+      const total = parsePesos(amount.trim());
+      if (total === undefined || total <= 0) return setProblem('Enter the whole bill above zero, like 1,400.');
+      const checked = checkDraft(split, total);
+      if ('error' in checked) return setProblem(checked.error);
+      // Only what left your account is recorded: what others put in at the table never did.
+      paid = (checked.paidByYou / 100).toFixed(2);
+      rows = checked.rows;
+      dueOn = checked.dueOn;
     }
+    const id = randomUUID();
+    const built = buildExpense({ id, amountText: paid, merchant, accountId: account, categoryId });
+    if ('error' in built) return setProblem(built.error);
     setSaving(true);
     try {
       // Always queue first, then send: one path whether or not there is signal, and a retry can never double-save.
@@ -75,25 +87,38 @@ export default function QuickAdd() {
       const stillWaiting = (await outbox.all()).some((q) => q.row.id === id);
       await refresh();
       // Splitting needs the expense on the server first; offline, it is saved whole and split later from the Inbox.
-      const done = split && !stillWaiting ? await splitBill(supabase, { txnId: id, rows: split, dueOn }, lendingEnv()) : null;
+      const done = rows.length > 0 && !stillWaiting ? await splitBill(supabase, { txnId: id, rows, dueOn }, lendingEnv()) : null;
       if (done && 'error' in done) setProblem(`Saved, but not split: ${done.error} Split it from the Inbox.`);
-      else if (stillWaiting) setSaved(split ? 'Saved whole on your phone. Once it has synced, split it from the Inbox.' : 'Saved on your phone. It will sync when you are back online.');
-      else setSaved(split ? 'Saved and split. Only your share counts as spending.' : 'Saved.');
-      setSplit(null);
+      else if (stillWaiting) toast(split ? 'Saved whole on your phone. Once it has synced, split it from the Inbox.' : 'Saved on your phone. It will sync when you are back online.');
+      else toast(done ? 'Saved and split. Only your share counts as spending.' : 'Expense saved.');
       setAmount('');
       setMerchant('');
       setCategoryId(null);
+      setSplit(null);
     } catch {
       setProblem('Could not save that. Try again.');
     } finally {
       setSaving(false);
     }
-  }, [amount, merchant, account, categoryId, split, setSplit, dueOn, syncNow, refresh]);
+  }, [amount, merchant, account, categoryId, split, syncNow, refresh, toast]);
+
+  const discard = (id: string) =>
+    Alert.alert('Delete this expense?', 'It was never sent, so it is gone for good.', [
+      { text: 'Keep', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => void remove(id) },
+    ]);
+
+  const saved = (message: string) => {
+    clear();
+    toast(message);
+  };
+  const common = { amount, accounts: cards, offline, onSaved: saved };
+  const note = type === 'spend' ? (accountName ? `Comes out of ${accountName}` : 'Pick an account') : type === 'transfer' ? 'Moves between your accounts' : type === 'refund' ? 'Money coming back' : 'Money paid back to you';
 
   return (
-    <Screen title="Quick add" refreshing={refreshing} onRefresh={reload}>
+    <Screen title="Quick add" subtitle="Dated now" refreshing={refreshing} onRefresh={reload}>
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {!data && !error ? <Notice>Loading…</Notice> : null}
+      {!data && !error ? <Loading shape="form" /> : null}
       {data?.offline ? <Notice>You are offline. Accounts and categories are from the last time you were online.</Notice> : null}
 
       {queued.length > 0 ? (
@@ -109,7 +134,7 @@ export default function QuickAdd() {
               </View>
               <Amount value={money(q.row.amount)} />
               {q.lastError ? (
-                <Pressable onPress={() => remove(q.row.id)} accessibilityRole="button" accessibilityLabel="Delete this expense" style={[s.small, { backgroundColor: c.soft }]}>
+                <Pressable onPress={() => discard(q.row.id)} accessibilityRole="button" accessibilityLabel="Delete this expense" style={[s.small, { backgroundColor: c.soft }]}>
                   <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 13 }}>Delete</Text>
                 </Pressable>
               ) : null}
@@ -121,57 +146,42 @@ export default function QuickAdd() {
         </Card>
       ) : null}
 
-      {data && data.accounts.length === 0 ? (
-        <Notice>Add an account first, then you can record spending against it.</Notice>
-      ) : null}
+      {data && data.accounts.length === 0 ? <Notice>Add an account first, then you can record spending against it.</Notice> : null}
 
       {data && data.accounts.length > 0 ? (
-        <Card>
-          <Label>Amount (₱)</Label>
-          <TextInput
-            value={amount}
-            onChangeText={setAmount}
-            placeholder="0.00"
-            placeholderTextColor={c.muted}
-            keyboardType="decimal-pad"
-            accessibilityLabel="Amount in pesos"
-            style={[s.amount, { color: c.ink, backgroundColor: c.soft, fontFamily: fonts.display }]}
-          />
-          <Label>Where</Label>
-          <TextInput
-            value={merchant}
-            onChangeText={setMerchant}
-            placeholder="Shop or note"
-            placeholderTextColor={c.muted}
-            maxLength={80}
-            style={[s.input, { color: c.ink, backgroundColor: c.soft, fontFamily: fonts.body }]}
-          />
-          <Label>Account</Label>
-          <View style={s.chips}>
-            {data.accounts.map((a) => (
-              <Chip key={a.id} label={a.name} on={a.id === account} onPress={() => setAccountId(a.id)} />
-            ))}
-          </View>
-          <Label>Category</Label>
-          <View style={s.chips}>
-            <Chip label="No category" on={categoryId === null} onPress={() => setCategoryId(null)} />
-            {data.categories.map((x) => (
-              <Chip key={x.id} label={x.name} on={x.id === categoryId} onPress={() => setCategoryId(x.id)} />
-            ))}
-          </View>
+        <>
+          <AmountBand value={amount} onChangeText={setAmount} note={note} />
+          <TypeSwitch value={type} onChange={(v) => { setProblem(null); setType(v); }} />
+          {type === 'transfer' ? <TransferPanel {...common} /> : null}
+          {type === 'refund' ? <RefundPanel {...common} categories={data.categories} today={today} /> : null}
+          {type === 'payback' ? <PaybackPanel {...common} /> : null}
+          {type === 'spend' ? (
+            <Card style={{ gap: 12 }}>
+              <Field label="Where">
+                <Input value={merchant} onChangeText={setMerchant} placeholder="Shop or note" maxLength={80} />
+              </Field>
+              <CardStack label="Paid from" accounts={cards} value={account} onChange={setAccountId} />
+              <Label>Category</Label>
+              <View style={s.chips}>
+                <Chip label="No category" on={categoryId === null} onPress={() => setCategoryId(null)} />
+                {data.categories.map((x) => (
+                  <Chip key={x.id} label={x.name} on={x.id === categoryId} onPress={() => setCategoryId(x.id)} />
+                ))}
+              </View>
 
-          <View style={s.chips}>
-            <Chip label={split ? "Don't split" : 'Split this bill'} on={split !== null} onPress={() => setSplit(split ? null : [{ name: '', amount: '' }])} />
-          </View>
-          {split ? <SplitFields total={parsePesos(amount.trim()) ?? null} rows={split} onRows={setSplit} dueOn={dueOn} onDueOn={setDueOn} today={today} /> : null}
+              <SwitchRow label="Split this bill" note="Only your share counts as spending" value={split !== null} onChange={(on) => setSplit(on ? newDraft() : null)} />
+              {split ? <Splitter draft={split} onChange={setSplit} total={centavos} today={today} onUseTotal={(t) => setAmount((t / 100).toFixed(2))} /> : null}
 
-          {problem ?<Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
-          {saved ? <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 14 }}>{saved}</Text> : null}
-
-          <Pressable onPress={save} disabled={saving} accessibilityRole="button" style={[s.btn, { backgroundColor: c.accent, opacity: saving ? 0.7 : 1 }]}>
-            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 16 }}>{saving ? 'Saving…' : 'Save expense'}</Text>
-          </Pressable>
-        </Card>
+              <Text accessibilityLiveRegion="polite" style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>
+                {split ? splitLine(split, centavos, hide) : `${peso(money(centavos ?? 0), hide)} to ${category ?? 'no category'}`}
+              </Text>
+              {problem ? <Text accessibilityRole="alert" style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
+              <Pressable onPress={() => void save()} disabled={saving} accessibilityRole="button" style={[s.btn, { backgroundColor: c.accent, opacity: saving ? 0.7 : 1 }]}>
+                <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 16 }}>{saving ? 'Saving…' : 'Save expense'}</Text>
+              </Pressable>
+            </Card>
+          ) : null}
+        </>
       ) : null}
     </Screen>
   );
@@ -180,9 +190,6 @@ export default function QuickAdd() {
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 40, borderRadius: 999, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  amount: { minHeight: 64, borderRadius: 10, paddingHorizontal: 14, fontSize: 32 },
-  input: { minHeight: 48, borderRadius: 10, paddingHorizontal: 14, fontSize: 15 },
   btn: { minHeight: 52, borderRadius: 999, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   small: { minHeight: 40, borderRadius: 999, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
 });

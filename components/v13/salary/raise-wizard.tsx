@@ -12,6 +12,7 @@ import type { Allowance, PayCutoff, SalaryEvent } from "@/lib/engine/types";
 import type { RaisePayload } from "@/lib/salary/event-input";
 import type { PlaceableLine } from "@/lib/salary/load";
 import { eventEffect, salaryAt, type SalaryInput } from "@/lib/salary/view";
+import { useToast } from "../feedback";
 import { Money } from "../money";
 import { MonthOfYear, MonthPicker } from "../pickers";
 import { Pick } from "../pick";
@@ -56,6 +57,7 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
   const [allocs, setAllocs] = useState<Alloc[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const toast = useToast();
 
   // What the form says, as numbers. null means not filled in properly yet.
   const parsed = useMemo(() => {
@@ -138,7 +140,10 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
     start(async () => {
       const r = await addSalaryEvent(payload());
       if (r.error) setError(r.error);
-      else router.push("/pay");
+      else {
+        toast("Salary event saved.");
+        router.push("/pay");
+      }
     });
   };
 
@@ -305,7 +310,7 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
                 {overPlaced ? <p className="v-flag v-bad" role="alert">The budget top-ups are more than the extra take-home. Go back and lower them.</p> : null}
                 {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
                 <div className="v-row v-wrap" style={{ gap: 10 }}>
-                  <button type="button" className="v-btn v-pri" disabled={busy || !numbersOk || overPlaced} onClick={save}>{busy ? "Saving…" : "Save event"}</button>
+                  <button type="button" className="v-btn v-pri" disabled={busy || !numbersOk || overPlaced} aria-busy={busy} onClick={save}>{busy ? "Saving…" : "Save event"}</button>
                   <button type="button" className="v-btn" onClick={() => setStep(3)}>Back</button>
                 </div>
               </div>

@@ -8,12 +8,15 @@ import { sourceOfKey } from '@/lib/lending/sources';
 import { createLoan, removeLoan } from '@/lib/lending/write';
 import { relativeDay } from '@/lib/now/format';
 import { manilaDate } from '@/lib/now/summary';
+import { CardStack } from '~/components/CardStack';
 import { DateInput } from '~/components/DateInput';
+import { useToast } from '~/components/Toast';
 import { Choices, LendFields, LoanActions, lendingEnv, newDraft, type LendDraft } from '~/components/Lending';
 import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
 import { Amount, Body, Card, Chip, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
+import { useStackAccounts } from '~/lib/stack';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
@@ -26,6 +29,7 @@ function LendSheet({ data, onClose, onSaved }: { data: Data; onClose: () => void
   const [recorded, setRecorded] = useState('');
   const [amount, setAmount] = useState('');
   const [accountId, setAccountId] = useState(data.payback.accounts[0]?.id ?? '');
+  const cards = useStackAccounts(data.payback.accounts);
   const [date, setDate] = useState<string>(data.lend.today);
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -63,7 +67,7 @@ function LendSheet({ data, onClose, onSaved }: { data: Data; onClose: () => void
           <Field label="Lent on">
             <DateInput label="Lent on" value={date} onChange={setDate} max={data.lend.today} />
           </Field>
-          <Choices label="Money left from" options={[...data.payback.accounts.map((a) => ({ key: a.id, label: a.name })), { key: '', label: 'Cash that no account tracks' }]} value={accountId} onPick={setAccountId} />
+          <CardStack label="Money left from" noneLabel="Cash that no account tracks" accounts={cards} value={accountId} onChange={setAccountId} />
         </>
       )}
       <LendFields ctx={data.lend} draft={draft} onChange={setDraft} amount={picked ? -picked.amount : (parsePesos(amount.trim()) ?? null)} />
@@ -82,6 +86,7 @@ export default function Lending() {
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const toast = useToast();
 
   const { open, paid } = sortLoans(data?.loans ?? []);
   const due = data ? dueLoans(data.loans, data.lend.today).length : 0;
@@ -95,7 +100,10 @@ export default function Lending() {
         onPress: async () => {
           const r = await removeLoan(supabase, l.id);
           if ('error' in r) setProblem(r.error);
-          else void reload();
+          else {
+            toast('Loan removed.');
+            void reload();
+          }
         },
       },
     ]);
@@ -122,7 +130,16 @@ export default function Lending() {
         </Pressable>
         {shown ? (
           <View style={{ gap: 10 }}>
-            {owed > 0 ? <LoanActions loan={l} ctx={data!.payback} onDone={() => void reload()} /> : null}
+            {owed > 0 ? (
+              <LoanActions
+                loan={l}
+                ctx={data!.payback}
+                onDone={() => {
+                  toast(`${l.borrower}’s loan updated.`);
+                  void reload();
+                }}
+              />
+            ) : null}
             {l.note ? <Body>{l.note}</Body> : null}
             {historyRows(l).map((h) => (
               <View key={h.key} style={[s.row, { borderTopWidth: 1, borderTopColor: c.line, paddingTop: 8 }]}>
@@ -170,6 +187,7 @@ export default function Lending() {
           onClose={() => setAdding(false)}
           onSaved={() => {
             setAdding(false);
+            toast('Loan saved.');
             void reload();
           }}
         />

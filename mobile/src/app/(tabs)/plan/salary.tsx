@@ -17,6 +17,7 @@ import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
+import { useToast } from '~/components/Toast';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const KIND: Record<string, string> = { start: 'Start', merit: 'Merit raise', promotion: 'Promotion', allowance: 'Allowance', adjustment: 'One-off' };
@@ -30,6 +31,7 @@ type Open =
 
 export default function Salary() {
   const c = useTheme();
+  const toast = useToast();
   const { hide } = useHide();
   const { width } = useWindowDimensions();
   const { data, error, refreshing, reload } = useLoad(async () => {
@@ -47,6 +49,7 @@ export default function Salary() {
   const hasStart = !!input?.events.some((e) => e.kind === 'start');
   const done = () => {
     setOpen(null);
+    toast('Salary saved.');
     void reload();
   };
   const row = [s.row];

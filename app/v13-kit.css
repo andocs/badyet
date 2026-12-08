@@ -87,3 +87,5 @@
 /* narrow columns on Now: names and amounts wrap instead of printing over each other */
 .v13 .v-bl-i{flex-wrap:wrap}.v13 .v-bl-i>.v-grow{flex:1 1 110px;min-width:90px}
 .v13 .v-env summary>.v-row.v-sp{flex-wrap:wrap}
+/* the fanned and peeking cards stack among themselves, never over a pinned footer */
+.v13 .v-csbox{isolation:isolate;z-index:0}

@@ -10,6 +10,7 @@ import { manilaDate } from '@/lib/now/summary';
 import { AccountTile, TileSkeleton } from '~/components/AccountTile';
 import { AddAccountSheet, EditAccountSheet, MoveSheet, ReconcileSheet } from '~/components/AccountSheets';
 import { CardBilling, CardSettingsSheet } from '~/components/CardBilling';
+import { useToast } from '~/components/Toast';
 import { loadCards, type Card as CreditCard } from '@/lib/cards/load';
 import { isoDate } from '@/lib/domain/dates';
 import { todayManila } from '@/lib/plans/validate';
@@ -192,9 +193,12 @@ export default function Accounts() {
       setMoving(false);
     }
   };
-  const done = () => {
+  // The toast comes after the sheet is gone: a native modal draws above it.
+  const toast = useToast();
+  const done = (message: string) => {
     setSheet(null);
     setOpenId(null);
+    toast(message);
     void reload();
     void cards.reload();
   };
@@ -244,7 +248,7 @@ export default function Accounts() {
           </Pressable>
         </>
       ) : null}
-      {card && sheet === 'card' ? <CardSettingsSheet card={card} onClose={() => setSheet(null)} onSaved={done} /> : null}
+      {card && sheet === 'card' ? <CardSettingsSheet card={card} onClose={() => setSheet(null)} onSaved={() => done('Card settings saved.')} /> : null}
       {open && !sheet ? <Detail a={open} card={card} onClose={() => setOpenId(null)} onAction={setSheet} onMove={move} moving={moving} /> : null}
       {open && sheet === 'reconcile' ? <ReconcileSheet a={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
       {open && sheet === 'move' ? <MoveSheet accounts={all} from={open} onClose={() => setSheet(null)} onSaved={done} /> : null}

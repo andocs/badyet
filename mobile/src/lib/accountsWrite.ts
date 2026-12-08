@@ -50,7 +50,7 @@ export async function reconcileAccount(supabase: SupabaseClient, input: { accoun
 }
 
 /** Moves money between two of your accounts: two confirmed transfer rows that point at each other. */
-export async function moveMoney(supabase: SupabaseClient, input: { from: string; to: string; amount: string }): Promise<Result> {
+export async function moveMoney(supabase: SupabaseClient, input: { from: string; to: string; amount: string; note?: string }): Promise<Result> {
   if (!UUID.test(input.from) || !UUID.test(input.to)) return { error: 'Pick both accounts.' };
   if (input.from === input.to) return { error: 'Pick two different accounts.' };
   const amount = parsePesos(input.amount);
@@ -60,7 +60,8 @@ export async function moveMoney(supabase: SupabaseClient, input: { from: string;
   if ((owned.data ?? []).length !== 2) return { error: 'One of those accounts was not found.' };
 
   const now = new Date().toISOString();
-  const base = { occurred_at: now, kind: 'transfer', source: 'transfer', status: 'confirmed', confirmed_at: now };
+  const note = input.note?.trim().slice(0, 200);
+  const base = { occurred_at: now, kind: 'transfer', source: 'transfer', status: 'confirmed', confirmed_at: now, ...(note ? { note } : {}) };
   const { data, error } = await supabase
     .from('transactions')
     .insert([

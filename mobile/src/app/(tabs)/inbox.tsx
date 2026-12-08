@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { canSplit, mergeTransfers } from '@/lib/inbox/transfer-rows';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { isoDate } from '@/lib/domain/dates';
 import { money } from '@/lib/domain/money';
 import { relativeDay, timeLabel } from '@/lib/now/format';
@@ -19,7 +19,11 @@ import { todayManila } from '@/lib/plans/validate';
 import { GmailBanner } from '~/components/GmailBanner';
 import { HeldCard, useHeldAccounts } from '~/components/HeldCards';
 import { InboxEditSheet } from '~/components/InboxEditSheet';
-import { Amount, Body, Card, Label, Notice, Screen } from '~/components/ui';
+import { CardStack, type StackAccount } from '~/components/CardStack';
+import { TypeSwitch, type TxType } from '~/components/Entry';
+import { useToast } from '~/components/Toast';
+import { Amount, Body, Card, Label, Loading, Notice, Screen } from '~/components/ui';
+import { useStackAccounts } from '~/lib/stack';
 import { useHeldItems } from '~/lib/CaptureRunner';
 import { confirmTransaction, ignoreTransaction, loadInbox, type Category, type InboxData, type InboxTxn } from '~/lib/inbox';
 import { supabase } from '~/lib/supabase';
@@ -63,14 +67,17 @@ function PendingCard({
   lending,
   refunds,
   onFile,
+  pending,
 }: {
+  /** What is being saved for this row right now. */
+  pending: 'confirm' | 'ignore' | null;
   /** The other side, when both sides of a transfer are here. */
   paired?: InboxTxn | null;
   refunds: InboxData['refunds'];
   lending: InboxData['lending'];
   /** Files the item as lending, a payback or a transfer to someone else. */
   onFile: (t: InboxTxn, run: () => Promise<Result>) => void;
-  accounts: { id: string; name: string }[];
+  accounts: StackAccount[];
   t: InboxTxn;
   categories: Category[];
   bills: { id: string; name: string }[];
@@ -88,36 +95,46 @@ function PendingCard({
   const [rule, setRule] = useState(t.guess === 'rule');
   const [note, setNote] = useState(t.note ?? '');
   const [billId, setBillId] = useState<string | null>(null);
-  // "Transfer" is a button, not a category: a move between your own accounts.
-  const [asT, setAsT] = useState(presetOthers);
   const isTransfer = t.kind === 'transfer';
-  // Lending: money out can be "Lending", money in can be a "Loan payback", and a transfer can go to "Others".
-  const [loanMode, setLoanMode] = useState(false);
+  // The type is its own switch, never a category: spending (or income), a move, a refund or a payback.
+  const [pickedType, setPickedType] = useState<TxType | null>(presetOthers ? 'transfer' : null);
+  // Money out filed as spending can be lending instead.
+  const [lent, setLent] = useState(false);
   const [draft, setDraft] = useState<LendDraft | null>(null);
   const [loanId, setLoanId] = useState<string | null>(null);
   const [rest, setRest] = useState<string | null>(null);
   const [owner, setOwner] = useState(t.otherOwner ?? '');
   const [what, setWhat] = useState<OtherWhat | null>(null);
   const openLoans = lending?.openLoans ?? [];
-  const lend = lending && !isTransfer && loanMode && t.amount < 0 ? lending.lend : null;
-  const loan = lending && !isTransfer && loanMode && t.amount > 0
-    ? (openLoans.find((l) => l.id === loanId) ?? openLoans.find((l) => outstandingOf(l) === t.amount) ?? openLoans.find((l) => outstandingOf(l) >= t.amount) ?? openLoans[0] ?? null)
-    : null;
-  const toOthers = lending && !isTransfer && asT && t.amount < 0 && otherId === 'others' ? lending.lend : null;
-  const lendDraft = lending ? (draft ?? newDraft(lending.lend)) : null;
-  const restDue = rest ?? (lending ? dueChips(lending.lend.today, lending.lend.paydays).find((d) => d.date > lending.lend.today)!.date : '');
   // Refunds: money in can give back a purchase, one still waiting here included. It opens as one when a rule said so, or the same
   // shop charged this account for at least this much.
   const back: RefundItem = { accountId: t.accountId, amount: t.amount, at: t.occurredAt, merchant: t.who };
   const canRefund = refunds.ready && t.amount > 0 && !isTransfer;
-  const [refundOn, setRefundOn] = useState<boolean | null>(null);
   const [bought, setBought] = useState<string | null>(null);
   const likely = canRefund ? likelyRefund(back, refunds.purchases) : null;
-  const refunding = canRefund && !loanMode && !asT && (refundOn ?? (isRefundRow(t) || likely !== null));
+  const type: TxType = pickedType ?? (canRefund && (isRefundRow(t) || likely !== null) ? 'refund' : 'spend');
+  const asT = !isTransfer && type === 'transfer';
+  const lend = lending && !isTransfer && type === 'spend' && lent && t.amount < 0 ? lending.lend : null;
+  const loan = !isTransfer && type === 'payback' && t.amount > 0
+    ? (openLoans.find((l) => l.id === loanId) ?? openLoans.find((l) => outstandingOf(l) === t.amount) ?? openLoans.find((l) => outstandingOf(l) >= t.amount) ?? openLoans[0] ?? null)
+    : null;
+  const toOthers = lending && asT && t.amount < 0 && otherId === 'others' ? lending.lend : null;
+  const lendDraft = lending ? (draft ?? newDraft(lending.lend)) : null;
+  const restDue = rest ?? (lending ? dueChips(lending.lend.today, lending.lend.paydays).find((d) => d.date > lending.lend.today)!.date : '');
+  const refunding = canRefund && type === 'refund';
   const purchase = refunding ? (refunds.purchases.find((p) => p.id === (bought ?? likely?.id ?? NO_PURCHASE)) ?? null) : null;
   const asksCategory = refunding && needsCategory(t.amount, purchase);
   const categoryNames = new Map(categories.map((x) => [x.id, x.name]));
-  const special = loanMode || toOthers !== null || refunding;
+  // A type this item cannot be: say why, and keep Confirm off.
+  const wrong = isTransfer
+    ? null
+    : type === 'refund' && !canRefund
+      ? (t.amount < 0 ? 'Only money that came in can be a refund.' : 'Refunds need the latest database update.')
+      : type === 'payback' && !loan
+        ? (t.amount < 0 ? 'Only money that came in can be a payback.' : 'Nobody owes you anything right now.')
+        : null;
+  const spending = !isTransfer && type === 'spend' && !lend;
+  const special = lend !== null || loan !== null || toOthers !== null || refunding || wrong !== null;
   const chosen = categories.find((x) => x.id === categoryId)?.name;
   // A transfer-looking item waits a few minutes for its other side; meanwhile it can only be filed as a Transfer.
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -127,7 +144,9 @@ function PendingCard({
     return () => clearInterval(timer);
   }, [t.holdUntil]);
   const holding = t.holdUntil !== null && Date.parse(t.holdUntil) > nowMs;
-  const canConfirm = refunding
+  const canConfirm = wrong
+    ? false
+    : refunding
     ? !asksCategory || categoryId !== null
     : lend
     ? lendDraft!.borrower.trim() !== '' && lendDraft!.dueOn !== ''
@@ -149,6 +168,7 @@ function PendingCard({
   };
 
   return (
+    <View pointerEvents={pending ? 'none' : 'auto'} style={pending ? { opacity: 0.6 } : undefined}>
     <Card>
       <View style={s.row}>
         <View style={{ flex: 1 }}>
@@ -165,27 +185,31 @@ function PendingCard({
         <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>A move between your accounts. It needs no category.</Text>
       ) : (
         <>
-          <View style={s.chips}>
-            <Chip label="↔ Transfer" on={asT} onPress={() => { setLoanMode(false); setRefundOn(false); setAsT((v) => !v); }} />
-            {canRefund ? <Chip label="Refund" on={refunding} onPress={() => { setRefundOn(!refunding); setAsT(false); setLoanMode(false); }} /> : null}
-            {lending && (t.amount < 0 || openLoans.length > 0) ? (
-              <Chip label={t.amount < 0 ? 'Lending' : 'Loan payback'} on={loanMode} onPress={() => { setAsT(false); setLoanMode((v) => !v); }} />
-            ) : null}
-            {categories.map((x) => (
-              <Chip key={x.id} label={x.name} on={!asT && !loanMode && !refunding && x.id === categoryId} onPress={() => { setAsT(false); setLoanMode(false); setRefundOn(false); setCategoryId(x.id); }} />
-            ))}
-          </View>
+          <TypeSwitch value={type} onChange={setPickedType} />
+          {wrong ? <Muted>{wrong}</Muted> : null}
+          {lending && type === 'spend' && t.amount < 0 ? (
+            <Choices label="Filed as" options={[{ key: 'spend', label: 'Spending' }, { key: 'lend', label: 'Lending' }]} value={lent ? 'lend' : 'spend'} onPick={(k) => setLent(k === 'lend')} />
+          ) : null}
+          {spending ? (
+            <View style={s.chips}>
+              {categories.map((x) => (
+                <Chip key={x.id} label={x.name} on={x.id === categoryId} onPress={() => setCategoryId(x.id)} />
+              ))}
+            </View>
+          ) : null}
           {asT ? (
             <View style={{ gap: 6 }}>
-              <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 12 }}>{t.amount < 0 ? 'Other account (where it arrived: the card, for a card payment)' : 'Other account (where it came from)'}</Text>
-              <View style={s.chips}>
-                <Chip label="Only this side" on={otherId === null} onPress={() => setOtherId(null)} />
-                {accounts.filter((a) => a.id !== t.accountId).map((a) => (
-                  <Chip key={a.id} label={a.name} on={otherId === a.id} onPress={() => setOtherId(a.id)} />
-                ))}
-                {lending && t.amount < 0 ? <Chip label="Others (someone else's account)" on={otherId === 'others'} onPress={() => setOtherId('others')} /> : null}
-              </View>
-              {otherId === 'others' ? null : <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Pick one to add the other side too, if it did not send its own message.</Text>}
+              <CardStack
+                label={t.amount < 0 ? 'Other account (the card, for a card payment)' : 'Other account (where it came from)'}
+                noneLabel="Only this side"
+                accounts={accounts.filter((a) => a.id !== t.accountId)}
+                value={otherId === 'others' ? null : otherId}
+                onChange={(v) => setOtherId(v || null)}
+              />
+              {lending && t.amount < 0 ? (
+                <Choices label="Or someone else's account" options={[{ key: 'no', label: 'Not this' }, { key: 'yes', label: 'Someone else' }]} value={otherId === 'others' ? 'yes' : 'no'} onPick={(k) => setOtherId(k === 'yes' ? 'others' : null)} />
+              ) : null}
+              {otherId === 'others' ? null : <Muted>Pick one to add the other side too, if it did not send its own message.</Muted>}
             </View>
           ) : null}
           {refunding ? (
@@ -228,12 +252,12 @@ function PendingCard({
               May be a transfer: waiting for the other side until {timeLabel(t.holdUntil!)}. Tap Transfer now, or confirm it as {t.amount < 0 ? 'spending' : 'income'} after that.
             </Text>
           ) : null}
-          {!special && t.guess && categoryId === t.categoryId ? (
+          {spending && t.guess && categoryId === t.categoryId ? (
             <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
               Suggested from {t.guess === 'rule' ? 'your rule' : 'what you did before'}.
             </Text>
           ) : null}
-          {!special && chosen && t.who !== 'Expense' ? (
+          {spending && chosen && t.who !== 'Expense' ? (
             <View style={s.row}>
               <Text
                 style={{
@@ -257,7 +281,7 @@ function PendingCard({
         </>
       )}
 
-      {!isTransfer && !special && t.amount < 0 && bills.length > 0 ? (
+      {spending && t.amount < 0 && bills.length > 0 ? (
         <View style={{ gap: 6 }}>
           <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Pays a bill? It will show as sent on Now.</Text>
           <View style={s.chips}>
@@ -284,8 +308,9 @@ function PendingCard({
           disabled={!canConfirm}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canConfirm }}
-          style={[s.btn, { flex: 1, backgroundColor: canConfirm ? c.accent : c.soft }]}
+          style={[s.btn, s.working, { flex: 1, backgroundColor: canConfirm ? c.accent : c.soft }]}
         >
+          {pending === 'confirm' ? <ActivityIndicator size="small" color={c.onAccent} /> : null}
           <Text
             style={{
               color: canConfirm ? c.onAccent : c.muted,
@@ -293,17 +318,19 @@ function PendingCard({
               fontSize: 15,
             }}
           >
-            {canConfirm ? confirmLabel : special ? 'Fill in the details' : holding && categoryId !== null ? 'Waiting for the other side' : 'Pick a category'}
+            {pending === 'confirm' ? 'Confirming…' : canConfirm ? confirmLabel : wrong ? 'Pick another type' : special ? 'Fill in the details' : holding && categoryId !== null ? 'Waiting for the other side' : 'Pick a category'}
           </Text>
         </Pressable>
-        <Pressable onPress={() => onIgnore(t)} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft }]}>
-          <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Not mine</Text>
+        <Pressable onPress={() => onIgnore(t)} accessibilityRole="button" accessibilityState={{ busy: pending === 'ignore' }} style={[s.btn, s.working, { backgroundColor: c.soft }]}>
+          {pending === 'ignore' ? <ActivityIndicator size="small" color={c.ink} /> : null}
+          <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{pending === 'ignore' ? 'Removing…' : 'Not mine'}</Text>
         </Pressable>
         <Pressable onPress={() => onEdit(t)} accessibilityRole="button" accessibilityLabel={`Edit ${t.who}`} style={[s.btn, { backgroundColor: c.soft }]}>
           <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Edit</Text>
         </Pressable>
       </View>
     </Card>
+    </View>
   );
 }
 
@@ -311,10 +338,13 @@ export default function Inbox() {
   const c = useTheme();
   const { data, error, refreshing, reload } = useLoad(() => loadInbox(supabase));
   const [view, setView] = useState<'check' | 'all'>('check');
-  // Rows you just ignored leave at once; rows you just confirmed turn confirmed at once. Both clear when the fresh data arrives.
+  // Once saved, an ignored row leaves and a confirmed one turns confirmed before the fresh data arrives.
   const [ignored, setIgnored] = useState<Set<string>>(new Set());
   const [confirmed, setConfirmed] = useState<Set<string>>(new Set());
-  const [problem, setProblem] = useState<string | null>(null);
+  // Rows being saved right now.
+  const [working, setWorking] = useState<Record<string, 'confirm' | 'ignore'>>({});
+  const toast = useToast();
+  const cards = useStackAccounts(data?.accounts ?? []);
   const [editing, setEditing] = useState<InboxTxn | null>(null);
   const today = useMemo(() => isoDate(todayManila()), []);
 
@@ -335,8 +365,7 @@ export default function Inbox() {
     ...(heldAccounts ? held.map((h) => ({ at: h.postTime, t: null as null, h })) : []),
   ].sort((a, b) => b.at - a.at);
 
-  // The row changes the moment you tap (leaves To check, and shows as confirmed in All activity); if the save fails it changes back
-  // with the reason, and once it has saved the fresh data replaces it.
+  // The row dims while it saves. Saved, it leaves To check; failed, it stays and a toast says why.
   async function act(t: InboxTxn, kind: 'confirm' | 'ignore', run: () => Promise<{ ok: true } | { error: string }>) {
     const set = kind === 'confirm' ? setConfirmed : setIgnored;
     // Both sides of a transfer answer together.
@@ -346,16 +375,14 @@ export default function Inbox() {
       ids.forEach((id) => n.delete(id));
       return n;
     };
-    setProblem(null);
+    setWorking((w) => ({ ...w, [t.id]: kind }));
+    const r = await run().catch(() => ({ error: 'Check your connection.' }));
+    setWorking((w) => Object.fromEntries(Object.entries(w).filter(([id]) => id !== t.id)));
+    if ('error' in r) return toast(`Not saved. ${r.error}`, 'bad');
     set((cur) => new Set([...cur, ...ids]));
-    const r = await run();
-    if ('error' in r) {
-      set(without);
-      setProblem(r.error);
-    } else {
-      await reload();
-      set(without);
-    }
+    toast(kind === 'confirm' ? `Confirmed ${t.who}.` : `${t.who} set aside as not yours.`);
+    await reload();
+    set(without);
   }
 
   return (
@@ -384,8 +411,7 @@ export default function Inbox() {
       </View>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {problem ? <Notice tone="error">{problem}</Notice> : null}
-      {!data && !error ? <Notice>Loading…</Notice> : null}
+      {!data && !error ? <Loading shape="inbox" /> : null}
 
       {data && view === 'check' ? (
         toCheck.length === 0 ? (
@@ -403,7 +429,8 @@ export default function Inbox() {
                 t={item.t!}
                 paired={item.t!.paired}
                 categories={data.categories}
-                accounts={data.accounts}
+                accounts={cards}
+                pending={working[item.t!.id] ?? null}
                 bills={data.bills}
                 lending={data.lending}
                 refunds={data.refunds}
@@ -477,8 +504,9 @@ export default function Inbox() {
           refunds={data.refunds}
           today={today}
           onClose={() => setEditing(null)}
-          onSaved={() => {
+          onSaved={(message) => {
             setEditing(null);
+            toast(message);
             void reload();
           }}
         />
@@ -515,6 +543,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  working: { flexDirection: 'row', gap: 8 },
   seg: { flexDirection: 'row', borderRadius: 999, padding: 4 },
   segBtn: {
     flex: 1,
