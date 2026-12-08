@@ -1,0 +1,82 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Card reminders as notifications</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@500;600;700&family=Gabarito:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="../v13-shared.css"><style>
+body{padding-bottom:60px}
+.wrapx{padding:20px 28px;display:flex;flex-direction:column;gap:34px}
+.num{font-variant-numeric:tabular-nums}
+.cmp{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:10px}
+.tag{align-self:flex-start;font:800 12px Gabarito;letter-spacing:.08em;border-radius:999px;padding:4px 12px}
+.tag.b{background:var(--soft);color:var(--muted);border:1px dashed var(--muted)}
+.tag.a{background:var(--accent);color:var(--on-accent)}
+.changes{margin:0;padding-left:18px;font-size:13px;color:var(--muted);max-width:760px}
+.changes b{color:var(--ink)}
+.calc{background:var(--soft);border-radius:8px;padding:10px 14px}
+.calc .r{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px}
+.calc .r.t{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-weight:800}
+/* web frame */
+.web{display:grid;grid-template-columns:150px minmax(0,1fr);background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
+.web .mini{background:var(--rail);border-right:1px solid var(--line);padding:14px 8px;display:flex;flex-direction:column;gap:1px;font-size:12px;font-weight:700;color:var(--muted)}
+.web .mini .g{text-transform:uppercase;letter-spacing:.04em;font-size:10px;padding:10px 8px 3px}
+.web .mini span.mi{padding:6px 8px;border-radius:7px}
+.web .mini span.on{background:var(--tint);color:var(--accent-text)}
+.web .mini span.new{outline:1px solid var(--accent)}
+.web .pg{padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+/* phone frame */
+.ph{width:340px;height:720px;background:var(--bg);border:1px solid var(--line);border-radius:26px;display:flex;flex-direction:column;overflow:hidden;position:relative;flex:none}
+.ph .sc{flex:1;overflow:auto;padding:18px 14px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
+.ph .card{padding:14px}
+.ph .sc>*{flex:none}
+.ph .tb{display:flex;background:var(--surface);border-top:1px solid var(--line);min-height:56px}
+.ph .tb span{flex:1;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--muted)}
+.ph .tb span.on{color:var(--accent-text)}
+.veil{position:absolute;inset:0;background:rgba(5,10,18,.62);display:flex;flex-direction:column;justify-content:flex-end;z-index:3}
+.veil.mid{justify-content:center;align-items:center;padding:16px}
+/* sheets */
+.sh{width:370px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;flex:none}
+.sh .grab{width:40px;height:4px;border-radius:99px;background:var(--line);margin:-4px auto 0}
+.sh.old{box-shadow:none}
+.shh{display:flex;align-items:center;gap:12px}
+.ic{width:40px;height:40px;border-radius:999px;display:grid;place-items:center;font:800 16px Gabarito;color:#fff;flex:none}
+.x{width:34px;height:34px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--muted);display:grid;place-items:center;font-weight:700;flex:none}
+.band{border-radius:14px;padding:14px 16px;background:linear-gradient(135deg,var(--hero-a),var(--hero-b));color:#E8EEF7;display:flex;flex-direction:column;gap:2px;position:relative;overflow:hidden}
+.band::after{content:"";position:absolute;right:-40px;top:-60px;width:170px;height:170px;background:radial-gradient(circle,rgba(52,211,153,.35),transparent 70%)}
+.band .k{font-size:12px;font-weight:700;color:#B9C9DD}
+.band .v{font:800 34px/40px Gabarito;font-variant-numeric:tabular-nums}
+.band .s{font-size:12px;font-weight:600;color:#D3EFE6}
+.in{min-height:42px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-weight:600;display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px}
+.in .m{color:var(--muted)}
+.fl{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+.fl .in{color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border-radius:999px;background:var(--soft);padding:7px 13px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--accent);color:var(--on-accent)}
+.minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mc{border-radius:10px;padding:8px 10px;color:#fff;font-size:11px;font-weight:700;min-height:58px;display:flex;flex-direction:column;justify-content:space-between;position:relative}
+.mc b{font:800 13px Gabarito}
+.mc.on{outline:3px solid var(--ink);outline-offset:1px}
+.swr{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:700;font-size:14px}
+.swr small{display:block;color:var(--muted);font-weight:600;font-size:12px}
+.sw{width:42px;height:25px;border-radius:99px;background:var(--line);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:99px;background:var(--ink)}
+.sw.on{background:var(--accent)}.sw.on::after{left:20px}
+.sec{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.sec>.h{font:800 13px Gabarito}
+.cta{display:flex;gap:8px;align-items:center}
+.cta .btn{flex:1}
+.danger{color:var(--red);font-weight:700;font-size:13px;text-align:center}
+.steps{display:flex;gap:6px}.steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}.steps i.on{background:var(--accent)}
+.line{display:flex;align-items:center;gap:10px;font-size:14px}
+.line .g{flex:1;min-width:0}.line small{display:block;color:var(--muted);font-size:12px;font-weight:600}
+/* charts */
+.legend{display:flex;flex-direction:column;gap:6px;font-size:13px;flex:1;min-width:150px}
+.legend div{display:flex;align-items:center;gap:8px}.legend i{width:10px;height:10px;border-radius:3px;flex:none}.legend span{flex:1}
+.donutrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.cols2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--soft);border-radius:8px;padding:10px}.stat small{display:block;color:var(--muted);font-weight:700;font-size:11px}.stat b{font:800 17px Gabarito;font-variant-numeric:tabular-nums}
+.paybar{display:flex;gap:2px;height:12px;border-radius:99px;overflow:hidden;background:var(--soft)}.paybar i{display:block;background:var(--accent)}
+.tl{display:flex;flex-direction:column}.tl .e{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;padding:7px 0;position:relative;font-size:14px}
+.tl .e::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:2px;background:var(--line)}
+.tl .e i{width:10px;height:10px;border-radius:99px;background:var(--accent);margin:5px 0 0 3px;position:relative}
+.tl .e.s i{background:var(--gold)}.tl .e small{display:block;color:var(--muted);font-size:12px;font-weight:600}
+</style></head><body data-shell="none"><div class="wrapx"><div><a href="index.html">← All round 2 mockups</a><h1>Card reminders as notifications</h1><div class="lbl">Made-up names and amounts.</div></div><section class="stack"><div><h2>Web</h2><div class="lbl">No card on Now. A Reminders button with a count opens a list; anything urgent also pops up once a day.</div></div><div class="cmp"><div class="col"><span class="tag b">BEFORE</span><div class="card" style="width:340px"><div class="row sp"><h2>Card reminders</h2><span class="btn sm">Open cards</span></div><p class="flag bad" style="margin:8px 0 0">Bank card: Set aside ₱9,000.00: pay it by Dec 10 (in 2 days) to clear the Nov 20 statement in full.</p><p class="flag bad" style="margin:8px 0 0">Store card: You have used 90% of the limit, ₱3,000.00 left. Hold the full payment until the statement on Dec 15, then pay it in full by Jan 5.</p><p class="sm muted">Bank card: ₱51,550.00 more to charge to reach your spend target.</p></div></div><div class="col"><span class="tag a">AFTER</span><div class="web" style="width:900px;max-width:100%"><div class="mini"><b style="font:800 15px Gabarito;color:var(--ink);padding:0 8px">Bad(yet)</b><span class="g">Today</span><span class="mi on">Now</span><span class="mi">History</span><span class="mi">Inbox</span><span class="mi">Accounts</span><span class="g">Plan</span><span class="mi">Salary and tax</span><span class="mi">Budget</span><span class="mi">Pay checklist</span><span class="mi">Loans</span><span class="mi">Bonuses</span><span class="mi">Funds</span><span class="mi">Forecast</span><span class="mi">Lending</span></div><div class="pg"><div class="row sp"><h1>Tue, 8 Dec</h1><span class="btn sm" style="position:relative">Reminders <span class="pill bad" style="padding:1px 7px">3</span></span></div><section class="hero"><div class="lbl">Safe to spend today</div><div class="big num">₱1,240.00</div></section><div style="height:300px"></div></div><div style="position:absolute;right:18px;top:62px;width:360px" class="card"><div class="row sp"><h2>Reminders</h2><span class="xs muted">Mark all read</span></div><div style="display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><span class="ic" style="background:#B03030;width:34px;height:34px;font-size:13px">!</span><div class="grow"><b style="font-size:14px">₱9,000.00 due in 2 days</b><div class="xs muted">Bank card · clears the Nov 20 statement</div><div class="row" style="gap:8px;margin-top:8px"><span class="btn sm pri">Record payment</span><span class="btn sm ghost">Later</span></div></div></div><div style="display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><span class="ic" style="background:#C08A12;width:34px;height:34px;font-size:13px">%</span><div class="grow"><b style="font-size:14px">Store card is 90% used</b><div class="xs muted">Hold the full payment until the Dec 15 statement, then pay in full by Jan 5</div><div class="row" style="gap:8px;margin-top:8px"><span class="btn sm">See card</span></div></div></div><div style="display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><span class="ic" style="background:#7A3FB8;width:34px;height:34px;font-size:13px">★</span><div class="grow"><b style="font-size:14px">₱51,550.00 to your target</b><div class="xs muted">Bank card · before Dec 20</div><div class="row" style="gap:8px;margin-top:8px"><span class="btn sm">See card</span></div></div></div></div></div></div></div><ul class="changes"><li><b>Nothing takes space on Now</b> until you open it.</li><li>Each reminder has its <b>own action</b>.</li><li>These show inside the app only, as agreed earlier: nothing arrives while it is closed.</li></ul></section><section class="stack"><div><h2>Phone</h2><div class="lbl">Left: the pop-up when you open the app and something is urgent. Right: the list behind the bell.</div></div><div class="cmp"><div class="col"><span class="tag b">BEFORE</span><div class="card" style="width:340px"><div class="row sp"><h2>Card reminders</h2><span class="btn sm">Open cards</span></div><p class="flag bad" style="margin:8px 0 0">Bank card: Set aside ₱9,000.00: pay it by Dec 10 (in 2 days) to clear the Nov 20 statement in full.</p><p class="flag bad" style="margin:8px 0 0">Store card: You have used 90% of the limit, ₱3,000.00 left. Hold the full payment until the statement on Dec 15, then pay it in full by Jan 5.</p><p class="sm muted">Bank card: ₱51,550.00 more to charge to reach your spend target.</p></div></div><div class="col"><span class="tag a">AFTER</span><div class="cmp"><div class="ph"><div class="sc"><div class="row sp"><h1 style="font-size:24px">Tue, 8 Dec</h1><span class="btn sm" style="position:relative">Reminders <span class="pill bad" style="padding:1px 7px">3</span></span></div><section class="hero"><div class="lbl">Safe to spend today</div><div class="big num">₱1,240.00</div></section></div><div class="tb"><span class="on">Now</span><span class="">Inbox</span><span class="">Add</span><span class="">Accounts</span><span class="">More</span></div><div class="veil mid"><div class="sh" style="width:300px"><div class="grab"></div><div style="text-align:center"><span class="ic" style="background:#B03030;width:56px;height:56px;font-size:24px;margin:0 auto 8px">!</span><h2>₱9,000.00 due in 2 days</h2><div class="sm muted">Bank card · pay by Thu, Dec 10 to avoid interest</div></div><span class="btn pri">Record payment</span><span class="btn">Remind me tomorrow</span><div class="xs muted" style="text-align:center">2 more reminders under the bell</div></div></div></div><div class="ph"><div class="sc"><h1 style="font-size:24px">Reminders</h1><div class="card"><div style="display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><span class="ic" style="background:#B03030;width:34px;height:34px;font-size:13px">!</span><div class="grow"><b style="font-size:14px">₱9,000.00 due in 2 days</b><div class="xs muted">Bank card · clears the Nov 20 statement</div><div class="row" style="gap:8px;margin-top:8px"><span class="btn sm pri">Record payment</span><span class="btn sm ghost">Later</span></div></div></div><div style="display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><span class="ic" style="background:#C08A12;width:34px;height:34px;font-size:13px">%</span><div class="grow"><b style="font-size:14px">Store card is 90% used</b><div class="xs muted">Hold the full payment until the Dec 15 statement, then pay in full by Jan 5</div><div class="row" style="gap:8px;margin-top:8px"><span class="btn sm">See card</span></div></div></div><div style="display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><span class="ic" style="background:#7A3FB8;width:34px;height:34px;font-size:13px">★</span><div class="grow"><b style="font-size:14px">₱51,550.00 to your target</b><div class="xs muted">Bank card · before Dec 20</div><div class="row" style="gap:8px;margin-top:8px"><span class="btn sm">See card</span></div></div></div></div></div><div class="tb"><span class="on">Now</span><span class="">Inbox</span><span class="">Add</span><span class="">Accounts</span><span class="">More</span></div></div></div></div></div></section></div></body></html>

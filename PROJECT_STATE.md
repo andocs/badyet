@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-82 Wants breakdown
+- **Active slice / milestone:** design round 2 (mockups)
 - **Gate:** waiting
-- **Next action:** User reviews redone mockups; update UI of rev-78..82 to match; run card_goals migration; merge; OTA
-- **User to-do now:** Review docs/mockups/v13-splits-cards.html; run migration 20261231000400_card_goals.sql
+- **Next action:** User reviews docs/mockups/round2; then slice the build; card_goals migration; merge; OTA
+- **User to-do now:** Review docs/mockups/round2/index.html
 
 ## 3. Execution log
 
@@ -53,6 +53,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 13:13 | rev-82 | User: mockups first for all UI revisions; making mockups of rev-78..82 for review before merge | -
 - 2026-12-08 13:15 | mockups | docs/mockups/v13-splits-cards.html for rev-78..82; fixed card reminder layout on web; Vercel preview success | 5b5f388
 - 2026-12-08 13:19 | mockups | Redone in the v13 mockup style (web + phone screens, docs/mockups/v13-splits-cards.html). They propose layouts that differ from the built UI; build to match only after approval | -
+- 2026-12-08 14:00 | mockups | User feedback 2026-12-08: (1) inventory all sheets/modals, redesign with before/after; (2) better card settings + billing period, show multiple payments per period; (3) card reminders as notification/popup, no Now card; (4) Past months becomes History under the Now nav section, more charts (pie), better UI; (5) rename Installments to Loans with matching UI | -
+- 2026-12-08 14:06 | mockups | Round 2 in docs/mockups/round2/index.html: 41 sheets before/after, card billing with multiple payments + settings, reminders as notifications, History with pie charts, Loans. No app code changed | -
 
 ## 4. Open questions
 
@@ -94,7 +96,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,971,616 | 28,765,067 | 1,018,506 | 16,854,080 | 1,296,190,970 | 4,991,424 |  |
+| **Cumulative** | 7,116,444 | 30,348,124 | 1,055,374 | 17,037,644 | 1,307,082,794 | 5,063,020 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -190,6 +192,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | rev-80 | 5,578 | 12,964 | 666 | 38,995 | 1,748,355 | 10,746 |  |
 | rev-81 | 5,759 | 12,972 | 856 | 2,141 | 481,112 | 1,359 |  |
 | rev-82 | 6,015 | 12,943 | 1,142 | 6,484 | 979,329 | 3,739 |  |
+| mockups round 2 | 144,828 | 1,583,057 | 36,868 | 79,643 | 4,139,827 | 39,586 |  |
 
 <!-- END SUMMARY -->
 
