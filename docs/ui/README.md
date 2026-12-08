@@ -6,6 +6,7 @@
 4. **Keep the app's identity** (DESIGN.md), but not plain: gradient figure band, icon header, account cards, grouped sections, a preview of what saving will do.
 5. **Show the full extent:** every option, toggle, help line and conditional state.
 6. Calendars keep their weekday letters (S M T W T F S).
-7. **Every action that reaches the server needs feedback:** see `docs/ui/actions.md`.
+7. **Inputs:** underlined text inputs and steppers are preferred. Most controls get a microanimation, with a reduced-motion fallback.
+8. **Every action that reaches the server needs feedback:** see `docs/ui/actions.md`.
 
 Mockups committed to this public repo use made-up names and amounts only.

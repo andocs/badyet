@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** design round 2 (mockups)
+- **Active slice / milestone:** design round 4 (mockups)
 - **Gate:** waiting
-- **Next action:** User reviews pop-ups and feedback mockups; then slice the build (Loans+History first); card_goals migration; merge; OTA
-- **User to-do now:** Review .private/prod-ui/compare.html and docs/mockups/round2/feedback.html
+- **Next action:** User picks pickers/inputs/splitter layout; then slice the build (Loans+History, splitter, cards, pop-ups); card_goals migration; merge; OTA
+- **User to-do now:** Try docs/mockups/round3/index.html
 
 ## 3. Execution log
 
@@ -59,6 +59,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 14:38 | mockups | Compared 18 real web pop-ups with targeted suggestions in .private/prod-ui/compare.html (gitignored, has real data). Web pop-ups are right drawers or centred dialogs; many editors are in-page. Phone sheets not yet checked against the device | -
 - 2026-12-08 14:47 | mockups | Pop-ups round 3 in .private/prod-ui/compare.html: app identity + round 2 elements, every field and 26 conditional states | -
 - 2026-12-08 15:08 | mockups | UI rules saved (docs/ui/README.md, AGENTS.md, memory); screenshot inventory scripts/ui-inventory.mjs (59 pictures in .private/ui-inventory); action/feedback inventory docs/ui/actions.md + docs/mockups/round2/feedback.html; pop-ups updated (compact account picker, separate not-spending block, underlined amounts, input styles board) | -
+- 2026-12-08 15:21 | mockups | Approved: loading/feedback states; most pop-ups. Not yet: account selection and transfer/refund/payback pickers. Asked: more text/dropdown styles with microanimations (loves stepper + underlined input); full bill splitting engine mockups (in expense split + a separate screen) | -
+- 2026-12-08 15:24 | mockups | docs/mockups/round3: account/type pickers, text+dropdown styles with microanimations, working bill splitter prototype (engine.js rules tested) inside Quick add, own screen and phone | -
 
 ## 4. Open questions
 
@@ -100,7 +102,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 7,116,444 | 30,348,124 | 1,055,374 | 17,037,644 | 1,307,082,794 | 5,063,020 |  |
+| **Cumulative** | 7,169,625 | 30,563,699 | 1,065,345 | 17,249,934 | 1,338,541,042 | 5,180,685 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -197,6 +199,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | rev-81 | 5,759 | 12,972 | 856 | 2,141 | 481,112 | 1,359 |  |
 | rev-82 | 6,015 | 12,943 | 1,142 | 6,484 | 979,329 | 3,739 |  |
 | mockups round 2 | 144,828 | 1,583,057 | 36,868 | 79,643 | 4,139,827 | 39,586 |  |
+| mockups round 4 | 0 | 0 | 0 | 53,277 | 3,747,833 | 19,266 |  |
 
 <!-- END SUMMARY -->
 
