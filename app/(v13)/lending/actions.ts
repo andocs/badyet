@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireAuthed } from "@/lib/auth/require";
 import { isoDate } from "@/lib/domain/dates";
 import type { FormState } from "@/lib/form-state";
-import { confirmOthers, createLoan, postponeLoan, recordPayback, removeLoan, writeOffLoan, type Env, type WriteOffInput, type LendInput, type OthersInput, type PaybackInput, type Result } from "@/lib/lending/write";
+import { splitBill, type SplitRow } from "@/lib/lending/split";
+import { confirmOthers,createLoan, postponeLoan, recordPayback, removeLoan, writeOffLoan, type Env, type WriteOffInput, type LendInput, type OthersInput, type PaybackInput, type Result } from "@/lib/lending/write";
 import { todayManila } from "@/lib/plans/validate";
 
 const env = (): Env => ({ today: isoDate(todayManila()), newId: () => crypto.randomUUID() });
@@ -17,6 +18,10 @@ function done(r: Result): FormState {
 
 export async function lendMoney(input: LendInput): Promise<FormState> {
   return done(await createLoan(await requireAuthed(), input, env()));
+}
+
+export async function splitExpense(input: { txnId: string; rows: SplitRow[]; dueOn: string }): Promise<FormState> {
+  return done(await splitBill(await requireAuthed(), input, env()));
 }
 
 export async function paybackLoan(input: PaybackInput): Promise<FormState> {

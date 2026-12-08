@@ -2,8 +2,13 @@
 
 import { createContext, useActionState, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { addExpense, type AddExpenseState } from "@/app/(v13)/actions";
+import { isoDate } from "@/lib/domain/dates";
+import { parsePesos } from "@/lib/domain/money";
+import { splitDue, type SplitRow } from "@/lib/lending/split";
+import { todayManila } from "@/lib/plans/validate";
 import { V13Icon } from "./icons";
 import { FormPick } from "./pick";
+import { SplitFields } from "./split-fields";
 
 export interface QuickAddAccount {
   id: string;
@@ -52,6 +57,10 @@ function QuickAddForm({ accounts, categories, onDone, onCancel }: { accounts: Qu
   useEffect(() => {
     if (state.ok) onDone();
   }, [state, onDone]);
+  const [amount, setAmount] = useState("");
+  const [split, setSplit] = useState<SplitRow[] | null>(null);
+  const [today] = useState(() => isoDate(todayManila()));
+  const [dueOn, setDueOn] = useState<string>(() => splitDue(today));
   return (
     <form action={action} className="v-qa">
       <div className="v-grab" aria-hidden="true" />
@@ -67,7 +76,7 @@ function QuickAddForm({ accounts, categories, onDone, onCancel }: { accounts: Qu
         <div className="v-frm">
           <label className="v-field">
             Amount (₱)
-            <input name="amount" inputMode="decimal" autoComplete="off" placeholder="0.00" required autoFocus />
+            <input name="amount" inputMode="decimal" autoComplete="off" placeholder="0.00" required autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
           <label className="v-field">
             Where
@@ -83,6 +92,14 @@ function QuickAddForm({ accounts, categories, onDone, onCancel }: { accounts: Qu
               <FormPick label="Category" name="category" options={[{ value: "", label: "No category" }, ...categories.map((x) => ({ value: x.id, label: x.name }))]} />
             </div>
           </div>
+          <div><button type="button" className="v-btn" aria-pressed={split !== null} onClick={() => setSplit(split ? null : [{ name: "", amount: "" }])}>{split ? "Don't split" : "Split this bill"}</button></div>
+          {split ? (
+            <>
+              <SplitFields total={parsePesos(amount.trim()) ?? null} rows={split} onRows={setSplit} dueOn={dueOn} onDueOn={setDueOn} today={today} />
+              <input type="hidden" name="split" value={JSON.stringify(split)} />
+              <input type="hidden" name="splitDue" value={dueOn} />
+            </>
+          ) : null}
           {state.error ? (
             <p className="v-flag v-bad" role="alert">
               {state.error}

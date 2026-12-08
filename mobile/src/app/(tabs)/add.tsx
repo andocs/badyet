@@ -1,7 +1,10 @@
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { money } from '@/lib/domain/money';
+import { money, parsePesos } from '@/lib/domain/money';
+import { sharesOf, splitBill, splitDue, type SplitRow } from '@/lib/lending/split';
+import { lendingEnv } from '~/components/Lending';
+import { SplitFields } from '~/components/SplitFields';
 import { relativeDay, timeLabel } from '@/lib/now/format';
 import { manilaDate } from '@/lib/now/summary';
 import { todayManila } from '@/lib/plans/validate';
@@ -44,6 +47,8 @@ export default function QuickAdd() {
   const account = accountId ?? data?.accounts[0]?.id ?? null;
   const today = isoDate(todayManila());
   const when = (iso: string) => `${relativeDay(manilaDate(iso), today)} ${timeLabel(iso)}`;
+  const [split, setSplit] = useState<SplitRow[] | null>(null);
+  const [dueOn, setDueOn] = useState<string>(() => splitDue(today));
 
   const save = useCallback(async () => {
     setProblem(null);
@@ -54,6 +59,14 @@ export default function QuickAdd() {
       setProblem(built.error);
       return;
     }
+    // A split is checked before the expense is saved, so a mistake saves nothing.
+    if (split) {
+      const shares = sharesOf(-built.row.amount, split);
+      if ('error' in shares) {
+        setProblem(shares.error);
+        return;
+      }
+    }
     setSaving(true);
     try {
       // Always queue first, then send: one path whether or not there is signal, and a retry can never double-save.
@@ -61,7 +74,12 @@ export default function QuickAdd() {
       await syncNow();
       const stillWaiting = (await outbox.all()).some((q) => q.row.id === id);
       await refresh();
-      setSaved(stillWaiting ? 'Saved on your phone. It will sync when you are back online.' : 'Saved.');
+      // Splitting needs the expense on the server first; offline, it is saved whole and split later from the Inbox.
+      const done = split && !stillWaiting ? await splitBill(supabase, { txnId: id, rows: split, dueOn }, lendingEnv()) : null;
+      if (done && 'error' in done) setProblem(`Saved, but not split: ${done.error} Split it from the Inbox.`);
+      else if (stillWaiting) setSaved(split ? 'Saved whole on your phone. Once it has synced, split it from the Inbox.' : 'Saved on your phone. It will sync when you are back online.');
+      else setSaved(split ? 'Saved and split. Only your share counts as spending.' : 'Saved.');
+      setSplit(null);
       setAmount('');
       setMerchant('');
       setCategoryId(null);
@@ -70,7 +88,7 @@ export default function QuickAdd() {
     } finally {
       setSaving(false);
     }
-  }, [amount, merchant, account, categoryId, syncNow, refresh]);
+  }, [amount, merchant, account, categoryId, split, setSplit, dueOn, syncNow, refresh]);
 
   return (
     <Screen title="Quick add" refreshing={refreshing} onRefresh={reload}>
@@ -142,7 +160,12 @@ export default function QuickAdd() {
             ))}
           </View>
 
-          {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
+          <View style={s.chips}>
+            <Chip label={split ? "Don't split" : 'Split this bill'} on={split !== null} onPress={() => setSplit(split ? null : [{ name: '', amount: '' }])} />
+          </View>
+          {split ? <SplitFields total={parsePesos(amount.trim()) ?? null} rows={split} onRows={setSplit} dueOn={dueOn} onDueOn={setDueOn} today={today} /> : null}
+
+          {problem ?<Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
           {saved ? <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 14 }}>{saved}</Text> : null}
 
           <Pressable onPress={save} disabled={saving} accessibilityRole="button" style={[s.btn, { backgroundColor: c.accent, opacity: saving ? 0.7 : 1 }]}>

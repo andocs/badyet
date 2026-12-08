@@ -12,6 +12,8 @@ import { undoRefund } from '@/lib/refunds/write';
 import { splitTransfer } from '@/lib/inbox/split-transfer';
 import { Choices, DateField, LendFields, lendingEnv, Muted, newDraft, type LendDraft } from '~/components/Lending';
 import { DateInput } from '~/components/DateInput';
+import { SplitFields } from '~/components/SplitFields';
+import { sharesOf, splitBill, splitDue, type SplitRow } from '@/lib/lending/split';
 import { Chip } from '~/components/ui';
 import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
 import type { InboxData, InboxTxn } from '~/lib/inbox';
@@ -94,13 +96,22 @@ export function InboxEditSheet({ otherSide = null, t, accounts, categories, lend
       },
     ]);
 
+  const canSplit = !!lending && !paired && !link && !isTransfer && filed === 'normal' && shownDirection === 'out';
+  const [splitRows, setSplitRows] = useState<SplitRow[] | null>(null);
+  const [splitDueOn, setSplitDueOn] = useState<string>(() => splitDue(today));
+  const splitting = canSplit ? splitRows : null;
+
   const save = async () => {
+    // Checked before anything is saved, so a mistake in the split changes nothing.
+    const shares = splitting ? sharesOf(centavos ?? 0, splitting) : null;
+    if (shares && 'error' in shares) return setProblem(shares.error);
     setBusy(true);
     setProblem(null);
     const about = lending && !paired ? editLending(filed, link !== null, loanDraft!, { loanId: chosen?.id ?? '', nextDue: rest > 0 ? nextDue : null }) : undefined;
     const r = await editTransaction(supabase, { id: t.id, merchant, amount, direction: shownDirection, accountId, categoryId: filed === 'refund' ? (purchase?.categoryId ?? categoryId) : isTransfer || filed !== 'normal' ? undefined : categoryId, date, time, note, ...(filed === 'refund' ? { refund: { as: 'refund' as const, purchaseId: purchase?.id ?? null } } : wasRefund ? { refund: { as: 'none' as const } } : {}), ...(askOwner && otherOwner.trim() !== (t.otherOwner ?? '') ? { otherOwner } : {}), ...(about ? { lending: about } : {}) }, lendingEnv());
+    const done = !('error' in r) && splitting ? await splitBill(supabase, { txnId: t.id, rows: splitting, dueOn: splitDueOn }, lendingEnv()) : r;
     setBusy(false);
-    if ('error' in r) setProblem(r.error);
+    if ('error' in done) setProblem(done.error);
     else onSaved();
   };
 
@@ -187,6 +198,14 @@ export function InboxEditSheet({ otherSide = null, t, accounts, categories, lend
           </View>
         </Field>
       )}
+      {canSplit ? (
+        <>
+          <View style={{ flexDirection: 'row' }}>
+            <Chip label={splitting ? "Don't split" : 'Split this bill'} on={splitting !== null} onPress={() => setSplitRows(splitRows ? null : [{ name: '', amount: '' }])} />
+          </View>
+          {splitting ? <SplitFields total={centavos} rows={splitting} onRows={setSplitRows} dueOn={splitDueOn} onDueOn={setSplitDueOn} today={today} /> : null}
+        </>
+      ) : null}
       {askOwner ? (
         <Field label="Others: whose account did it go to? (optional)">
           <Input value={otherOwner} onChangeText={setOtherOwner} maxLength={80} placeholder="Only for someone else's account" />

@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-77 published
+- **Active slice / milestone:** rev-78 Split a bill
 - **Gate:** none
-- **Next action:** Hear back about the card payment (which account the item was on, what changed); user chooses web/phone parity gaps to close; emails/notifications still to confirm
+- **Next action:** Build rev-78 Split a bill
 - **User to-do now:** Reopen the phone app twice; check the card on Now and Accounts; for a card payment use Transfer with the card as the other account
 
 ## 3. Execution log
@@ -57,6 +57,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-06 19:28 | rev-77 | Credit cards: Now tiles and account proof now in 'owed' terms (payment lowers it); pending transfer pairs are one card on web+phone; web vs phone review (by reading code, not using apps): phone lacks receive QR, diagnostics viewer, future-years ladder and compare on Budget, read-only Inbox detail; 755 web / 200 phone tests; Vercel success; not published | 1cf9f63
 - 2026-12-06 19:44 | rev-77 | Card payment: marking an item with the 'Credit card payment' category saved only one side (card untouched); category no longer offered or suggested, confirm/edit refuse it and say to use Transfer with the card as other account; real 'doubling' not reproduced; Now/account proof in owed terms; pending transfer pairs one card; 755 web / 203 phone; Vercel success | f1904e4
 - 2026-12-06 19:46 | rev-77 | Published: merged to main (Vercel success) and OTA to preview | 91460b8
+- 2026-12-08 12:42 | rev-78 | Scoped request: splits, cards, history, planned-vs-spent question; found Wants double-count when a Wants category has its own budget line (not yet reproduced by test) | -
 
 ## 4. Open questions
 
@@ -196,10 +197,12 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 ## Slice plan
 
-Batch 5 (notes in docs/BATCH-5-notes.md, 2026-11-25). Decisions: necessary deductions = tax, SSS, PhilHealth, Pag-IBIG, SSS PenBoost; HMO / savings plan / other stay subtracted from take-home as now, shown in their own payslip section, plus a read-only "from your payslip" card on Budget (not part of the planned total); chart defaults to "saved so far" (never drops) with a balance switch; pay checklist gets mockups first.
-- rev-40 (one gate): (6) prompt when deselecting a usual RTO day (Wants / pool / savings); (7) hide the Transfer category and Transfers group everywhere, add an Inbox "Transfer" button; (4) SSS and Pag-IBIG from the official rules, shown as real values on web and phone; (9) Forecast chart default "saved so far" + balance switch; (2) late transfer emails attach to the existing Inbox item; (5) payslip deduction sections + Budget read-only card; (8) savings plan shown per fund in Forecast and Funds page; (1) Wants in Planned vs spent once the user says how Wants lines are set up (picker saved list? percent/rest lines? feeds-savings group?).
-- rev-41: pay checklist MOCKUPS (web + phone): per-cutoff checklist grouped by wallet with wallet totals, like the sheet's To Transfer tab.
-- rev-42: pay checklist build per the rev-41 choice.
+Approved scope 2026-12-08 (web + phone; reminders in-app only, no phone notifications)
+- rev-78 Split a bill: split a new or already captured expense by people/amounts; only my share counts in spend, envelopes and daily; others' shares are owed to me via lending (repayment is not income); account/card balance moves by the full amount.
+- rev-79 Cards setup + billing period: edit limit, statement day, due day; per period (current and past) spent, paid, remaining.
+- rev-80 Card reminders on Now: statement and due dates; new period started (best time to buy); warn at a set % of limit; near limit, remind to hold full payment until the statement is out, then pay in full by the due date; spend target progress.
+- rev-81 Past months: spending per month by category.
+- rev-82 Wants breakdown by category; fix double count when a Wants category has its own budget line.
 
 ## Decisions & architecture
 

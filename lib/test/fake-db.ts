@@ -14,9 +14,11 @@ export function fakeDb(tables: Record<string, Row[]>): SupabaseClient {
       if (action === "update") hit.forEach((r) => Object.assign(r, values));
       if (action === "delete") for (const r of hit) table.splice(table.indexOf(r), 1);
       if (action === "insert") {
-        const row = { id: `new-${table.length}`, ...values };
-        table.push(row);
-        return [row];
+        return (Array.isArray(values) ? (values as Row[]) : [values]).map((v) => {
+          const row = { id: `new-${table.length}`, ...v };
+          table.push(row);
+          return row;
+        });
       }
       return hit.map((r) => ({ ...r }));
     };

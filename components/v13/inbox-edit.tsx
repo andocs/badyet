@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { editInboxItem } from "@/app/(v13)/inbox/actions";
+import { splitExpense } from "@/app/(v13)/lending/actions";
+import { sharesOf, splitDue, type SplitRow } from "@/lib/lending/split";
+import { SplitFields } from "./split-fields";
 import { manilaFields } from "@/lib/inbox/edit";
 import { parsePesos } from "@/lib/domain/money";
 import { editLending, loanOfTxn, pesoText, withSource, type Filed } from "@/lib/lending/forms";
@@ -85,12 +88,22 @@ export function InboxEditForm({ t, accounts, categories, lending, refunds, today
   const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
   const refundAsks = filed === "refund" && needsCategory(back.amount, purchase);
 
+  const canSplit = lending !== null && !paired && !link && !isTransfer && filed === "normal" && shownDirection === "out";
+  const [splitRows, setSplitRows] = useState<SplitRow[] | null>(null);
+  const [splitDueOn, setSplitDueOn] = useState<string>(() => splitDue(today));
+  const splitting = canSplit ? splitRows : null;
+
   const save = () =>
     start(async () => {
       setError(null);
+      // Checked before anything is saved, so a mistake in the split changes nothing.
+      const shares = splitting ? sharesOf(centavos ?? 0, splitting) : null;
+      if (shares && "error" in shares) return setError(shares.error);
       const about = lending && !paired ? editLending(filed, link !== null, loanDraft!, { loanId: chosen?.id ?? "", nextDue: rest > 0 ? nextDue : null }) : undefined;
       const r = await editInboxItem({ id: t.id, merchant, amount, direction: shownDirection, accountId, categoryId: filed === "refund" ? (purchase?.categoryId ?? (categoryId || null)) : isTransfer || filed !== "normal" ? undefined : categoryId || null, date, time, note, ...(filed === "refund" ? { refund: { as: "refund" as const, purchaseId: purchase?.id ?? null } } : wasRefund ? { refund: { as: "none" as const } } : {}), ...(askOwner && otherOwner.trim() !== (t.otherOwner ?? "") ? { otherOwner } : {}), ...(about ? { lending: about } : {}) });
-      if (r.error) setError(r.error);
+      if (r.error) return setError(r.error);
+      const done = splitting ? await splitExpense({ txnId: t.id, rows: splitting, dueOn: splitDueOn }) : null;
+      if (done?.error) setError(done.error);
       else onSaved();
     });
 
@@ -151,6 +164,12 @@ export function InboxEditForm({ t, accounts, categories, lending, refunds, today
           <div style={{ marginTop: 6 }}><Pick label="Category" value={categoryId} placeholder="No category" options={[{ value: "", label: "No category" }, ...categories.map((c) => ({ value: c.id, label: c.name }))]} onChange={setCategoryId} /></div>
         </div>
       )}
+      {canSplit ? (
+        <>
+          <div><button type="button" className="v-btn" aria-pressed={splitting !== null} onClick={() => setSplitRows(splitRows ? null : [{ name: "", amount: "" }])}>{splitting ? "Don't split" : "Split this bill"}</button></div>
+          {splitting ? <SplitFields total={centavos} rows={splitting} onRows={setSplitRows} dueOn={splitDueOn} onDueOn={setSplitDueOn} today={today} /> : null}
+        </>
+      ) : null}
       {askOwner ? <label className="v-field">Others: whose account did it go to? (optional)<input value={otherOwner} maxLength={80} placeholder="Only for someone else's account" onChange={(e) => setOtherOwner(e.target.value)} /></label> : null}
       <div className="v-grid2">
         <div className="v-field">Date<DatePicker label="Date" value={date} onChange={setDate} /></div>

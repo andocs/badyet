@@ -5,6 +5,9 @@ import { parsePesos } from "@/lib/domain/money";
 import { requireAuthed } from "@/lib/auth/require";
 import { markBillSent, undoBillSent } from "@/lib/bills/send";
 import { recordPay, saveNowCategories } from "@/lib/pay/payday";
+import { isoDate } from "@/lib/domain/dates";
+import { sharesOf, splitBill, type SplitRow } from "@/lib/lending/split";
+import { todayManila } from "@/lib/plans/validate";
 
 export interface AddExpenseState {
   ok?: boolean;
@@ -37,8 +40,23 @@ export async function addExpense(_prev: AddExpenseState, formData: FormData): Pr
     if (!cat.data) return { error: "That category was not found." };
   }
 
+  // A split is checked before the expense is saved, so a mistake saves nothing.
+  let rows: SplitRow[] | null = null;
+  const splitRaw = String(formData.get("split") ?? "");
+  if (splitRaw !== "") {
+    try {
+      rows = (JSON.parse(splitRaw) as SplitRow[]).map((r) => ({ name: String(r.name), amount: String(r.amount) }));
+    } catch {
+      return { error: "Could not read the split. Try again." };
+    }
+    const shares = sharesOf(amount, rows);
+    if ("error" in shares) return { error: shares.error };
+  }
+
   const now = new Date().toISOString();
+  const id = crypto.randomUUID();
   const { error } = await supabase.from("transactions").insert({
+    id,
     account_id: account,
     occurred_at: now,
     amount: -amount,
@@ -50,6 +68,16 @@ export async function addExpense(_prev: AddExpenseState, formData: FormData): Pr
     confirmed_at: now,
   });
   if (error) return { error: "Could not save that. Try again." };
+
+  if (rows) {
+    const split = await splitBill(supabase, { txnId: id, rows, dueOn: String(formData.get("splitDue") ?? "") }, { today: isoDate(todayManila()), newId: () => crypto.randomUUID() });
+    if ("error" in split) {
+      // Take the expense back out, so saving again cannot record it twice.
+      await supabase.from("transactions").delete().eq("id", id);
+      return { error: split.error };
+    }
+    for (const path of ["/inbox", "/lending", "/accounts", "/budget"]) revalidatePath(path);
+  }
 
   revalidatePath("/");
   return { ok: true };
