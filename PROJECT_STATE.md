@@ -10,12 +10,13 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-82 Wants breakdown
-- **Gate:** none
-- **Next action:** Build rev-79..82 on stacked branches; merge only at the end (user, 2026-12-08)
-- **User to-do now:** Review rev-78: split a bill
+- **Gate:** waiting
+- **Next action:** User reviews mockups of rev-78..82; then run card_goals migration, merge, OTA
+- **User to-do now:** Review mockups before anything is merged
 
 ## 3. Execution log
 
+- earlier: 15 events (2026-11-30 to 2026-12-04) covering rev-70, rev-71, rev-72, rev-73, rev-74, rev-75, rev-76
 - earlier: 15 events (2026-11-29 to 2026-11-30) covering rev-64, rev-65, rev-66, rev-67, rev-68, rev-69
 - earlier: 15 events (2026-11-26 to 2026-11-29) covering rev-59, cleanup, rev-60, rev-61, rev-62, rev-63
 - earlier: 15 events (2026-11-26 to 2026-11-26) covering rev-52, rev-53, rev-54, rev-47..54, rev-55, rev-56, rev-56..57, rev-58, cleanup, rev-59
@@ -38,21 +39,6 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering slice-6, slice-7, slice-8, slice-9, phase3, rev-1, rev-2, rev-3, rev-4
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering phase1, slice-1, slice-2, slice-3, slice-4, slice-5
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering Phase 1, Phase 1 / Gate 1, phase1
-- 2026-11-30 21:20 | rev-70 | Report: no notifications/emails read after rev-67..69. Log shows empty queue; refunds migration (rev-63) never applied (42703 refund_of). Added capture diagnostics on rev/70, not published | 6396f9e
-- 2026-11-30 21:32 | rev-70 | Schema probe: refund_of, pair_skip, fund_id, top_up all exist (the 21:14 42703 is not current). Engine end-to-end sim passes (notification, emails, repeat runs); cause of capture report still unknown, needs device evidence. Diagnostics not published | 5443188
-- 2026-11-30 21:35 | rev-70 | Published: merged to main (Vercel success), OTA group e626d166; capture cause still open | a2ba5e5
-- 2026-11-30 21:46 | rev-71 | Server's last captured item 10:44 Manila, before the rev-67..69 OTA (~11:16). Restored capture files to rev-66 (rev-67 email timing removed); one-time email re-read after 10:44; capture logs; 730 web / 195 phone tests; Vercel success; root cause in rev-67 not identified | 99d1073
-- 2026-11-30 21:48 | rev-71 | Published: merged to main (Vercel success) and OTA to preview | 0028994
-- 2026-11-30 21:52 | rev-72 | After rev-71 re-read: 13 matched, 13 ignored, 3 unverified (rev-64 sender check rejects them). No queue lines (notifications still not arriving). Built per-email reason log, not published; Vercel success | 7c14803
-- 2026-11-30 21:56 | rev-72 | User's screenshot: 3 self-sent emails match the 3 unverified. rev-64 refused mail sent from your own account (no Authentication-Results). Fix: trust SENT label with no inbound headers; per-email reason log; one more re-read. Grab ride receipt wording likely unsupported (Booking ID / Total Paid); no built-in Maya email reader. Notifications still not arriving. Vercel success | 98dcf6b
-- 2026-11-30 22:00 | rev-72 | Published: merged to main (Vercel success) and OTA to preview; effect on real mail not yet confirmed | 2e9eb83
-- 2026-11-30 22:32 | rev-73 | Self-sent emails now read (user confirmed); other senders still not, cause unknown. No gmail-mail rows: log upload kept only newest 200 and skipped the rest (fixed). Added read-only on-phone email report; 200 phone tests; Vercel success; not published | adfe5b3
-- 2026-11-30 22:37 | rev-73 | Published: merged to main (Vercel success) and OTA to preview | 1090eda
-- 2026-11-30 22:45 | rev-74 | Reproduced: tester reads with notification readers + pasted text; live email read only email readers/patterns on layout lines. Live email now falls back to notification wording per line/sentence/flat; one more re-read (keeps recent). Notification path code identical to rev-65; Gmail app alerts reach app (22:00 queue n=2). 737 web / 200 phone; Vercel success; not published | 6419840
-- 2026-11-30 22:47 | rev-74 | Published: merged to main (Vercel success) and OTA to preview | 74fd4be
-- 2026-11-30 22:54 | rev-75 | Grab ride receipt: user's patterns match pasted text; built-in ride reader added (tolerant of glued words/masked card), htmlToLines strips comments and invisible chars, {any} needs one space, email report shows text read; real HTML not seen; 746 web / 200 phone; Vercel success; not published | 877c826
-- 2026-11-30 22:56 | rev-75 | Published: merged to main (Vercel success) and OTA to preview | 27bf944
-- 2026-12-04 14:48 | rev-76 | Write off a loan (web+phone): spending today in chosen category, matching entry keeps balances, Wants/line restored, fund stays down; needs migration 20261231000300_loan_writeoff.sql; 752 web / 200 phone tests; Vercel success | 486e665
 - 2026-12-04 14:53 | rev-76 | Published: migration run by user; merged to main (Vercel success) and OTA to preview | 328eeaa
 - 2026-12-06 19:28 | rev-77 | Credit cards: Now tiles and account proof now in 'owed' terms (payment lowers it); pending transfer pairs are one card on web+phone; web vs phone review (by reading code, not using apps): phone lacks receive QR, diagnostics viewer, future-years ladder and compare on Budget, read-only Inbox detail; 755 web / 200 phone tests; Vercel success; not published | 1cf9f63
 - 2026-12-06 19:44 | rev-77 | Card payment: marking an item with the 'Credit card payment' category saved only one side (card untouched); category no longer offered or suggested, confirm/edit refuse it and say to use Transfer with the card as other account; real 'doubling' not reproduced; Now/account proof in owed terms; pending transfer pairs one card; 755 web / 203 phone; Vercel success | f1904e4
@@ -63,6 +49,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-08 13:08 | rev-79 | Card settings and billing periods (web+phone), migration 20261231000400_card_goals.sql not yet run; all checks pass | e028ccf
 - 2026-12-08 13:09 | rev-80 | Card reminders on Now (web+phone); all checks pass | ffbe75c
 - 2026-12-08 13:11 | rev-81 | Past months view (web+phone); all checks pass | c5ee24c
+- 2026-12-08 13:13 | rev-82 | Wants breakdown and double-count fix; all checks pass; Vercel preview success on the stack | f0d975e
+- 2026-12-08 13:13 | rev-82 | User: mockups first for all UI revisions; making mockups of rev-78..82 for review before merge | -
 
 ## 4. Open questions
 
@@ -104,7 +92,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 6,965,601 | 28,752,124 | 1,017,364 | 16,847,596 | 1,295,211,641 | 4,987,685 |  |
+| **Cumulative** | 6,971,616 | 28,765,067 | 1,018,506 | 16,854,080 | 1,296,190,970 | 4,991,424 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -199,6 +187,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | rev-79 | 59,796 | 319,201 | 15,528 | 61,542 | 1,388,081 | 26,053 |  |
 | rev-80 | 5,578 | 12,964 | 666 | 38,995 | 1,748,355 | 10,746 |  |
 | rev-81 | 5,759 | 12,972 | 856 | 2,141 | 481,112 | 1,359 |  |
+| rev-82 | 6,015 | 12,943 | 1,142 | 6,484 | 979,329 | 3,739 |  |
 
 <!-- END SUMMARY -->
 

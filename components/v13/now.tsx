@@ -60,7 +60,8 @@ export function NowPage({ data, pending, paybacks = [], reminders = [] }: { data
             </div>
             {reminders.map((r) => (
               <p key={r.key} className={r.tone === "warn" ? "v-flag v-bad" : "v-sm v-muted"} style={{ margin: "8px 0 0" }}>
-                <b>{r.card}:</b> {r.text}
+                {/* One child: the warning style lays its children side by side. */}
+                <span><b>{r.card}:</b> {r.text}</span>
               </p>
             ))}
           </section>
