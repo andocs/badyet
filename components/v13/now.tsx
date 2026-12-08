@@ -305,6 +305,13 @@ function Envelopes({ envelopes, dayNumber, daysTotal }: { envelopes: Envelope[];
                 <span>of <Money value={e.plan} /> · marker = pace</span>
               </div>
             </summary>
+            {e.parts && e.parts.length > 0 ? (
+              <div className="v-calc" aria-label="Wants by category">
+                {e.parts.map((part) => (
+                  <div className="v-r" key={part.categoryId}><span>{part.name}</span><Money value={part.spent} /></div>
+                ))}
+              </div>
+            ) : null}
             <ul className="v-list v-tx">
               {e.txns.length === 0 ? (
                 <li className="v-muted">Nothing yet. Pip is proud.</li>

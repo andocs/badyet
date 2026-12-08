@@ -273,6 +273,16 @@ function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: nu
       </Pressable>
       {open ? (
         <View style={{ marginTop: 8, gap: 6 }}>
+          {e.parts && e.parts.length > 0 ? (
+            <View style={{ backgroundColor: c.soft, borderRadius: 8, padding: 10, gap: 4 }}>
+              {e.parts.map((part) => (
+                <View key={part.categoryId} style={s.between}>
+                  <Body style={{ flex: 1 }}>{part.name}</Body>
+                  <Amount value={part.spent} />
+                </View>
+              ))}
+            </View>
+          ) : null}
           {e.txns.length === 0 ? (
             <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>Nothing yet.</Text>
           ) : (
