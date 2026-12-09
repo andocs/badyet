@@ -14,7 +14,7 @@ function read(): boolean {
 type Ctx = { hide: boolean; toggle: () => void };
 const HideCtx = createContext<Ctx>({ hide: false, toggle: () => {} });
 
-/** Hide-amounts mode: every peso figure shows as asterisks. Remembered on the phone. */
+/** Hide-amounts mode: every peso figure shows as bullets. Remembered on the phone. */
 export function HideProvider({ children }: { children: ReactNode }) {
   const [hide, setHide] = useState(read);
   const toggle = useCallback(() => {

@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-86 + rev-87: merged and published
-- **Gate:** none
-- **Next action:** User checks the live site (Budget card and plans, inbox pages). Phone app not changed. Open question: replace real category names and a shortened transaction ID in docs/mockups/final.
+- **Active slice / milestone:** rev-88 phone view + hidden amounts: built, not merged
+- **Gate:** waiting
+- **Next action:** User approves merging rev/88-phone-view (publishes web) and sending the phone update; then phone mockups for the rev-86 designs
 - **User to-do now:** Reopen the phone app twice; check split maths against a real receipt
 
 ## 3. Execution log
@@ -61,6 +61,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-09 09:19 | rev-86 | Built: 5-per-page pager, pie hover, Salary rename, new Budget figure card with plan picker, tabs on Debts/Savings, inbox 10 a page, forecast no pip. tsc, lint, 864 tests, build pass; plan create/edit/delete checked on sample data | -
 - 2026-12-09 09:31 | rev-87 | App-wide design check (new scripts/ui-design-check.mjs): fixed contrast, checklist row padding and two class clashes (Bonuses split bar and Net to you box); 3 false alarms recorded with reasons. tsc, lint, 864 tests, build pass | -
 - 2026-12-09 09:37 | rev-86/87 | Merged to main and pushed on the user's yes; Vercel deployment succeeded; revision branches deleted (local and remote) | a77d934
+- 2026-12-09 11:10 | rev-88 | Android app screenshotted in an emulator on made-up data (scripts/mobile-inventory.mjs, docs/ui/inventory/android). Hidden amounts now bullets (web and phone); web History pie total, bar totals and Now chart scale were readable while hidden, fixed. docs/mockups ignored. tsc, lint, 864 + 206 tests, build pass | -
 
 ## 4. Open questions
 
@@ -102,7 +103,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 7,391,520 | 32,079,076 | 1,099,384 | 21,632,506 | 1,487,293,313 | 6,310,253 |  |
+| **Cumulative** | 7,417,328 | 32,121,962 | 1,101,919 | 21,778,502 | 1,522,812,159 | 6,361,503 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -206,6 +207,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | rev-85 | 0 | 0 | 0 | 852,849 | 19,840,899 | 226,627 |  |
 | rev-86 | 76,972 | 905,610 | 14,603 | 259,281 | 10,081,383 | 75,715 |  |
 | rev-87 | 13,539 | 34,758 | 1,183 | 46,128 | 6,690,725 | 16,875 |  |
+| rev-88 | 25,808 | 42,886 | 2,535 | 133,211 | 29,022,096 | 43,439 |  |
 
 <!-- END SUMMARY -->
 

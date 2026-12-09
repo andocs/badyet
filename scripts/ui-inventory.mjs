@@ -201,8 +201,10 @@ try {
   // The money-flow pictures are taken by scripts/ui-flows.mjs; list them here too.
   const flows = path.join(OUT, "flows");
   for (const f of fs.existsSync(flows) ? fs.readdirSync(flows).sort() : []) index.push([`flows/${f}`, `${f.replace(/\.png$/, "")} (desktop, from ui-flows)`]);
+  const android = path.join(OUT, "android");
+  for (const f of fs.existsSync(android) ? fs.readdirSync(android).sort() : []) index.push([`android/${f}`, `${f.replace(/.png$/, "")} (Android app, from mobile-inventory)`]);
   await browser.close();
-  fs.writeFileSync(path.join(OUT, "INDEX.md"), `# UI inventory, ${new Date().toISOString().slice(0, 10)}\nMade-up data only. The phone app cannot be captured this way.\n\n${index.map(([f, w]) => `- ${f}: ${w}`).join("\n")}\n`);
+  fs.writeFileSync(path.join(OUT, "INDEX.md"), `# UI inventory, ${new Date().toISOString().slice(0, 10)}\nMade-up data only. The Android app is captured by scripts/mobile-inventory.mjs (android/).\n\n${index.map(([f, w]) => `- ${f}: ${w}`).join("\n")}\n`);
   log(`done: ${index.length} pictures`);
 } finally {
   stop();
