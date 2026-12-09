@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-88 phone view + hidden amounts: built, not merged
-- **Gate:** waiting
-- **Next action:** User approves merging rev/88-phone-view (publishes web) and sending the phone update; then phone mockups for the rev-86 designs
-- **User to-do now:** Reopen the phone app twice; check split maths against a real receipt
+- **Active slice / milestone:** rev-88: merged, website published, phone update sent
+- **Gate:** none
+- **Next action:** Phone mockups for bringing the rev-86 designs into the Android app (from docs/ui/inventory/android), then approval
+- **User to-do now:** Close the phone app fully and reopen it twice; check amounts hide as bullets
 
 ## 3. Execution log
 
@@ -62,6 +62,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-09 09:31 | rev-87 | App-wide design check (new scripts/ui-design-check.mjs): fixed contrast, checklist row padding and two class clashes (Bonuses split bar and Net to you box); 3 false alarms recorded with reasons. tsc, lint, 864 tests, build pass | -
 - 2026-12-09 09:37 | rev-86/87 | Merged to main and pushed on the user's yes; Vercel deployment succeeded; revision branches deleted (local and remote) | a77d934
 - 2026-12-09 11:10 | rev-88 | Android app screenshotted in an emulator on made-up data (scripts/mobile-inventory.mjs, docs/ui/inventory/android). Hidden amounts now bullets (web and phone); web History pie total, bar totals and Now chart scale were readable while hidden, fixed. docs/mockups ignored. tsc, lint, 864 + 206 tests, build pass | -
+- 2026-12-09 11:13 | rev-88 | Merged to main on the user's yes; Vercel succeeded; phone OTA sent to preview, update group f531b38a (bundle checked: real server, nothing from the made-up setup) | 8c630b2
 
 ## 4. Open questions
 
