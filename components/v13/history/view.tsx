@@ -99,7 +99,7 @@ export function HistoryBoard({ data }: { data: HistoryData }) {
           {v.places.length === 0 ? <div className="v-muted">Nothing recorded.</div> : null}
           {v.places.map((p, i) => (
             <div className="v-row" key={p.name}>
-              <span className="v-av" style={{ background: seriesColor(i) }} aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
+              <span className="v-av" style={{ background: `color-mix(in srgb, ${seriesColor(i)} 76%, black)` }} aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
               <div className="v-grow">
                 <b>{p.name}</b>
                 <div className="v-xs v-muted">{p.count} {p.count === 1 ? "purchase" : "purchases"}</div>

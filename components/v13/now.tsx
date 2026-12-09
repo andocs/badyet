@@ -114,7 +114,7 @@ function Hero({ view, today }: { view: NowView; today: ReturnType<typeof isoDate
       <Runway view={view} />
       <div className="v-row v-wrap v-sm" style={{ gap: "6px 16px" }}>
         <span className="v-row" style={{ gap: 6 }}><i className="v-dot" style={{ background: "#5EE6B4" }} />Spent</span>
-        <span className="v-row" style={{ gap: 6 }}><i className="v-sw-dash" style={{ color: "#B9C9DD" }} />Plan pace</span>
+        <span className="v-row" style={{ gap: 6 }}><i className="v-sw-dash" style={{ color: "#D5E0EE" }} />Plan pace</span>
         <span className="v-row" style={{ gap: 6 }}><i className="v-sw-dash" style={{ color: "#5EE6B4", borderTopStyle: "dotted" }} />If you keep to <Money value={view.perDay} /></span>
       </div>
       <div className="v-row v-sp v-wrap v-sm" style={{ marginTop: 12, gap: 8 }}>
@@ -163,7 +163,7 @@ function RunwaySvg({ view, W, H, cls }: { view: NowView; W: number; H: number; c
       {[1, Math.ceil(view.daysTotal / 3), Math.ceil((view.daysTotal * 2) / 3), view.daysTotal].map((d) => (
         <text key={d} x={x(d)} y={H - 8} textAnchor="middle">{d === view.daysTotal ? shortDate(view.period.end) : `Day ${d}`}</text>
       ))}
-      <line x1={x(0)} y1={y(0)} x2={x(view.daysTotal)} y2={y(view.pool)} stroke="#B9C9DD" strokeWidth={2} strokeDasharray="5 5" />
+      <line x1={x(0)} y1={y(0)} x2={x(view.daysTotal)} y2={y(view.pool)} stroke="#D5E0EE" strokeWidth={2} strokeDasharray="5 5" />
       {view.daysLeft > 1 ? (
         <line x1={x(view.dayNumber)} y1={y(last)} x2={x(view.daysTotal)} y2={y(last + view.perDay * (view.daysTotal - view.dayNumber))} stroke="#5EE6B4" strokeWidth={2} strokeDasharray="2 4" />
       ) : null}

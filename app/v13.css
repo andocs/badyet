@@ -79,7 +79,7 @@
 .v-row{display:flex;align-items:center;gap:12px}.v-row.v-top{align-items:flex-start}.v-sp{justify-content:space-between}.v-wrap{flex-wrap:wrap}.v-grow{flex:1;min-width:0}
 .v-hero{border-radius:14px;padding:20px;background:linear-gradient(135deg,var(--hero-a),var(--hero-b));color:#E8EEF7;position:relative;overflow:hidden}
 .v-hero::after{content:"";position:absolute;right:-40px;top:-50px;width:200px;height:200px;background:radial-gradient(circle,rgba(52,211,153,.35),transparent 70%);pointer-events:none}
-.v-hero .v-muted,.v-hero .v-lbl{color:#B9C9DD}
+.v-hero .v-muted,.v-hero .v-lbl{color:#D5E0EE}
 .v-hero .v-pill{background:rgba(255,255,255,.14);color:#E8EEF7}
 .v-hero .v-bar{background:rgba(255,255,255,.18)}.v-hero .v-bar i{background:#5EE6B4}
 .v-hero .v-btn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
@@ -133,14 +133,14 @@ svg.v-chart .v-hit:focus-visible,svg.v-chart .v-hit:hover{fill:var(--ink);fill-o
 .v-acard>*{position:relative;z-index:1}
 .v-acard:hover{text-decoration:none;filter:brightness(1.07)}
 .v-acard .v-an{font:800 15px var(--font-display);display:flex;justify-content:space-between;gap:8px;align-items:center}
-.v-acard .v-ak{font-size:12px;font-weight:600;opacity:.92}
+.v-acard .v-ak{font-size:12px;font-weight:600}
 .v-acard .v-ab{font:800 22px var(--font-display);margin-top:auto;padding-top:10px;font-variant-numeric:tabular-nums}
-.v-acard .v-as{font-size:12px;opacity:.92;font-weight:600}
+.v-acard .v-as{font-size:12px;font-weight:600}
 .v-acard .v-tagx{font-size:11px;font-weight:700;background:rgba(255,255,255,.2);border-radius:999px;padding:1px 8px}
 .v-acards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
 @media(max-width:759px){.v-acards.v-snap{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -14px;padding:0 14px 6px}.v-acards.v-snap>*{flex:0 0 72%;scroll-snap-align:start}}
 /* hero chart sits on the dark gradient in both themes */
-.v-hero svg.v-chart text{fill:#B9C9DD}.v-hero svg.v-chart .v-grid{stroke:rgba(255,255,255,.16)}
+.v-hero svg.v-chart text{fill:#D5E0EE}.v-hero svg.v-chart .v-grid{stroke:rgba(255,255,255,.16)}
 /* envelopes */
 details.v-env{border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
 details.v-env summary{list-style:none;cursor:pointer;padding:14px 16px;min-height:44px}
@@ -709,7 +709,7 @@ input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offse
  .v13 .v-addl2>input:first-child,.v13 .v-addl2>.v-btn{grid-column:1/-1}
  /* Bottom sheets (budget line editor, quick add) stay inside the visible screen so the save button is reachable */
  .v13 .v-dlg,.v13 .v-fdlg{max-height:96dvh}
- .v13 .v-qa{max-height:94dvh;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+ .v13 .v-qa{max-height:94dvh;overflow-y:auto;overscroll-behavior:contain;padding-bottom:22px;padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
 }
 .v13 .v-qa{overflow-y:auto}
 
@@ -885,7 +885,7 @@ details.v-env.v-capitem .v-capbody{padding:14px;display:flex;flex-direction:colu
 /* rev-42: pay checklist */
 .v-ckgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
 .v-wal{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:14px;display:flex;flex-direction:column;gap:8px}.v-wal.v-dn{border-color:var(--accent)}
-.v-ckl{display:flex;align-items:center;gap:12px;min-height:48px;border-top:1px solid var(--line)}.v-ckl:first-child{border-top:0}
+.v-ckl{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 0;border-top:1px solid var(--line)}.v-ckl:first-child{border-top:0}
 .v-ckl.v-dn .v-ckn{color:var(--muted);text-decoration:line-through}
 .v-ckb{width:28px;height:28px;border-radius:14px;border:1.5px solid var(--line);background:transparent;display:grid;place-items:center;color:transparent;cursor:pointer;flex:none;padding:0}
 .v-ckb .v-i{width:14px;height:14px}
@@ -964,7 +964,7 @@ details.v-env.v-capitem .v-capbody{padding:14px;display:flex;flex-direction:colu
 .v13 .v-pk .v-cr{font-size:0;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:-3px 2px 0 0}
 /* rev-66: the forecast's budget picker sits in the hero, above Pip */
 .v13 .v-heroside{display:flex;flex-direction:column;align-items:flex-end;gap:14px}
-.v13 .v-hero .v-heropick .v-xs{color:#B9C9DD}
+.v13 .v-hero .v-heropick .v-xs{color:#D5E0EE}
 .v13 .v-hero .v-heropick .v-pk{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);color:#fff;min-width:170px}
 /* rev-66: one add-line sheet per budget group. --g is the group's colour. */
 .v13 .v-qa.v-ls{padding:0;gap:0}
