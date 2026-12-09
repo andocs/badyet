@@ -117,6 +117,7 @@ export function HistoryBoard({ data }: { data: HistoryData }) {
 function Donut({ slices, total, count, picked, onPick }: { slices: Slice[]; total: number; count: string; picked?: string | null; onPick?: (key: string) => void }) {
   // The slice or row under the pointer; the opened one stays lit when nothing is.
   const [hover, setHover] = useState<string | null>(null);
+  const hidden = useHidden();
   const lit = hover ?? picked ?? null;
   const over = (key: string) => ({ onPointerEnter: () => setHover(key), onPointerLeave: () => setHover(null) });
   if (slices.length === 0) return <div className="v-muted">Nothing recorded.</div>;
@@ -128,7 +129,7 @@ function Donut({ slices, total, count, picked, onPick }: { slices: Slice[]; tota
             <title>{`${a.name}: ${a.percent}%`}</title>
           </circle>
         ))}
-        <text x="75" y="73" textAnchor="middle" className="v-hcentre amt">{`₱${shortAmount(total)}`}</text>
+        <text x="75" y="73" textAnchor="middle" className={hidden ? "v-hcentre" : "v-hcentre amt"}>{hidden ? "•••••" : `₱${shortAmount(total)}`}</text>
         <text x="75" y="91" textAnchor="middle">{count}</text>
       </svg>
       <div className="v-hlegend">
@@ -173,7 +174,7 @@ function Bars({ bars }: { bars: View["bars"] }) {
               <title>{hidden ? monthName(b.month) : `${monthName(b.month)}: ₱${shortAmount(b.total)}`}</title>
             </path>
             <text x={centre} y="165" textAnchor="middle">{monthShort(b.month)}</text>
-            {i >= 4 ? <text x={centre} y={top - 5} textAnchor="middle" className="v-hvalue amt">{shortAmount(b.total)}</text> : null}
+            {i >= 4 ? <text x={centre} y={top - 5} textAnchor="middle" className={hidden ? "v-hvalue" : "v-hvalue amt"}>{hidden ? "•••" : shortAmount(b.total)}</text> : null}
           </g>
         );
       })}

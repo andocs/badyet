@@ -335,12 +335,12 @@ a { color: var(--accent-text); text-decoration: none; }
 @media (max-width: 760px) { .ritual-actions { bottom: 52px; } .now .stage { padding-bottom: 130px; } }
 
 /* Set by components/hide-amounts.tsx. */
-/* Hide amounts: the figure is replaced by asterisks (the real text is made invisible, then ***** drawn over it). */
+/* Hide amounts: the figure is replaced by bullets (the real text is made invisible, then ••••• drawn over it). */
 html[data-hide="1"] :is(.num, .balance, .amt) { position: relative; display: inline-block; width: 3em; max-width: 100%; overflow: clip; white-space: nowrap; -webkit-text-fill-color: transparent; user-select: none; }
 html[data-hide="1"] :is(.balance, div.num) { display: block; }
 html[data-hide="1"] :is(td, th).num { display: table-cell; width: auto; overflow: visible; }
-html[data-hide="1"] :is(.num, .balance, .amt)::after { content: "*****"; position: absolute; inset: 0; text-align: inherit; white-space: nowrap; -webkit-text-fill-color: currentColor; font-family: ui-monospace, monospace; font-weight: 700; letter-spacing: 0; }
-html[data-hide="1"] svg text.amt { fill: transparent; -webkit-text-fill-color: transparent; }
+html[data-hide="1"] :is(.num, .balance, .amt)::after { content: "•••••"; position: absolute; inset: 0; text-align: inherit; white-space: nowrap; -webkit-text-fill-color: currentColor; font-family: ui-monospace, monospace; font-weight: 700; letter-spacing: 0; }
+html[data-hide="1"] svg text.amt { fill: transparent !important; -webkit-text-fill-color: transparent !important; } /* charts set their own text colours */
 html[data-hide="1"] input[inputmode="decimal"] { -webkit-text-security: disc; }
 html[data-hide="1"] input[inputmode="decimal"]::placeholder { color: transparent; }
 

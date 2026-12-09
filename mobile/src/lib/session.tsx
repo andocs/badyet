@@ -2,6 +2,16 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { supabase } from './supabase';
 
+/**
+ * Test builds only: signs in with the made-up session from scripts/mobile-inventory.mjs, so screens can be photographed on made-up
+ * data. Needs a development build AND a server on the emulator's own host; a released app has neither.
+ */
+async function sampleSignIn(): Promise<void> {
+  const tokens = process.env.EXPO_PUBLIC_SAMPLE_SESSION;
+  if (!__DEV__ || !tokens || !process.env.EXPO_PUBLIC_SUPABASE_URL?.startsWith('http://10.0.2.2:')) return;
+  await supabase.auth.setSession(JSON.parse(tokens) as { access_token: string; refresh_token: string });
+}
+
 type Ctx = { session: Session | null; ready: boolean };
 const SessionCtx = createContext<Ctx>({ session: null, ready: false });
 
@@ -10,7 +20,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    sampleSignIn().then(() => supabase.auth.getSession()).then(({ data }) => {
       setSession(data.session);
       setReady(true);
     });

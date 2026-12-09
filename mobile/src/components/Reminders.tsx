@@ -45,7 +45,7 @@ export function ReminderBell({ reminders, today, onPay, onCard }: { reminders: C
   const list = shownReminders(reminders, state, today);
   const count = unreadCount(reminders, state, today);
   const more = list.length - 1;
-  const mask = (text: string) => (hide ? text.replace(/₱[\d,.]*\d/g, '₱***') : text);
+  const mask = (text: string) => (hide ? text.replace(/₱[\d,.]*\d/g, '₱•••') : text);
   const go = (to: (cardId: string) => void, r: CardReminder) => {
     setOpen(false);
     setPopup(null);
