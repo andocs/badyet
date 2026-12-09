@@ -32,6 +32,8 @@ export interface BudgetScreen {
   groups: GroupView[];
   /** Left of take-home after every line, both cutoffs. */
   rest: Money;
+  /** Take-home no line has: zero when a "whatever is left" line takes the rest. */
+  unassigned: Money;
   takeHome: Money;
   /** Your other payroll deductions and savings plan this month. The hero and the category totals count them in. */
   payrollTotal: Money;
@@ -97,10 +99,12 @@ export function buildBudgetScreen(data: BudgetData, opts: { fut: boolean; month?
   const b = shown?.budget;
   const takeHome = shown ? shown.pay.takeHome : money(0);
   const rest = b ? money(b.rest.first + b.rest.second) : money(0);
+  const restTaken = b ? sum(b.lines.filter((l) => data.lines.find((x) => x.id === l.lineId)?.rule === "rest").map((l) => l.total)) : money(0);
+  const unassigned = money(Math.max(0, rest - restTaken));
   const payrollTotal = shown ? sum([...shown.pay.first.lines, ...shown.pay.second.lines].filter((l) => l.source === "other_deduction" || l.source === "savings_plan").map((l) => l.amount)) : money(0);
   const fixed = b ? sum(b.lines.filter((l) => data.lines.find((x) => x.id === l.lineId)?.rule === "fixed").map((l) => l.total)) : money(0);
   const eventLabel = new Map(data.salary.input.events.map((e) => [e.id, `${monthLabel(e.effectiveMonth)} raise`]));
   const topUpRaises = [...new Set(groups.flatMap((g) => g.lines.flatMap((l) => l.topUps.map((t) => eventLabel.get(t.eventId) ?? "a raise"))))];
 
-  return { hasStart, fut, month, year, nowRun, yearRun, yearWithout, shown, wantsAdj, groups, rest, takeHome, payrollTotal, moves: shown ? [...budgetMoves(data.pools.map((p) => ({ ...p, lineId: lineInBudget(data.lines, p.lineId, selected)?.id ?? p.lineId })), data.paydays, shown.month), ...lendingMoves(data.draws, data.paydays, shown.month)] : [], reimbursements: shown && shown.month === data.period.month ? data.reimbursements : [], fixed, flag: b ? monthFlag(b, money(TIGHT)) : null, topUpRaises, plan: { list: data.plans, selected, activeNow } };
+  return { hasStart, fut, month, year, nowRun, yearRun, yearWithout, shown, wantsAdj, groups, rest, unassigned, takeHome, payrollTotal, moves: shown ? [...budgetMoves(data.pools.map((p) => ({ ...p, lineId: lineInBudget(data.lines, p.lineId, selected)?.id ?? p.lineId })), data.paydays, shown.month), ...lendingMoves(data.draws, data.paydays, shown.month)] : [], reimbursements: shown && shown.month === data.period.month ? data.reimbursements : [], fixed, flag: b ? monthFlag(b, money(TIGHT)) : null, topUpRaises, plan: { list: data.plans, selected, activeNow } };
 }

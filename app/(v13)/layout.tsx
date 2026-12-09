@@ -10,6 +10,7 @@ import "../v13-r85-inbox.css";
 import "../v13-r85-pages.css";
 import "../v13-r85-nav.css";
 import "../v13-r85-accounts.css";
+import "../v13-r86.css";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/v13/auto-refresh";
 import { NavProgress } from "@/components/v13/nav-progress";

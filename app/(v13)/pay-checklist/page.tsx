@@ -12,7 +12,7 @@ export default async function PayChecklist({ searchParams }: { searchParams: Pro
   return (
     <main className="v-main">
       {data.kind === "setup" ? (
-        <div className="v-note"><b>No salary on file yet.</b> The checklist needs your budget. Add your salary under Salary and tax first.</div>
+        <div className="v-note"><b>No salary on file yet.</b> The checklist needs your budget. Add your salary under Salary first.</div>
       ) : (
         <PayChecklistView data={data} />
       )}

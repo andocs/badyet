@@ -14,6 +14,7 @@ import { Money } from "./money";
 import { QuickAddButton } from "./quick-add";
 import { BillList } from "./bill-list";
 import { PanelPicker } from "./payday-card";
+import { PagedList } from "./paged-list";
 import type { StackAccount } from "./kit/card-stack";
 import type { PaybackChoice } from "@/lib/lending/load";
 import { RemindersBell } from "./accounts/reminders-bell";
@@ -286,24 +287,22 @@ function Envelopes({ envelopes, dayNumber, daysTotal }: { envelopes: Envelope[];
                 ))}
               </div>
             ) : null}
-            <ul className="v-list v-tx">
-              {e.txns.length === 0 ? (
-                <li className="v-muted">Nothing yet. Pip is proud.</li>
-              ) : (
-                e.txns.map((t) => (
-                  <li key={t.id}>
-                    <div className="v-grow">
-                      <b>{t.merchant ?? "Expense"}</b>
-                      <div className="v-xs v-muted">
-                        {shortDate(manilaDate(t.occurredAt))} · {t.accountName}
-                        {t.status === "pending" ? <> · <span className="v-warnt">pending</span></> : null}
-                      </div>
+            {e.txns.length === 0 ? (
+              <ul className="v-list v-tx"><li className="v-muted">Nothing yet. Pip is proud.</li></ul>
+            ) : (
+              <PagedList className="v-list v-tx" size={5} rows={e.txns.map((t) => (
+                <li key={t.id}>
+                  <div className="v-grow">
+                    <b>{t.merchant ?? "Expense"}</b>
+                    <div className="v-xs v-muted">
+                      {shortDate(manilaDate(t.occurredAt))} · {t.accountName}
+                      {t.status === "pending" ? <> · <span className="v-warnt">pending</span></> : null}
                     </div>
-                    <b className="v-num"><Money value={money(-t.amount)} /></b>
-                  </li>
-                ))
-              )}
-            </ul>
+                  </div>
+                  <b className="v-num"><Money value={money(-t.amount)} /></b>
+                </li>
+              ))} />
+            )}
           </details>
         );
       })}

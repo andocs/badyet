@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-85 UI notes: built, merged, published
+- **Active slice / milestone:** rev-86 build
 - **Gate:** none
-- **Next action:** User checks the live site (saving on the real database, inbox search). Phone app not changed. Open question: replace real category names and a shortened transaction ID in docs/mockups/final.
+- **Next action:** Build approved rev-86, then rev-87 design pass (user approved both)
 - **User to-do now:** Reopen the phone app twice; check split maths against a real receipt
 
 ## 3. Execution log
@@ -54,6 +54,11 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-09 01:03 | rev-85 | User prefers reminder look 5; round 10 offers five 1+5 mixes and five opened views. No app code yet. | -
 - 2026-12-09 01:11 | rev-85 | User chose round 9 look 1 for the list and the step-by-step sheet; round 11 offers five layouts below the amount. No app code yet. | -
 - 2026-12-09 01:36 | rev-85 | Built every approved web design (reminders, bills, inbox, accounts, salary, menu, funds, eye, scrollbars, tab loading). tsc, lint, 862 tests, build pass; money buttons checked on made-up data (office-day settle not exercised). Merged to main and pushed on the user's yes. | -
+- 2026-12-09 08:16 | rev-86 | Round 12 mockups made on sample data for all 7 notes; waiting for picks | -
+- 2026-12-09 08:30 | rev-86 | Picks: arrows-and-range pager, pie slice grows, forecast no pip, Budget picker inside figure card. Card redesign: D layout + group split bar, 0 left when assigned (mockup 4c) | -
+- 2026-12-09 08:46 | rev-86 | Prefers card H; wants quieter plan-chosen state (edit/delete in dropdown, info icon): five variants in mockup 4d. After rev-86 is approved: app-wide design check pass, including the 58 impeccable findings | -
+- 2026-12-09 09:01 | rev-86 | Budget card final mix mocked: H, info beside the title, per-plan edit/delete with full-row highlight; waiting for approval | -
+- 2026-12-09 09:19 | rev-86 | Built: 5-per-page pager, pie hover, Salary rename, new Budget figure card with plan picker, tabs on Debts/Savings, inbox 10 a page, forecast no pip. tsc, lint, 864 tests, build pass; plan create/edit/delete checked on sample data | -
 
 ## 4. Open questions
 

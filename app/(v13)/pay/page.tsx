@@ -12,7 +12,7 @@ import { OtherDeductionCard } from "@/components/v13/salary/other-deduction";
 import { SavingsPlanCard } from "@/components/v13/salary/savings-plan";
 import { SwapRegion } from "@/components/v13/swap-region";
 
-export const metadata = { title: "Salary and tax · Bad(yet)" };
+export const metadata = { title: "Salary · Bad(yet)" };
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const label = (m: YearMonth) => `${MON[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
@@ -41,7 +41,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ ta
       <div className="v-stack v-l">
         <div className="v-row v-sp v-wrap">
           <div>
-            <h1>Salary and tax</h1>
+            <h1>Salary</h1>
             <div className="v-lbl">What lands each payday, and why.</div>
           </div>
           <div className="v-row v-wrap">

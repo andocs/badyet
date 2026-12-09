@@ -126,6 +126,20 @@ try {
     await go("/");
     await click(page.locator(".v-bell"));
   };
+  const rest = (path, options) => fetch(`http://localhost:${API}/rest/v1/${path}`, options).then((r) => (options ? r : r.json()));
+  // Made-up extras for the list pages: a budget plan, and enough purchases in one category to need a second page.
+  const PLAN = "90000000-0000-4000-8000-000000000001";
+  const seedPlan = async () => {
+    if ((await rest(`budget_plans?id=eq.${PLAN}`)).length) return;
+    await rest("budget_plans", { method: "POST", body: JSON.stringify({ id: PLAN, name: "Japan trip", start_month: "2027-04-01", start_cutoff: "first", end_month: "2027-04-01", end_cutoff: "second" }) });
+  };
+  const seedPurchases = async () => {
+    if ((await rest("transactions?note=eq.pager")).length) return;
+    const groceries = (await rest("categories?name=eq.Groceries"))[0];
+    const [like] = await rest(`transactions?category_id=eq.${groceries.id}&order=occurred_at.desc&limit=1`);
+    await rest("transactions", { method: "POST", body: JSON.stringify(Array.from({ length: 7 }, (_, i) => ({ ...like, id: undefined, note: "pager", merchant: `Market stall ${i + 1}`, amount: -(12000 + i * 1500), occurred_at: like.occurred_at }))) });
+  };
+  const budgetMenu = async () => { await seedPlan(); await go("/budget"); await click(page.locator(".v-planbtn")); };
   // Each returns what to photograph: a locator, or nothing for the whole window.
   const STATES = {
     "reminders-list": async () => { await go("/"); await page.evaluate(() => localStorage.setItem("card-reminders", JSON.stringify({ popped: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()) }))); await go("/"); await click(page.locator(".v-bell")); },
@@ -151,6 +165,14 @@ try {
     "inbox-filtered": async () => { await go("/inbox"); await click(page.locator(".v-find button")); await click(text("This month")); await page.waitForTimeout(1500); },
     "export-data": async () => { await go("/settings"); await click(text("Export your data")); return dialog(); },
     "tab-loading": async () => { await go("/pay"); sample.delayMs = 4000; await click(page.locator('a[href="/pay?tab=payslip"]:visible')); await page.waitForTimeout(900); },
+    "budget-plans": budgetMenu,
+    "budget-info": async () => { await seedPlan(); await go(`/budget?p=${PLAN}`); await click(page.locator(".v-binfo")); },
+    "budget-new-plan": async () => { await budgetMenu(); await click(page.locator(".v-plannew")); return dialog(); },
+    "budget-edit-plan": async () => { await budgetMenu(); await click(page.getByRole("button", { name: "Edit Japan trip" })); return dialog(); },
+    "budget-delete-plan": async () => { await budgetMenu(); await click(page.getByRole("button", { name: "Delete Japan trip" })); return dialog(); },
+    "donut-hover": async () => { await go("/history"); await page.locator(".v-hlegend button").first().hover(); },
+    "planned-pager": async () => { await seedPurchases(); await go("/"); await closeReminder(); await click(page.locator("details.v-env").first().locator(".v-pager button").last()); return page.locator("details.v-env").first(); },
+    "inbox-page-2": async () => { await seedPurchases(); await go("/inbox"); await click(page.getByRole("button", { name: "Next page" })); await page.waitForURL(/p=2/); await page.waitForTimeout(800); return page.locator(".v-colR"); },
     "bills-ask-account": async () => {
       await patchSettings({ pay_account_id: null });
       await go("/"); await closeReminder();

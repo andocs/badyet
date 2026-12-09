@@ -100,7 +100,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<Re
   const history = ((historyRes.data ?? []) as { merchant: string | null; category_id: string | null }[]).map((h) => ({ merchant: h.merchant, categoryId: h.category_id }));
 
   const matched = (foundRes.data ?? []) as Row[];
-  const page = pageOfRows(matched.map(asRow), filter.show);
+  const page = pageOfRows(matched.map(asRow), filter.page);
   const listed = new Set(page.ids);
   const all = new Map<string, Row>();
   for (const r of [...matched.filter((r) => listed.has(r.id)), ...((pendingRes.data ?? []) as Row[])]) all.set(r.id, r);
@@ -162,6 +162,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<Re
     filter,
     ids: [...listed],
     total: page.total,
+    page: page.page,
     capped: matched.length === MAX_ROWS,
     totals: dayTotals(matched.map((r) => ({ occurredAt: r.occurred_at, amount: r.amount, kind: r.kind }))),
     failed: foundRes.error !== null,

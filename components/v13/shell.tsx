@@ -17,7 +17,7 @@ export function V13Shell({ children, pending, accounts, categories }: { children
     { label: "Accounts", icon: "wallet", href: "/accounts" },
   ];
   const plan: NavItem[] = [
-    { label: "Salary and tax", icon: "salary", href: "/pay" },
+    { label: "Salary", icon: "salary", href: "/pay" },
     { label: "Budget", icon: "budget", href: "/budget", also: ["/subscriptions"] },
     { label: "Pay checklist", icon: "check", href: "/pay-checklist" },
     { label: "Debts", icon: "wallet", href: "/installments", also: ["/lending"] },

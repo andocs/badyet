@@ -17,8 +17,9 @@ import { shortDate, rangeLabel } from "@/lib/now/format";
 import { createClient } from "@/lib/supabase/server";
 import { Money } from "@/components/v13/money";
 import { BudgetBoard } from "@/components/v13/budget/board";
-import { PlanBar } from "@/components/v13/budget/plan-bar";
-import { payrollOnLines } from "@/lib/budget/payroll";
+import { BudgetInfo, PlanPicker } from "@/components/v13/budget/plan-picker";
+import { payrollOnLines, withPayroll } from "@/lib/budget/payroll";
+import { applyMoves } from "@/lib/budget/moves";
 import { YearMonths } from "@/components/v13/budget/year-months";
 import { CategoriesCard, PoolsCard, RtoCard, SettleCard } from "@/components/v13/budget/side-cards";
 import { HeroAmount } from "@/components/v13/hero-eye";
@@ -62,13 +63,12 @@ export default async function Budget({ searchParams }: { searchParams: Promise<{
         </div>
 
         {!hasStart || !shown ? (
-          <div className="v-note"><b>No salary on file yet.</b> The budget needs your take-home. Add your salary under Salary and tax first.</div>
+          <div className="v-note"><b>No salary on file yet.</b> The budget needs your take-home. Add your salary under Salary first.</div>
         ) : (
           <div className="v-cols3">
             <div className="v-stack">
               {fut ? <FutureYears year={year} thisYear={Number(thisMonth.slice(0, 4))} month={month} run={yearRun!} without={yearWithout} cmp={cmp} link={link} groupsList={data.groups} colors={colors} /> : null}
-              {!fut ? <PlanBar plans={screen.plan.list} selected={screen.plan.selected} activeNow={screen.plan.activeNow} thisMonth={thisMonth} /> : null}
-              <Summary screen={screen} data={data} />
+              <Summary screen={screen} data={data} thisMonth={thisMonth} />
               {!fut ? (
                 <div className="v-seg" role="group" aria-label="Show" style={{ alignSelf: "flex-start" }}>
                   <Link href={`/budget${keepPlan("?")}`} className="v-segl" aria-current={view === null ? "true" : undefined}>Whole month</Link>
@@ -106,37 +106,68 @@ export default async function Budget({ searchParams }: { searchParams: Promise<{
   );
 }
 
-function Summary({ screen, data }: { screen: BudgetScreen; data: BudgetData }) {
-  const { shown, fut, wantsAdj, rest, flag, payrollTotal } = screen;
+function Summary({ screen, data, thisMonth }: { screen: BudgetScreen; data: BudgetData; thisMonth: string }) {
+  const { shown, fut, wantsAdj, rest, unassigned, flag, payrollTotal, plan } = screen;
   // The hero counts what your payslip takes (other deductions, savings plan) in both the total and the fixed amount.
   const take = money(screen.takeHome + payrollTotal);
   const fixed = money(screen.fixed + payrollTotal);
   if (!shown) return null;
   const b = shown.budget;
+  // The same category totals as the board below, as shares of the whole pay.
+  const groups = withPayroll(applyMoves(screen.groups, screen.moves).groups, payrollOnLines(shown.pay, screen.groups), screen.takeHome);
+  const share = (v: number) => (take > 0 ? Math.round((v / take) * 100) : 0);
+  const parts = [
+    ...groups.map((g, i) => ({ key: g.id, name: g.name, amount: g.total, color: PALETTE[i % PALETTE.length]! as string | null })),
+    { key: "free", name: "Not assigned", amount: unassigned, color: null },
+  ].filter((p) => p.amount > 0);
   return (
     <>
       <section className="v-hero">
-        <div className="v-row v-sp v-wrap">
+        <div className="v-bhead">
           <div>
-            <div className="v-lbl">Left of take-home, {monthLabel(shown.month)}{shown.assumed ? " (assumed raise)" : ""}</div>
+            <div className="v-lbl">
+              Left of take-home, {monthLabel(shown.month)}{shown.assumed ? " (assumed raise)" : ""}
+              {!fut ? <BudgetInfo plan={plan.list.find((p) => p.id === plan.selected) ?? null} /> : null}
+            </div>
             <HeroAmount>
-              <div className="v-big" style={{ fontSize: 38 }}><span className="amt v-num">{formatPesos(money(Math.max(0, rest)))}</span><span className="v-lbl" style={{ fontSize: 18, fontWeight: 700 }}> / <span className="amt v-num">{formatPesos(take)}</span></span></div>
+              <div className="v-big" style={{ fontSize: 38 }}><span className="amt v-num">{formatPesos(unassigned)}</span><span className="v-lbl" style={{ fontSize: 18, fontWeight: 700 }}> / <span className="amt v-num">{formatPesos(take)}</span></span></div>
             </HeroAmount>
           </div>
+          {!fut ? <PlanPicker plans={plan.list} selected={plan.selected} activeNow={plan.activeNow} thisMonth={thisMonth} /> : null}
         </div>
-        <div className="v-row v-wrap" style={{ marginTop: 10, gap: 8 }}>
-          <span className="v-pill">Fixed lines <Money value={fixed} /> · {take > 0 ? Math.round((fixed / take) * 100) : 0}% of take-home</span>
-          {!fut ? <span className="v-pill">Cutoffs: {rangeLabel(data.period.start, data.period.end)}</span> : null}
-          {!fut ? <span className="v-pill v-ok">Daily pool this cutoff <Money value={money(b.dailyPool[data.period.which === 1 ? "first" : "second"] + wantsAdj)} />{wantsAdj !== 0 ? " (incl. pools)" : ""}</span> : null}
-          {payrollTotal > 0 ? <span className="v-pill">Includes <Money value={payrollTotal} /> from your payslip</span> : null}
-          {shown.assumed ? <span className="v-pill v-est">assumed raise year</span> : null}
-          {shown.expected ? <span className="v-pill v-est">includes an expected raise</span> : null}
+        <div className="v-bsub">
+          {flag === "over" ? <span className="v-est">Lines are over take-home</span> : unassigned > 0 ? "Not assigned to any line yet" : "Every peso is assigned"}
+          {payrollTotal > 0 ? <> · includes <b><Money value={payrollTotal} /></b> from your payslip</> : null}
+          {shown.assumed ? <> · <span className="v-est">assumed raise year</span></> : null}
+          {shown.expected ? <> · <span className="v-est">includes an expected raise</span></> : null}
         </div>
+        <div className="v-bcols">
+          <div><small>Fixed lines</small><b><Money value={fixed} /></b><span>{share(fixed)}% of take-home</span></div>
+          {!fut ? (
+            <div>
+              <small>Daily pool this cutoff{wantsAdj !== 0 ? " (incl. pools)" : ""}</small>
+              <b><Money value={money(b.dailyPool[data.period.which === 1 ? "first" : "second"] + wantsAdj)} /></b>
+              <span>{rangeLabel(data.period.start, data.period.end)}</span>
+            </div>
+          ) : null}
+        </div>
+        {parts.length > 0 ? (
+          <>
+            <div className="v-alloc" role="img" aria-label={parts.map((p) => `${p.name} ${share(p.amount)} percent`).join(", ")}>
+              {parts.map((p) => <i key={p.key} className={p.color ? undefined : "v-free"} style={{ flex: p.amount, backgroundColor: p.color ?? undefined }} />)}
+            </div>
+            <div className="v-allockey">
+              {parts.map((p) => (
+                <span key={p.key}><i className={p.color ? undefined : "v-free"} style={{ backgroundColor: p.color ?? undefined }} />{p.name} <b>{share(p.amount)}%</b> <Money value={money(p.amount)} /></span>
+              ))}
+            </div>
+          </>
+        ) : null}
       </section>
       {flag === "over" ? (
         <div className="v-flag v-bad"><b>!</b><span>Fixed and percent lines are over take-home in {monthLabel(shown.month)}. Trim a line or move a start date.</span></div>
       ) : flag === "tight" ? (
-        <div className="v-flag"><b>!</b><span>Tight month: only <Money value={rest} /> left after every line.</span></div>
+        <div className="v-flag"><b>!</b><span>Tight month: only <Money value={rest} /> is left over after your fixed and percent lines.</span></div>
       ) : null}
     </>
   );

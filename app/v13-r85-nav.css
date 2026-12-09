@@ -4,7 +4,6 @@
 .v13 .v-sechead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .v13 .v-sechead>div:first-child{flex:1 1 180px;min-width:0}
 .v13 .v-sechead>.v-btn{white-space:nowrap}
-.v13 .v-secswitch{max-width:360px}
 
 /* Funds: drag handle on the left of each row. */
 .v13 .v-fundrow{display:flex;align-items:stretch;gap:4px}

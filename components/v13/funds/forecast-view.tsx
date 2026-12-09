@@ -94,7 +94,6 @@ export function ForecastView({ funds, rows: rowsIn, startTotal, withoutTotal, ov
                 <Pick label="Budget" value={budget} options={budgets.map((b) => ({ value: b.key, label: b.label }))} disabled={switching} onChange={show} />
               </div>
             ) : null}
-            <span className="v-pip" aria-hidden="true" />
           </div>
         </div>
         {budgets.length > 0 ? <div className="v-xs v-muted" style={{ marginTop: 6 }}>{budgets.find((b) => b.key === budget)?.note}</div> : null}

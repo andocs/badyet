@@ -50,7 +50,7 @@ export default async function Bonuses({ searchParams }: { searchParams: Promise<
         <div className="v-cols4">
           <div className="v-stack">
             {!hasStart ? (
-              <div className="v-note"><b>No salary on file yet.</b> Bonuses follow your pay, so add your salary under Salary and tax first.</div>
+              <div className="v-note"><b>No salary on file yet.</b> Bonuses follow your pay, so add your salary under Salary first.</div>
             ) : (
               <>
                 <section className="v-hero" aria-labelledby="hh">
