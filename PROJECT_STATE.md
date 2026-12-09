@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-86 + rev-87 built, not merged
-- **Gate:** waiting
-- **Next action:** User approves merging rev/87-design-pass (includes rev-86) into main, which publishes the site
+- **Active slice / milestone:** rev-86 + rev-87: merged and published
+- **Gate:** none
+- **Next action:** User checks the live site (Budget card and plans, inbox pages). Phone app not changed. Open question: replace real category names and a shortened transaction ID in docs/mockups/final.
 - **User to-do now:** Reopen the phone app twice; check split maths against a real receipt
 
 ## 3. Execution log
@@ -60,6 +60,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-09 09:01 | rev-86 | Budget card final mix mocked: H, info beside the title, per-plan edit/delete with full-row highlight; waiting for approval | -
 - 2026-12-09 09:19 | rev-86 | Built: 5-per-page pager, pie hover, Salary rename, new Budget figure card with plan picker, tabs on Debts/Savings, inbox 10 a page, forecast no pip. tsc, lint, 864 tests, build pass; plan create/edit/delete checked on sample data | -
 - 2026-12-09 09:31 | rev-87 | App-wide design check (new scripts/ui-design-check.mjs): fixed contrast, checklist row padding and two class clashes (Bonuses split bar and Net to you box); 3 false alarms recorded with reasons. tsc, lint, 864 tests, build pass | -
+- 2026-12-09 09:37 | rev-86/87 | Merged to main and pushed on the user's yes; Vercel deployment succeeded; revision branches deleted (local and remote) | a77d934
 
 ## 4. Open questions
 
