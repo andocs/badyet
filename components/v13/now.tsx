@@ -14,6 +14,7 @@ import { Money } from "./money";
 import { QuickAddButton } from "./quick-add";
 import { BillList } from "./bill-list";
 import { PanelPicker } from "./payday-card";
+import { PagedList } from "./paged-list";
 import type { StackAccount } from "./kit/card-stack";
 import type { PaybackChoice } from "@/lib/lending/load";
 import { RemindersBell } from "./accounts/reminders-bell";
@@ -113,7 +114,7 @@ function Hero({ view, today }: { view: NowView; today: ReturnType<typeof isoDate
       <Runway view={view} />
       <div className="v-row v-wrap v-sm" style={{ gap: "6px 16px" }}>
         <span className="v-row" style={{ gap: 6 }}><i className="v-dot" style={{ background: "#5EE6B4" }} />Spent</span>
-        <span className="v-row" style={{ gap: 6 }}><i className="v-sw-dash" style={{ color: "#B9C9DD" }} />Plan pace</span>
+        <span className="v-row" style={{ gap: 6 }}><i className="v-sw-dash" style={{ color: "#D5E0EE" }} />Plan pace</span>
         <span className="v-row" style={{ gap: 6 }}><i className="v-sw-dash" style={{ color: "#5EE6B4", borderTopStyle: "dotted" }} />If you keep to <Money value={view.perDay} /></span>
       </div>
       <div className="v-row v-sp v-wrap v-sm" style={{ marginTop: 12, gap: 8 }}>
@@ -162,7 +163,7 @@ function RunwaySvg({ view, W, H, cls }: { view: NowView; W: number; H: number; c
       {[1, Math.ceil(view.daysTotal / 3), Math.ceil((view.daysTotal * 2) / 3), view.daysTotal].map((d) => (
         <text key={d} x={x(d)} y={H - 8} textAnchor="middle">{d === view.daysTotal ? shortDate(view.period.end) : `Day ${d}`}</text>
       ))}
-      <line x1={x(0)} y1={y(0)} x2={x(view.daysTotal)} y2={y(view.pool)} stroke="#B9C9DD" strokeWidth={2} strokeDasharray="5 5" />
+      <line x1={x(0)} y1={y(0)} x2={x(view.daysTotal)} y2={y(view.pool)} stroke="#D5E0EE" strokeWidth={2} strokeDasharray="5 5" />
       {view.daysLeft > 1 ? (
         <line x1={x(view.dayNumber)} y1={y(last)} x2={x(view.daysTotal)} y2={y(last + view.perDay * (view.daysTotal - view.dayNumber))} stroke="#5EE6B4" strokeWidth={2} strokeDasharray="2 4" />
       ) : null}
@@ -286,24 +287,22 @@ function Envelopes({ envelopes, dayNumber, daysTotal }: { envelopes: Envelope[];
                 ))}
               </div>
             ) : null}
-            <ul className="v-list v-tx">
-              {e.txns.length === 0 ? (
-                <li className="v-muted">Nothing yet. Pip is proud.</li>
-              ) : (
-                e.txns.map((t) => (
-                  <li key={t.id}>
-                    <div className="v-grow">
-                      <b>{t.merchant ?? "Expense"}</b>
-                      <div className="v-xs v-muted">
-                        {shortDate(manilaDate(t.occurredAt))} · {t.accountName}
-                        {t.status === "pending" ? <> · <span className="v-warnt">pending</span></> : null}
-                      </div>
+            {e.txns.length === 0 ? (
+              <ul className="v-list v-tx"><li className="v-muted">Nothing yet. Pip is proud.</li></ul>
+            ) : (
+              <PagedList className="v-list v-tx" size={5} rows={e.txns.map((t) => (
+                <li key={t.id}>
+                  <div className="v-grow">
+                    <b>{t.merchant ?? "Expense"}</b>
+                    <div className="v-xs v-muted">
+                      {shortDate(manilaDate(t.occurredAt))} · {t.accountName}
+                      {t.status === "pending" ? <> · <span className="v-warnt">pending</span></> : null}
                     </div>
-                    <b className="v-num"><Money value={money(-t.amount)} /></b>
-                  </li>
-                ))
-              )}
-            </ul>
+                  </div>
+                  <b className="v-num"><Money value={money(-t.amount)} /></b>
+                </li>
+              ))} />
+            )}
           </details>
         );
       })}

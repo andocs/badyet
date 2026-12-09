@@ -3,7 +3,7 @@ import { SkelCard, SkelPage } from "@/components/v13/skeleton-parts";
 
 export default function Loading() {
   return (
-    <SkelPage label="Salary and tax">
+    <SkelPage label="Salary">
       <Skeleton height={150} />
       <div className="v-cols">
         <SkelCard rows={6} />

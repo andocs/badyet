@@ -72,6 +72,13 @@ describe("buildBudgetScreen, this month", () => {
 });
 
 describe("buildBudgetScreen, flags and edge cases", () => {
+  it("has nothing unassigned once a whatever-is-left line takes the rest, and all of it without one", () => {
+    expect(buildBudgetScreen(data(), { fut: false }).unassigned).toBe(0);
+    const bare = buildBudgetScreen(data({ lines: lines.filter((l) => l.rule !== "rest") }), { fut: false });
+    expect(bare.unassigned).toBe(bare.rest);
+    expect(bare.unassigned).toBeGreaterThan(0);
+  });
+
   it("flags a month where fixed lines are more than take-home", () => {
     const heavy = lines.map((l) => (l.id === "rent" ? { ...l, amount: p(200_000) } : l));
     const s = buildBudgetScreen(data({ lines: heavy }), { fut: false });

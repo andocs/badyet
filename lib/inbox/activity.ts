@@ -6,7 +6,7 @@ import { relativeDay, shortDate } from "@/lib/now/format";
 import { manilaDate } from "@/lib/now/summary";
 import { mergeTransfers, type Mergeable } from "./transfer-rows";
 
-export const PAGE_ROWS = 20;
+export const PAGE_ROWS = 10;
 /** The most the database hands back in one request. Older rows are reached with the filters. */
 export const MAX_ROWS = 1000;
 
@@ -26,8 +26,8 @@ export interface ActivityFilter {
   account: string;
   /** Category id, "lending", "transfer", or "". */
   category: string;
-  /** How many rows to show. */
-  show: number;
+  /** Which page of rows, from 1. */
+  page: number;
 }
 
 export interface DateRange { from: IsoDate; to: IsoDate }
@@ -51,13 +51,13 @@ export function parseFilter(params: Record<string, string | string[] | undefined
   const one = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : "");
   const d = one("d");
   const c = one("c");
-  const n = Number(one("n"));
+  const n = Number(one("p"));
   return {
     q: one("q").slice(0, 80),
     date: DATE_PRESETS.some((p) => p.value === d) || customRange(d) ? d : "",
     account: UUID.test(one("a")) ? one("a") : "",
     category: c === "lending" || c === "transfer" || UUID.test(c) ? c : "",
-    show: Number.isInteger(n) ? Math.min(MAX_ROWS, Math.max(PAGE_ROWS, n)) : PAGE_ROWS,
+    page: Number.isInteger(n) ? Math.min(MAX_ROWS / PAGE_ROWS, Math.max(1, n)) : 1,
   };
 }
 
@@ -67,7 +67,7 @@ export function filterQuery(f: ActivityFilter): string {
   if (f.date) p.set("d", f.date);
   if (f.account) p.set("a", f.account);
   if (f.category) p.set("c", f.category);
-  if (f.show > PAGE_ROWS) p.set("n", String(f.show));
+  if (f.page > 1) p.set("p", String(f.page));
   const text = p.toString();
   return text ? `?${text}` : "";
 }
@@ -104,10 +104,11 @@ export function personIds(q: string, tags: ReadonlyMap<string, string>, owners: 
 /** Whether these two show as one transfer row. */
 export const onePair = (a: Mergeable, b: Mergeable): boolean => mergeTransfers([a, b]).length === 1;
 
-/** The first `show` rows (a transfer's two sides are one row): the ids in them, and how many rows there are in all. */
-export function pageOfRows(matched: readonly Mergeable[], show: number): { ids: string[]; total: number } {
+/** One page of rows (a transfer's two sides are one row): the ids in it, how many rows there are in all, and the page given, never past the last. */
+export function pageOfRows(matched: readonly Mergeable[], wanted: number): { ids: string[]; total: number; page: number } {
   const merged = mergeTransfers(matched);
-  return { ids: merged.slice(0, show).flatMap((r) => (r.into ? [r.t.id, r.into.id] : [r.t.id])), total: merged.length };
+  const page = Math.min(wanted, Math.max(1, Math.ceil(merged.length / PAGE_ROWS)));
+  return { ids: merged.slice((page - 1) * PAGE_ROWS, page * PAGE_ROWS).flatMap((r) => (r.into ? [r.t.id, r.into.id] : [r.t.id])), total: merged.length, page };
 }
 
 /** Money out per Manila day, in centavos. A move between your own accounts is not spending. */

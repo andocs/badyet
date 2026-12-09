@@ -99,7 +99,7 @@ export function HistoryBoard({ data }: { data: HistoryData }) {
           {v.places.length === 0 ? <div className="v-muted">Nothing recorded.</div> : null}
           {v.places.map((p, i) => (
             <div className="v-row" key={p.name}>
-              <span className="v-av" style={{ background: seriesColor(i) }} aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
+              <span className="v-av" style={{ background: `color-mix(in srgb, ${seriesColor(i)} 76%, black)` }} aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
               <div className="v-grow">
                 <b>{p.name}</b>
                 <div className="v-xs v-muted">{p.count} {p.count === 1 ? "purchase" : "purchases"}</div>
@@ -115,12 +115,16 @@ export function HistoryBoard({ data }: { data: HistoryData }) {
 }
 
 function Donut({ slices, total, count, picked, onPick }: { slices: Slice[]; total: number; count: string; picked?: string | null; onPick?: (key: string) => void }) {
+  // The slice or row under the pointer; the opened one stays lit when nothing is.
+  const [hover, setHover] = useState<string | null>(null);
+  const lit = hover ?? picked ?? null;
+  const over = (key: string) => ({ onPointerEnter: () => setHover(key), onPointerLeave: () => setHover(null) });
   if (slices.length === 0) return <div className="v-muted">Nothing recorded.</div>;
   return (
     <div className="v-hdonut">
       <svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label={count}>
         {donutArcs(slices, 56).map((a) => (
-          <circle key={a.key} r="56" cx="75" cy="75" fill="none" stroke={a.color} strokeWidth="22" strokeDasharray={`${a.length} ${a.rest}`} strokeDashoffset={-a.offset} transform="rotate(-90 75 75)" onClick={onPick ? () => onPick(a.key) : undefined}>
+          <circle key={a.key} className={[onPick ? "v-pickable" : "", lit === a.key ? "v-hot" : ""].join(" ").trim() || undefined} {...over(a.key)} r="56" cx="75" cy="75" fill="none" stroke={a.color} strokeWidth="22" strokeDasharray={`${a.length} ${a.rest}`} strokeDashoffset={-a.offset} transform="rotate(-90 75 75)" onClick={onPick ? () => onPick(a.key) : undefined}>
             <title>{`${a.name}: ${a.percent}%`}</title>
           </circle>
         ))}
@@ -137,9 +141,9 @@ function Donut({ slices, total, count, picked, onPick }: { slices: Slice[]; tota
             </>
           );
           return onPick ? (
-            <button type="button" key={s.key} aria-expanded={picked === s.key} onClick={() => onPick(s.key)}>{line}</button>
+            <button type="button" key={s.key} className={lit === s.key ? "v-hot" : undefined} {...over(s.key)} onFocus={() => setHover(s.key)} onBlur={() => setHover(null)} aria-expanded={picked === s.key} onClick={() => onPick(s.key)}>{line}</button>
           ) : (
-            <div key={s.key}>{line}</div>
+            <div key={s.key} className={lit === s.key ? "v-hot" : undefined} {...over(s.key)}>{line}</div>
           );
         })}
       </div>

@@ -1,27 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useOptimistic, useTransition } from "react";
-import { SlideSwitch } from "./kit/slide-switch";
+import Link from "next/link";
+import { LinkPending } from "./link-pending";
 
 const SECTIONS = {
   Savings: [{ value: "/funds", label: "Funds" }, { value: "/forecast", label: "Forecast" }],
   Debts: [{ value: "/installments", label: "Loans" }, { value: "/lending", label: "Lending" }],
 };
 
-/** The top of the Savings and Debts pages: title, the page's main button on the right, and the switch between its two pages. */
+/** The top of the Savings and Debts pages: title, the page's main button on the right, and the tabs for its two pages. */
 export function SectionHead({ title, tab, description, action }: { title: keyof typeof SECTIONS; /** The route of the page shown. */ tab: string; description?: React.ReactNode; action?: React.ReactNode }) {
-  const router = useRouter();
-  const [, start] = useTransition();
-  // The highlight slides at once, while the other page loads.
-  const [at, setAt] = useOptimistic(tab);
-  const go = (href: string) => {
-    if (href === at) return;
-    start(() => {
-      setAt(href);
-      router.push(href);
-    });
-  };
   return (
     <div className="v-stack">
       <div className="v-sechead">
@@ -31,7 +19,11 @@ export function SectionHead({ title, tab, description, action }: { title: keyof 
         </div>
         {action}
       </div>
-      <div className="v-secswitch"><SlideSwitch label={`${title} pages`} options={SECTIONS[title]} value={at} onChange={go} /></div>
+      <div className="v-tabs2" role="tablist" aria-label={`${title} pages`}>
+        {SECTIONS[title].map((s) => (
+          <Link key={s.value} href={s.value} className="v-tab2" role="tab" aria-selected={s.value === tab}>{s.label}<LinkPending /></Link>
+        ))}
+      </div>
     </div>
   );
 }

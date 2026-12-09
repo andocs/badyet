@@ -1,4 +1,4 @@
-# UI inventory, 2026-12-08
+# UI inventory, 2026-12-09
 Made-up data only. The phone app cannot be captured this way.
 
 - screens/desktop-now.png: / (desktop)
@@ -83,6 +83,14 @@ Made-up data only. The phone app cannot be captured this way.
 - states/desktop-inbox-filtered.png: inbox-filtered (desktop)
 - states/desktop-export-data.png: export-data (desktop)
 - states/desktop-tab-loading.png: tab-loading (desktop)
+- states/desktop-budget-plans.png: budget-plans (desktop)
+- states/desktop-budget-info.png: budget-info (desktop)
+- states/desktop-budget-new-plan.png: budget-new-plan (desktop)
+- states/desktop-budget-edit-plan.png: budget-edit-plan (desktop)
+- states/desktop-budget-delete-plan.png: budget-delete-plan (desktop)
+- states/desktop-donut-hover.png: donut-hover (desktop)
+- states/desktop-planned-pager.png: planned-pager (desktop)
+- states/desktop-inbox-page-2.png: inbox-page-2 (desktop)
 - states/desktop-bills-ask-account.png: bills-ask-account (desktop)
 - states/phone-reminders-list.png: reminders-list (phone)
 - states/phone-reminder-popup.png: reminder-popup (phone)
@@ -107,6 +115,14 @@ Made-up data only. The phone app cannot be captured this way.
 - states/phone-inbox-filtered.png: inbox-filtered (phone)
 - states/phone-export-data.png: export-data (phone)
 - states/phone-tab-loading.png: tab-loading (phone)
+- states/phone-budget-plans.png: budget-plans (phone)
+- states/phone-budget-info.png: budget-info (phone)
+- states/phone-budget-new-plan.png: budget-new-plan (phone)
+- states/phone-budget-edit-plan.png: budget-edit-plan (phone)
+- states/phone-budget-delete-plan.png: budget-delete-plan (phone)
+- states/phone-donut-hover.png: donut-hover (phone)
+- states/phone-planned-pager.png: planned-pager (phone)
+- states/phone-inbox-page-2.png: inbox-page-2 (phone)
 - states/phone-bills-ask-account.png: bills-ask-account (phone)
 - flows/inbox-item.png: inbox-item (desktop, from ui-flows)
 - flows/quick-payback.png: quick-payback (desktop, from ui-flows)

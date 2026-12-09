@@ -13,7 +13,7 @@
 .v13 label.v-field:focus-within>.v-flab{color:var(--accent-text)}
 .v13 .v-field input:where(:not([type=checkbox],[type=radio],[type=range],[type=file])),.v13 .v-field textarea{font:800 18px/24px var(--font-display),system-ui,sans-serif;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:10px;padding:13px 12px 11px;min-height:44px;width:100%;transition:border-color .2s,box-shadow .2s}
 .v13 .v-field textarea{font-size:16px;line-height:22px;min-height:68px}
-.v13 .v-field input::placeholder,.v13 .v-field textarea::placeholder{color:var(--muted);font-weight:700;opacity:.7}
+.v13 .v-field input::placeholder,.v13 .v-field textarea::placeholder{color:var(--muted);font-weight:700;opacity:1}
 .v13 .v-field input:where(:not([type=checkbox],[type=radio],[type=range],[type=file])):focus,.v13 .v-field textarea:focus{outline:2px solid transparent;border-color:var(--accent);border-radius:10px;box-shadow:0 0 0 4px var(--tint)}
 .v13 .v-field input[aria-invalid=true]{border-color:var(--red)}
 /* the sheet's big figure keeps its own plain line */
@@ -54,7 +54,7 @@
 .v13 .v-csbox{position:relative;transition:height .45s cubic-bezier(.16,1,.3,1)}
 .v13 .v-csbox button{position:absolute;left:0;right:0;top:0;height:64px;border:0;border-radius:12px;color:#fff;text-align:left;padding:10px 14px;cursor:pointer;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;font:700 12px/1.3 var(--font-body),system-ui,sans-serif;box-shadow:0 -3px 10px rgba(0,0,0,.35);transform:translateY(var(--y)) scale(var(--s));transform-origin:right bottom;transition:transform .35s cubic-bezier(.16,1,.3,1),box-shadow .25s}
 .v13 .v-csbox b{display:block;font:800 15px var(--font-display)}
-.v13 .v-csbox small{opacity:.85;font-weight:700}
+.v13 .v-csbox small{font-weight:700}
 .v13 .v-csbox button>span:last-child{font:800 15px var(--font-display);font-variant-numeric:tabular-nums;white-space:nowrap}
 .v13 .v-csbox button:focus-visible{border-radius:12px;outline-color:var(--ink)}
 .v13 .v-csbox.v-fan button:hover,.v13 .v-csbox.v-fan button:focus-visible{transform:translate(-6px,calc(var(--y) - 12px)) rotate(-3.5deg);box-shadow:0 12px 22px rgba(0,0,0,.5)}

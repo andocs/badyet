@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-85 UI notes: built, merged, published
-- **Gate:** none
-- **Next action:** User checks the live site (saving on the real database, inbox search). Phone app not changed. Open question: replace real category names and a shortened transaction ID in docs/mockups/final.
+- **Active slice / milestone:** rev-86 + rev-87 built, not merged
+- **Gate:** waiting
+- **Next action:** User approves merging rev/87-design-pass (includes rev-86) into main, which publishes the site
 - **User to-do now:** Reopen the phone app twice; check split maths against a real receipt
 
 ## 3. Execution log
@@ -54,6 +54,12 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-09 01:03 | rev-85 | User prefers reminder look 5; round 10 offers five 1+5 mixes and five opened views. No app code yet. | -
 - 2026-12-09 01:11 | rev-85 | User chose round 9 look 1 for the list and the step-by-step sheet; round 11 offers five layouts below the amount. No app code yet. | -
 - 2026-12-09 01:36 | rev-85 | Built every approved web design (reminders, bills, inbox, accounts, salary, menu, funds, eye, scrollbars, tab loading). tsc, lint, 862 tests, build pass; money buttons checked on made-up data (office-day settle not exercised). Merged to main and pushed on the user's yes. | -
+- 2026-12-09 08:16 | rev-86 | Round 12 mockups made on sample data for all 7 notes; waiting for picks | -
+- 2026-12-09 08:30 | rev-86 | Picks: arrows-and-range pager, pie slice grows, forecast no pip, Budget picker inside figure card. Card redesign: D layout + group split bar, 0 left when assigned (mockup 4c) | -
+- 2026-12-09 08:46 | rev-86 | Prefers card H; wants quieter plan-chosen state (edit/delete in dropdown, info icon): five variants in mockup 4d. After rev-86 is approved: app-wide design check pass, including the 58 impeccable findings | -
+- 2026-12-09 09:01 | rev-86 | Budget card final mix mocked: H, info beside the title, per-plan edit/delete with full-row highlight; waiting for approval | -
+- 2026-12-09 09:19 | rev-86 | Built: 5-per-page pager, pie hover, Salary rename, new Budget figure card with plan picker, tabs on Debts/Savings, inbox 10 a page, forecast no pip. tsc, lint, 864 tests, build pass; plan create/edit/delete checked on sample data | -
+- 2026-12-09 09:31 | rev-87 | App-wide design check (new scripts/ui-design-check.mjs): fixed contrast, checklist row padding and two class clashes (Bonuses split bar and Net to you box); 3 false alarms recorded with reasons. tsc, lint, 864 tests, build pass | -
 
 ## 4. Open questions
 
@@ -95,7 +101,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 7,279,795 | 31,072,766 | 1,083,041 | 21,298,305 | 1,468,612,439 | 6,214,648 |  |
+| **Cumulative** | 7,391,520 | 32,079,076 | 1,099,384 | 21,632,506 | 1,487,293,313 | 6,310,253 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -197,6 +203,8 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | rev-83 | 89,350 | 486,176 | 15,568 | 795,949 | 36,919,269 | 263,213 |  |
 | rev-84 | 20,820 | 22,891 | 2,128 | 1,698,500 | 39,667,028 | 268,089 |  |
 | rev-85 | 0 | 0 | 0 | 852,849 | 19,840,899 | 226,627 |  |
+| rev-86 | 76,972 | 905,610 | 14,603 | 259,281 | 10,081,383 | 75,715 |  |
+| rev-87 | 13,539 | 34,758 | 1,183 | 46,128 | 6,690,725 | 16,875 |  |
 
 <!-- END SUMMARY -->
 

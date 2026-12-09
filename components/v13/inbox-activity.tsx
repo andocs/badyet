@@ -9,6 +9,7 @@ import { customRange, DATE_PRESETS, dateName, dayName, filterQuery, PAGE_ROWS, t
 import { manilaDate } from "@/lib/now/summary";
 import { Money } from "./money";
 import { SkeletonRow } from "./kit/skeleton";
+import { Pager } from "./pager";
 
 export interface Activity {
   /** What the rows below were found with. */
@@ -17,6 +18,8 @@ export interface Activity {
   ids: string[];
   /** Rows that match, shown or not. */
   total: number;
+  /** The page of rows shown, from 1. */
+  page: number;
   /** There are more rows than one request reads. */
   capped: boolean;
   /** Money out per day, in centavos. */
@@ -40,7 +43,7 @@ export function InboxActivity<R extends { t: { id: string; occurredAt: string } 
   const panelId = useId();
 
   const apply = (patch: Partial<ActivityFilter>) => {
-    const next = { ...filter, q: typed ?? filter.q, show: PAGE_ROWS, ...patch };
+    const next = { ...filter, q: typed ?? filter.q, page: 1, ...patch };
     start(() => {
       setFilter(next);
       setTyped(null);
@@ -103,8 +106,8 @@ export function InboxActivity<R extends { t: { id: string; occurredAt: string } 
         </div>
       ) : null}
 
-      {/* A new search or filter is on its way (loading more keeps the rows and spins the button). */}
-      {pending && filter.show <= activity.filter.show ? (
+      {/* A new search or filter is on its way (turning the page keeps the rows and spins the pager). */}
+      {pending && filterQuery({ ...filter, page: 1 }) !== filterQuery({ ...activity.filter, page: 1 }) ? (
         <div role="status" aria-label="Loading">{Array.from({ length: 5 }, (_, i) => <SkeletonRow key={i} />)}</div>
       ) : activity.failed ? (
         <p className="v-flag v-bad" role="alert">Could not load your activity. Try again.</p>
@@ -130,13 +133,8 @@ export function InboxActivity<R extends { t: { id: string; occurredAt: string } 
         </ul>
       )}
 
-      {rows.length < activity.total ? (
-        <button type="button" className="v-btn v-sm v-more20" disabled={pending} onClick={() => apply({ show: filter.show + PAGE_ROWS })}>
-          {pending ? <><span className="v-spin" aria-hidden="true" />Loading…</> : "Load 20 more"}
-        </button>
-      ) : activity.capped ? (
-        <p className="v-xs v-muted v-fnone">For anything older, filter by date.</p>
-      ) : null}
+      <Pager page={activity.page} size={PAGE_ROWS} total={activity.total} more={activity.capped} busy={pending} onPage={(page) => apply({ page })} />
+      {activity.capped && activity.page * PAGE_ROWS >= activity.total ? <p className="v-xs v-muted v-fnone">For anything older, filter by date.</p> : null}
     </div>
   );
 }

@@ -94,11 +94,10 @@ export function ForecastView({ funds, rows: rowsIn, startTotal, withoutTotal, ov
                 <Pick label="Budget" value={budget} options={budgets.map((b) => ({ value: b.key, label: b.label }))} disabled={switching} onChange={show} />
               </div>
             ) : null}
-            <span className="v-pip" aria-hidden="true" />
           </div>
         </div>
         {budgets.length > 0 ? <div className="v-xs v-muted" style={{ marginTop: 6 }}>{budgets.find((b) => b.key === budget)?.note}</div> : null}
-        <div className="v-fx">{funds.map((f) => <div key={f.id}><span className="v-xs" style={{ color: "#B9C9DD" }}>{f.name}</span><b><Money value={last.funds[f.id]?.balance ?? money(0)} /></b></div>)}</div>
+        <div className="v-fx">{funds.map((f) => <div key={f.id}><span className="v-xs" style={{ color: "#D5E0EE" }}>{f.name}</span><b><Money value={last.funds[f.id]?.balance ?? money(0)} /></b></div>)}</div>
       </section>
       <SwapRegion busy={switching}>
 

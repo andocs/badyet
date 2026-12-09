@@ -302,7 +302,7 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
             {step === 4 ? (
               <div className="v-stack">
                 <h2>Ready to save</h2>
-                <p className="v-muted">It will appear on Salary and tax, and the budget, bonuses and forecast will follow.</p>
+                <p className="v-muted">It will appear on Salary, and the budget, bonuses and forecast will follow.</p>
                 <div className="v-card v-flat" style={{ display: "grid", gap: 6 }}>
                   <div className="v-row v-sp"><b>{KINDS.find((k) => k[0] === kind)![1]}{status === "expected" ? " (expected)" : ""}</b><span className="v-pill">{label(month)}</span></div>
                   {view && monthly ? <div className="v-sm v-muted" style={{ marginTop: 6 }}><Money value={view.effect.perMonth} signed /> a month. 5-year total <Money value={view.effect.total} signed />.</div> : null}

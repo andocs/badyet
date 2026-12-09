@@ -7,16 +7,16 @@ const today = isoDate("2026-03-12");
 const id = "11111111-1111-1111-1111-111111111111";
 
 describe("parseFilter and filterQuery", () => {
-  it("starts empty with 20 rows", () => {
-    expect(parseFilter({})).toEqual({ q: "", date: "", account: "", category: "", show: 20 });
+  it("starts empty on page 1", () => {
+    expect(parseFilter({})).toEqual({ q: "", date: "", account: "", category: "", page: 1 });
     expect(filterQuery(parseFilter({}))).toBe("");
   });
   it("keeps real filters through the address", () => {
-    const f = { q: "shop & co", date: "2025-01-05..2025-01-09", account: id, category: "lending", show: 40 };
+    const f = { q: "shop & co", date: "2025-01-05..2025-01-09", account: id, category: "lending", page: 4 };
     expect(parseFilter(Object.fromEntries(new URLSearchParams(filterQuery(f))))).toEqual(f);
   });
-  it("drops what is not a filter and bounds the row count", () => {
-    expect(parseFilter({ d: "2026-02-30..2026-03-01", a: "x", c: "y", n: "999999" })).toEqual({ q: "", date: "", account: "", category: "", show: 1000 });
+  it("drops what is not a filter and bounds the page", () => {
+    expect(parseFilter({ d: "2026-02-30..2026-03-01", a: "x", c: "y", p: "999999" })).toEqual({ q: "", date: "", account: "", category: "", page: 100 });
   });
 });
 
@@ -61,7 +61,13 @@ describe("rows and totals", () => {
   const side = (rowId: string, amount: number, peerId: string | null, kind: "expense" | "transfer" = "expense") => ({ id: rowId, amount, peerId, kind, status: "confirmed" as const, account: "", source: "" });
   it("counts a transfer's two sides as one row", () => {
     const rows = [side("a", -100, "b", "transfer"), side("b", 100, "a", "transfer"), side("c", -5, null), side("d", -5, null)];
-    expect(pageOfRows(rows, 2)).toEqual({ ids: ["a", "b", "c"], total: 3 });
+    expect(pageOfRows(rows, 1)).toEqual({ ids: ["a", "b", "c", "d"], total: 3, page: 1 });
+  });
+  it("gives ten rows a page and never passes the last", () => {
+    const rows = Array.from({ length: 12 }, (_, i) => side(`r${i}`, -5, null));
+    expect(pageOfRows(rows, 2)).toEqual({ ids: ["r10", "r11"], total: 12, page: 2 });
+    expect(pageOfRows(rows, 9).page).toBe(2);
+    expect(pageOfRows([], 3)).toEqual({ ids: [], total: 0, page: 1 });
   });
   it("adds up money out per Manila day, without transfers", () => {
     expect(

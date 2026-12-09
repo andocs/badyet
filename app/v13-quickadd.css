@@ -11,7 +11,7 @@
 .v13 .v-shic{width:40px;height:40px;border-radius:999px;display:grid;place-items:center;font:800 16px var(--font-display);color:#fff;flex:none}
 
 .v13 .v-band{display:flex;flex-direction:column;gap:4px;border-radius:14px;padding:14px 16px;background:linear-gradient(135deg,var(--hero-a),var(--hero-b));color:#E8EEF7}
-.v13 .v-bandk,.v13 .v-bands{font-size:12px;font-weight:700;color:#B9C9DD}
+.v13 .v-bandk,.v13 .v-bands{font-size:12px;font-weight:700;color:#D5E0EE}
 .v13 .v-bandv{font:800 32px var(--font-display);font-variant-numeric:tabular-nums}
 .v13 .v-band input{width:100%;background:transparent;border:0;border-bottom:2px solid rgba(255,255,255,.3);color:#E8EEF7;font:800 32px var(--font-display);padding:2px 0 6px}
 .v13 .v-band input:focus{outline:none;border-bottom-color:#5EE6B4}
@@ -35,7 +35,7 @@
 .v13 .v-prow{display:flex;align-items:center;gap:8px}
 .v13 .v-sharestp .v-kitlab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .v13 .v-ini{width:34px;height:34px;border-radius:999px;display:grid;place-items:center;color:#fff;font:800 14px var(--font-display);flex:none}
-.v13 .v-mini{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 10px;min-height:32px;font-weight:800;font-size:12px;cursor:pointer;flex:none}
+.v13 button.v-mini{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 10px;min-height:32px;font-weight:800;font-size:12px;cursor:pointer;flex:none}
 .v13 .v-itm{background:var(--soft);--fb:var(--soft);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
 .v13 .v-itm .v-stpc button{background:var(--surface)}
 .v13 .v-pickitm{border:0;width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer;opacity:.6}
@@ -53,7 +53,7 @@
 .v13 .v-peep .v-ini{width:44px;height:44px;border:3px solid transparent}
 .v13 .v-peep[aria-pressed=true] .v-ini{border-color:var(--ink)}
 .v13 .v-peep small{color:var(--muted);font-variant-numeric:tabular-nums;font-size:11px}
-.v13 .v-res{border:1px solid var(--line);border-radius:10px}
+.v13 .v-res:not(.v-r){border:1px solid var(--line);border-radius:10px}
 .v13 .v-res>button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;background:none;color:var(--ink);cursor:pointer;font-weight:800;font-size:14px}
 .v13 .v-res>button>b{margin-left:auto}
 .v13 .v-kvl{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:2px 12px;color:var(--muted)}
