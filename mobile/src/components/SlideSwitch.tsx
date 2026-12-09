@@ -23,9 +23,9 @@ export function SlideSwitch({ options, value, onChange, label, compact }: { opti
   return (
     <View style={[s.box, { backgroundColor: c.soft }]} accessibilityRole="radiogroup" accessibilityLabel={label}>
       <View style={s.row} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-        {at >= 0 && width > 0 ? <Animated.View style={[s.thumb, { width: each, backgroundColor: c.accent, transform: [{ translateX: x }] }]} /> : null}
+        {!compact && at >= 0 && width > 0 ? <Animated.View style={[s.thumb, { width: each, backgroundColor: c.accent, transform: [{ translateX: x }] }]} /> : null}
         {options.map((o, i) => (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: i === at }} accessibilityLabel={o.label} style={[s.option, compact && { flex: i === at ? 2.4 : 1 }]}>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: i === at }} accessibilityLabel={o.label} style={[s.option, compact && { flex: i === at ? 2.4 : 1 }, compact && i === at && { backgroundColor: c.accent, borderRadius: 999 }]}>
             {o.icon}
             {compact && i !== at ? null : <Text numberOfLines={1} style={{ color: i === at ? c.onAccent : c.muted, fontFamily: fonts.bodyBold, fontSize: 14 }}>{o.label}</Text>}
           </Pressable>

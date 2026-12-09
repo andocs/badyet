@@ -24,8 +24,9 @@ const OUT = path.resolve(process.env.OUT ?? `docs/ui/inventory/android/${process
 const NIGHT = process.env.THEME === "light" ? "no" : "yes";
 // Pop-ups and second views: what to open, then what to tap (the text shown on the button).
 const SHEETS = [
-  ["account", "/accounts", "Pocket"], ["budget-line", "/plan/budget", "Groceries"], ["budget-new-plan", "/plan/budget", "+ New plan"], ["inbox-all", "/inbox", "All activity"],
-  ["inbox-edit", "/inbox", "Edit"], ["lend-money", "/plan/lending", "+ Lend money"], ["loan", "/plan/installments", "Car"], ["new-fund", "/plan/funds", "+ New fund"],
+  ["account", "/accounts", "Pocket"], ["budget-line", "/plan/budget", "Groceries"], ["budget-plans", "/plan/budget", "Choose budget"], ["budget-info", "/plan/budget", "About this budget"],
+  ["inbox-all", "/inbox", "All activity"], ["inbox-page-2", "/inbox", ["All activity", "Next page"]], ["planned-page-2", "/", "Next page"], ["inbox-edit", "/inbox", "Edit Coffee shop"],
+  ["lend-money", "/plan/lending", "+ Lend money"], ["date-picker", "/plan/lending", ["+ Lend money", "Lent on: 9 Dec 2026. Change"]], ["loan", "/plan/installments", "Car"], ["new-fund", "/plan/funds", "+ New fund"],
   ["forecast-years", "/plan/forecast", "Year by year"], ["new-rule", "/rules", "+ New rule"], ["paydays", "/settings", "10th and 25th"], ["bonus-edit", "/plan/bonuses", "Edit"],
 ];
 const PKG = "com.docoats.badyet";
@@ -65,6 +66,14 @@ function tap(text) {
 if (!fs.existsSync(APK)) throw new Error(`no debug build at ${APK}`);
 
 const server = await startSampleServer(API);
+// Made-up extras so the new lists have something to show: a budget plan, and enough purchases in one category for a second page.
+const rest = (p, o) => fetch(`http://localhost:${API}/rest/v1/${p}`, o).then((r) => (o ? r : r.json()));
+await rest("budget_plans", { method: "POST", body: JSON.stringify({ id: "90000000-0000-4000-8000-000000000001", name: "Japan trip", start_month: "2027-04-01", start_cutoff: "first", end_month: "2027-04-01", end_cutoff: "second" }) });
+{
+  const groceries = (await rest("categories?name=eq.Groceries"))[0];
+  const [like] = await rest(`transactions?category_id=eq.${groceries.id}&order=occurred_at.desc&limit=1`);
+  await rest("transactions", { method: "POST", body: JSON.stringify(Array.from({ length: 7 }, (_, i) => ({ ...like, id: undefined, note: "pager", merchant: `Market stall ${i + 1}`, amount: -(12000 + i * 1500), occurred_at: like.occurred_at }))) });
+}
 // When did the app last ask the server for something? A screen is done loading once it has gone quiet.
 let lastAsk = Date.now();
 server.on("request", () => { lastAsk = Date.now(); });
@@ -165,11 +174,24 @@ try {
     console.log(route);
   }
   if (process.argv.includes("--sheets")) {
-    for (const [name, route, text] of SHEETS) {
+    for (const [name, route, text] of SHEETS.filter(([n]) => !process.env.SHEET || process.env.SHEET.split(",").includes(n))) {
       open(`badyet://${route}`);
       await settled();
-      if (!tap(text)) { console.log(`${name}: "${text}" not found`); continue; }
-      await settled();
+      // One tap, or several in a row (a second view inside the first).
+      const taps = [text].flat();
+      let found = true;
+      for (const t of taps) {
+        // A button below the fold: scroll down a little at a time until it shows.
+        let hit = tap(t);
+        for (let i = 0; i < 8 && !hit; i += 1) {
+          adb("shell", "input", "swipe", String(width / 2), String(Math.round(height * 0.75)), String(width / 2), String(Math.round(height * 0.35)), "400");
+          await sleep(800);
+          hit = tap(t);
+        }
+        if (!hit) { found = false; break; }
+        await settled(15_000);
+      }
+      if (!found) { console.log(`${name}: "${taps.join(" > ")}" not found`); continue; }
       fs.writeFileSync(path.join(OUT, `sheet-${name}.png`), screen());
       adb("shell", "input", "keyevent", "KEYCODE_BACK");
       await sleep(1500);

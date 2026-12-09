@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-90 phone changes (Fold 3) + sheets/loaders/inputs inventory
-- **Gate:** none
-- **Next action:** Build approved phone changes, mockup for loans layout and funds drag, inventory report
+- **Active slice / milestone:** rev-90 built on branch, waiting for approval to publish + picks for Loans and Funds mockups
+- **Gate:** waiting
+- **Next action:** User approves publishing (merge + phone update) and picks Loans card A/B and Funds layout; then build those
 - **User to-do now:** Close the phone app fully and reopen it twice; check amounts hide as bullets
 
 ## 3. Execution log
@@ -64,6 +64,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-09 11:10 | rev-88 | Android app screenshotted in an emulator on made-up data (scripts/mobile-inventory.mjs, docs/ui/inventory/android). Hidden amounts now bullets (web and phone); web History pie total, bar totals and Now chart scale were readable while hidden, fixed. docs/mockups ignored. tsc, lint, 864 + 206 tests, build pass | -
 - 2026-12-09 11:13 | rev-88 | Merged to main on the user's yes; Vercel succeeded; phone OTA sent to preview, update group f531b38a (bundle checked: real server, nothing from the made-up setup) | 8c630b2
 - 2026-12-09 12:43 | rev-90 | Phone picks: 1 A (list from bottom); 2 ok, keep app colours; 3 ok, keep colours, amounts green income / white transfer / red expense / yellow pending; 4 ok, keep icons; 5 keep loan pie rings, improve layout and SHOW; tabs handled by 12; 6 savings tabs ok, funds: web-style drag handle at left + edit button; 7 B swipeable chips; 8 keep History hero but same gradient as other pages, proposed chart+breakdown layout, short range labels (1M 3M 6M 1Y); 9 keep original Now layout, keep bell and eye, fix figure wrap; 10 B icons; 11 = 8; 12 B swipeable; 13 A with only Confirm and Not mine, editable on tap or detail view Edit. Also: inventory sheets, loaders, inputs vs web | -
+- 2026-12-09 12:48 | rev-89 | Whole-app UI check done (web dark+light, Android at Fold 3 cover size); 5 squeezed phone layouts found; phone mockups made; tooling merged into rev-90 | -
+- 2026-12-09 13:17 | rev-90 | Phone changes built and checked in the emulator at Fold cover size: Budget card + plan sheet + info, pagers (Planned vs spent 5, Inbox 10), amount colours, Confirm/Not mine + tap to edit, icon type switch, Debts/Savings tabs, swipeable chips, History hero + 1M/3M/6M/1Y + pie grows, Now figure fits, More menu renamed. Web: wizard labels, outdated phone-app sentences. Mockups 14 (Loans cards) and 15 (Funds list) made for approval. Comparison doc docs/ui/phone-vs-web-controls.md. tsc, lint, 864+206 tests pass. Not merged or sent to phone | -
 
 ## 4. Open questions
 
@@ -105,7 +107,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 7,417,328 | 32,121,962 | 1,101,919 | 21,778,502 | 1,522,812,159 | 6,361,503 |  |
+| **Cumulative** | 7,483,010 | 32,666,458 | 1,118,236 | 22,712,000 | 1,580,164,676 | 6,493,602 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -210,6 +212,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | rev-86 | 76,972 | 905,610 | 14,603 | 259,281 | 10,081,383 | 75,715 |  |
 | rev-87 | 13,539 | 34,758 | 1,183 | 46,128 | 6,690,725 | 16,875 |  |
 | rev-88 | 25,808 | 42,886 | 2,535 | 133,211 | 29,022,096 | 43,439 |  |
+| rev-90 | 49,371 | 520,989 | 15,398 | 257,010 | 32,640,345 | 74,122 |  |
 
 <!-- END SUMMARY -->
 
