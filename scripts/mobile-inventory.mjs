@@ -34,6 +34,8 @@ const PKG = "com.docoats.badyet";
 const API = 54399, METRO = 8081;
 const ALL = ["/", "/inbox", "/add", "/accounts", "/more", "/plan/budget", "/plan/history", "/plan/salary", "/plan/checklist", "/plan/installments", "/plan/lending", "/plan/bonuses", "/plan/funds", "/plan/forecast", "/settings", "/rules"];
 const keep = process.argv.includes("--keep");
+// --live: open the emulator in a window with the app on made-up data and leave it running (Ctrl+C or closing the window stops it).
+const live = process.argv.includes("--live");
 const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const routes = only.length ? only : ALL;
 
@@ -112,7 +114,7 @@ try {
   console.log("bundle checked: made-up data server only");
 
   if (!/^emulator-\d+\s+device/m.test(adb("devices"))) {
-    emulator = spawn(EMULATOR, ["-avd", "badyet_sample", "-no-window", "-no-audio", "-no-boot-anim", "-no-snapshot", "-gpu", "swiftshader_indirect"], { stdio: "ignore", detached: process.platform !== "win32", windowsHide: true });
+    emulator = spawn(EMULATOR, ["-avd", "badyet_sample", ...(live ? [] : ["-no-window"]), "-no-audio", "-no-boot-anim", "-no-snapshot", "-gpu", "swiftshader_indirect"], { stdio: "ignore", detached: process.platform !== "win32", windowsHide: !live });
     emulator.unref();
   }
   adb("wait-for-device");
@@ -142,6 +144,11 @@ try {
     if (tap("Amounts hidden: tap to show")) await sleep(1500);
   };
   await showAmounts();
+  if (live) {
+    open("badyet:///");
+    console.log("LIVE: the app is running on made-up data in the emulator window. Stop this script to shut it down.");
+    await new Promise(() => {});
+  }
   // The card reminder pops up once a day: photograph it, then put it off.
   if (tap("Remind me tomorrow")) await sleep(1500);
 
