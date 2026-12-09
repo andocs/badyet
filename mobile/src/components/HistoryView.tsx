@@ -7,6 +7,7 @@ import { money } from '@/lib/domain/money';
 import { donutArcs, firstMonth, gridStep, historyView, loadHistory, monthName, monthShort, seriesColor, shortAmount, type Range, type Slice } from '@/lib/history/months';
 import { shortDate } from '@/lib/now/format';
 import { todayManila } from '@/lib/plans/validate';
+import { MonthStepper } from '~/components/MonthStepper';
 import { Skeleton } from '~/components/Skeleton';
 import { SlideSwitch } from '~/components/SlideSwitch';
 import { Amount, Body, Card, Notice, Screen } from '~/components/ui';
@@ -63,11 +64,7 @@ export function HistoryScreen({ top }: { top?: ReactNode }) {
     <Screen title="History" refreshing={refreshing} onRefresh={reload}>
       {top}
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <View style={s.stepper}>
-        <Step label="Earlier month" sign="‹" disabled={month <= firstMonth(data)} onPress={() => step(-1)} />
-        <Text style={{ flex: 1, textAlign: 'center', color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{v.label}</Text>
-        <Step label="Later month" sign="›" disabled={month >= now} onPress={() => step(1)} />
-      </View>
+      <MonthStepper label={v.label} prevLabel="Earlier month" nextLabel="Later month" prevDisabled={month <= firstMonth(data)} nextDisabled={month >= now} onPrev={() => step(-1)} onNext={() => step(1)} />
       <SlideSwitch label="Range" options={RANGES} value={String(range)} onChange={(x) => { setRange(Number(x) as Range); setPicked(null); }} />
       <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
         <Text style={{ color: '#bfe9dc', fontFamily: fonts.bodyBold, fontSize: 13 }}>{v.heading}</Text>
@@ -143,15 +140,6 @@ export function HistoryScreen({ top }: { top?: ReactNode }) {
 function Heading({ children }: { children: ReactNode }) {
   const c = useTheme();
   return <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 16 }}>{children}</Text>;
-}
-
-function Step({ label, sign, disabled, onPress }: { label: string; sign: string; disabled: boolean; onPress: () => void }) {
-  const c = useTheme();
-  return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} style={[s.step, { backgroundColor: c.soft, borderColor: c.line, opacity: disabled ? 0.4 : 1 }]}>
-      <Text style={{ color: c.ink, fontSize: 20 }}>{sign}</Text>
-    </Pressable>
-  );
 }
 
 function Donut({ slices, total, count, picked, onPick }: { slices: Slice[]; total: number; count: string; picked?: string | null; onPick?: (key: string) => void }) {

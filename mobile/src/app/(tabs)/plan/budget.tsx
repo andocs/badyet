@@ -9,6 +9,8 @@ import { buildBudgetScreen, monthLabel } from '@/lib/budget/screen';
 import { addMonths, type YearMonth } from '@/lib/domain/dates';
 import type { PlanSpan } from '@/lib/budget/plans';
 import { rangeLabel } from '@/lib/now/format';
+import { monthTitle } from '@/lib/history/months';
+import { MonthStepper } from '~/components/MonthStepper';
 import { PlanSheet } from '~/components/PlanSheet';
 import { BudgetInfoSheet, PlanMenuSheet } from '~/components/PlanPicker';
 import { cutoffText, groupsForCutoff, ruleText, type GroupView, type LineView } from '@/lib/budget/view';
@@ -200,20 +202,11 @@ export default function Budget() {
 
       {data && screen ? (
         <>
-          <Card>
-            <View style={s.between}>
-              <Pressable onPress={() => setMonth(addMonths(screen.month as YearMonth, -1))} accessibilityRole="button" accessibilityLabel="Previous month" style={s.yearBtn}>
-                <Text style={{ color: c.ink, fontSize: 20 }}>‹</Text>
-              </Pressable>
-              <View style={{ alignItems: 'center' }}>
-                <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 18 }}>{monthLabel(screen.month)}</Text>
-                {!fut ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>this month</Text> : null}
-              </View>
-              <Pressable onPress={() => setMonth(addMonths(screen.month as YearMonth, 1))} accessibilityRole="button" accessibilityLabel="Next month" style={s.yearBtn}>
-                <Text style={{ color: c.ink, fontSize: 20 }}>›</Text>
-              </Pressable>
-            </View>
-          </Card>
+          <MonthStepper
+            label={monthTitle(screen.month as YearMonth)}
+            onPrev={() => setMonth(addMonths(screen.month as YearMonth, -1))}
+            onNext={() => setMonth(addMonths(screen.month as YearMonth, 1))}
+          />
 
           {!screen.hasStart || !screen.shown ? (
             <Notice>No salary on file yet. The budget needs your take-home. Add your salary under Salary first.</Notice>

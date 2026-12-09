@@ -15,6 +15,8 @@ export function Screen(props: {
   onRefresh?: () => void;
   /** An extra header button, left of hide-amounts. */
   action?: ReactNode;
+  /** Stops scrolling and pull-to-refresh, e.g. while a row is being dragged. */
+  locked?: boolean;
   children: ReactNode;
 }) {
   const c = useTheme();
@@ -24,10 +26,11 @@ export function Screen(props: {
     <ScrollView
       style={{ backgroundColor: c.bg }}
       keyboardShouldPersistTaps="handled"
+      scrollEnabled={!props.locked}
       // On a wide screen (a tablet, or a Z Fold opened up) the content stays a readable column in the middle.
       contentContainerStyle={{ width: '100%', maxWidth: 760, alignSelf: 'center', padding: 16, paddingTop: insets.top + 12, paddingBottom: 32, gap: 12 }}
       refreshControl={
-        props.onRefresh ? <RefreshControl refreshing={!!props.refreshing} onRefresh={props.onRefresh} tintColor={c.accent} /> : undefined
+        props.onRefresh ? <RefreshControl refreshing={!!props.refreshing} onRefresh={props.onRefresh} tintColor={c.accent} enabled={!props.locked} /> : undefined
       }
     >
       <View style={s.head}>

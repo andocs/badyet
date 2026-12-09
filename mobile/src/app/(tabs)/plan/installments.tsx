@@ -29,15 +29,19 @@ function usePeso() {
   return (value: number) => peso(money(value), hide);
 }
 
-function Ring({ percent, color }: { percent: number; color: string }) {
+function Ring({ percent, color, size = 58 }: { percent: number; color: string; size?: number }) {
   const c = useTheme();
-  const around = 2 * Math.PI * 24;
+  const k = size / 58;
+  const r = 24 * k;
+  const mid = size / 2;
+  const stroke = 7 * k;
+  const around = 2 * Math.PI * r;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={`${percent} percent paid`}>
-      <Svg width={58} height={58} viewBox="0 0 58 58">
-        <Circle cx={29} cy={29} r={24} fill="none" stroke={c.soft} strokeWidth={7} />
-        {percent > 0 ? <Circle cx={29} cy={29} r={24} fill="none" stroke={color} strokeWidth={7} strokeLinecap="round" strokeDasharray={`${(around * percent) / 100} ${around}`} transform="rotate(-90 29 29)" /> : null}
-        <SvgText x={29} y={34} textAnchor="middle" fill={c.ink} fontFamily={fonts.display} fontSize={13}>{`${percent}%`}</SvgText>
+      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <Circle cx={mid} cy={mid} r={r} fill="none" stroke={c.soft} strokeWidth={stroke} />
+        {percent > 0 ? <Circle cx={mid} cy={mid} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${(around * percent) / 100} ${around}`} transform={`rotate(-90 ${mid} ${mid})`} /> : null}
+        <SvgText x={mid} y={mid + 5 * k} textAnchor="middle" fill={c.ink} fontFamily={fonts.display} fontSize={13 * k}>{`${percent}%`}</SvgText>
       </Svg>
     </View>
   );
@@ -252,23 +256,27 @@ export default function Loans() {
             <Pressable key={x.plan.id} onPress={() => setOpenId(x.plan.id)} accessibilityRole="button">
               <Card>
                 <View style={s.row}>
-                  <Ring percent={x.percent} color={x.color} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 15 }}>{x.plan.name}</Text>
+                  <Ring percent={x.percent} color={x.color} size={66} />
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <View style={s.between}>
+                      <Text numberOfLines={1} style={{ flexShrink: 1, color: c.ink, fontFamily: fonts.display, fontSize: 15 }}>{x.plan.name}</Text>
+                      <Text numberOfLines={1} style={{ color: x.nextDue ? c.gold : c.accentText, fontFamily: fonts.bodyBold, fontSize: 13 }}>
+                        {x.nextDue ? `Next ${dayText(x.nextDue, today)}` : `Finished ${monthText(x.endsOn)}`}
+                      </Text>
+                    </View>
                     <Text style={muted}>{kindText(x.plan.kind)} · {x.paid} of {x.count} paid</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{show(x.payment)}</Text>
+                        <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 11 }}>a month</Text>
+                      </View>
+                      <View style={{ width: 1, height: 30, backgroundColor: c.line, marginHorizontal: 10 }} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{show(x.remainingAmount)}</Text>
+                        <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 11 }}>left</Text>
+                      </View>
+                    </View>
                   </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Body bold>{show(x.payment)}</Body>
-                    <Text style={muted}>a month</Text>
-                  </View>
-                </View>
-                <View style={s.between}>
-                  <Text style={{ color: x.nextDue ? c.gold : c.accentText, fontFamily: fonts.bodyBold, fontSize: 13 }}>
-                    {x.nextDue ? `Next ${dayText(x.nextDue, today)}` : `Finished ${monthText(x.endsOn)}`}
-                  </Text>
-                  <Text style={muted}>
-                    <Text style={{ color: c.ink, fontFamily: fonts.bodyBold }}>{show(x.remainingAmount)}</Text> left
-                  </Text>
                 </View>
               </Card>
             </Pressable>

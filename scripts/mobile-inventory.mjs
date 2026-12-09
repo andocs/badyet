@@ -198,6 +198,28 @@ try {
       console.log(`sheet-${name}`);
     }
   }
+  // Dragging a fund by its handle: Emergency (first) is pulled down past Travel.
+  if (process.argv.includes("--drag")) {
+    open("badyet:///plan/funds");
+    await settled();
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml");
+    const xml = adb("shell", "cat", "/sdcard/ui.xml");
+    const node = xml.split("<node ").find((n) => n.includes('content-desc="Reorder Emergency'));
+    const b = node && /bounds="[(d+),(d+)][(d+),(d+)]"/.exec(node);
+    {
+      // The handle's accessibility name is not always in the dump, so fall back to where the first fund's handle is.
+      const x = b ? (+b[1] + +b[3]) >> 1 : Math.round(width * 0.165), y = b ? (+b[2] + +b[4]) >> 1 : Math.round(height * 0.25);
+      fs.writeFileSync(path.join(OUT, "funds-before-drag.png"), screen());
+      // Not waiting for the swipe to end, so the middle of the drag can be photographed.
+      const swipe = spawn(ADB, ["shell", "input", "swipe", String(x), String(y), String(x), String(y + 420), "3000"], { stdio: "ignore" });
+      await sleep(1800);
+      fs.writeFileSync(path.join(OUT, "funds-mid-drag.png"), screen());
+      await new Promise((done) => swipe.on("exit", done));
+      await settled();
+      fs.writeFileSync(path.join(OUT, "funds-after-drag.png"), screen());
+      console.log("drag done");
+    }
+  }
   // With amounts hidden (the eye at the top right), on the two screens with charts.
   if ((!only.length && !process.argv.includes("--sheets")) || process.argv.includes("--hidden")) {
     const swipe = (from, to) => adb("shell", "input", "swipe", String(width / 2), String(Math.round(height * from)), String(width / 2), String(Math.round(height * to)), "200");

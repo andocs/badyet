@@ -9,13 +9,14 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-90 built on branch, waiting for approval to publish + picks for Loans and Funds mockups
+- **Active slice / milestone:** rev-90 built on branch; waiting for picks on Budget hero and the new sheet/loader/input/popup mockups, and approval to publish
 - **Gate:** waiting
-- **Next action:** User approves publishing (merge + phone update) and picks Loans card A/B and Funds layout; then build those
+- **Next action:** User picks Budget hero A/B and which of S1, L1, L2, I1, I2, I3, P1, P2 to build; then publish (merge + phone update)
 - **User to-do now:** Close the phone app fully and reopen it twice; check amounts hide as bullets
 
 ## 3. Execution log
 
+- earlier: 15 events (2026-12-08 to 2026-12-09) covering rev-83, release, migrations, ui-inventory, rev-85, rev-86
 - earlier: 15 events (2026-12-08 to 2026-12-08) covering mockups, ui-rules, rev-83
 - earlier: 15 events (2026-12-04 to 2026-12-08) covering rev-76, rev-77, rev-78, rev-79, rev-80, rev-81, rev-82, mockups
 - earlier: 15 events (2026-11-30 to 2026-12-04) covering rev-70, rev-71, rev-72, rev-73, rev-74, rev-75, rev-76
@@ -41,21 +42,6 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering slice-6, slice-7, slice-8, slice-9, phase3, rev-1, rev-2, rev-3, rev-4
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering phase1, slice-1, slice-2, slice-3, slice-4, slice-5
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering Phase 1, Phase 1 / Gate 1, phase1
-- 2026-12-08 16:31 | rev-83 | Loans, History, card billing/settings, reminders; new splitter engine; sample-data screenshot inventory docs/ui/inventory (52 pictures, no page errors); all checks pass; migration 20261231000500_card_reminders.sql to run | d9b93cd
-- 2026-12-08 19:32 | release | rev-78..84 merged to main (Vercel production success), OTA preview group 8e2e0839; 15 revision branches deleted local and remote; money flows verified on sample data (split, itemised split, transfer, payback, refund, inbox confirm, loan add) | 2514dc2
-- 2026-12-08 20:55 | migrations | User ran 20261231000400 and 20261231000500 in Supabase | -
-- 2026-12-08 22:26 | ui-inventory | 99 pictures including states, popups and flows; made-up data only | -
-- 2026-12-08 22:36 | rev-85 | Inventory pushed (9078eda); round 4 mockups drawn for UI notes, not committed | -
-- 2026-12-08 23:14 | rev-85 | Round 5 live HTML mockups built after feedback; account details approved; not committed | -
-- 2026-12-09 00:34 | rev-85 | Round 5 feedback: recommendations 3,4,5,6,9,10 approved, 7 dropped; round 6 mockups made for the rest. No app code yet. | -
-- 2026-12-09 00:50 | rev-85 | Round 6 feedback: inbox item buttons B and eye approved; round 7 mockups for the rest. No app code yet. | -
-- 2026-12-09 00:55 | rev-85 | Round 7: bills, funds, inbox approved, salary B; round 8 offers six reminder dropdown looks. No app code yet. | -
-- 2026-12-09 00:58 | rev-85 | User liked reminder looks A and D; round 9 offers five inbox-style rows by date. No app code yet. | -
-- 2026-12-09 01:03 | rev-85 | User prefers reminder look 5; round 10 offers five 1+5 mixes and five opened views. No app code yet. | -
-- 2026-12-09 01:11 | rev-85 | User chose round 9 look 1 for the list and the step-by-step sheet; round 11 offers five layouts below the amount. No app code yet. | -
-- 2026-12-09 01:36 | rev-85 | Built every approved web design (reminders, bills, inbox, accounts, salary, menu, funds, eye, scrollbars, tab loading). tsc, lint, 862 tests, build pass; money buttons checked on made-up data (office-day settle not exercised). Merged to main and pushed on the user's yes. | -
-- 2026-12-09 08:16 | rev-86 | Round 12 mockups made on sample data for all 7 notes; waiting for picks | -
-- 2026-12-09 08:30 | rev-86 | Picks: arrows-and-range pager, pie slice grows, forecast no pip, Budget picker inside figure card. Card redesign: D layout + group split bar, 0 left when assigned (mockup 4c) | -
 - 2026-12-09 08:46 | rev-86 | Prefers card H; wants quieter plan-chosen state (edit/delete in dropdown, info icon): five variants in mockup 4d. After rev-86 is approved: app-wide design check pass, including the 58 impeccable findings | -
 - 2026-12-09 09:01 | rev-86 | Budget card final mix mocked: H, info beside the title, per-plan edit/delete with full-row highlight; waiting for approval | -
 - 2026-12-09 09:19 | rev-86 | Built: 5-per-page pager, pie hover, Salary rename, new Budget figure card with plan picker, tabs on Debts/Savings, inbox 10 a page, forecast no pip. tsc, lint, 864 tests, build pass; plan create/edit/delete checked on sample data | -
@@ -66,6 +52,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-09 12:43 | rev-90 | Phone picks: 1 A (list from bottom); 2 ok, keep app colours; 3 ok, keep colours, amounts green income / white transfer / red expense / yellow pending; 4 ok, keep icons; 5 keep loan pie rings, improve layout and SHOW; tabs handled by 12; 6 savings tabs ok, funds: web-style drag handle at left + edit button; 7 B swipeable chips; 8 keep History hero but same gradient as other pages, proposed chart+breakdown layout, short range labels (1M 3M 6M 1Y); 9 keep original Now layout, keep bell and eye, fix figure wrap; 10 B icons; 11 = 8; 12 B swipeable; 13 A with only Confirm and Not mine, editable on tap or detail view Edit. Also: inventory sheets, loaders, inputs vs web | -
 - 2026-12-09 12:48 | rev-89 | Whole-app UI check done (web dark+light, Android at Fold 3 cover size); 5 squeezed phone layouts found; phone mockups made; tooling merged into rev-90 | -
 - 2026-12-09 13:17 | rev-90 | Phone changes built and checked in the emulator at Fold cover size: Budget card + plan sheet + info, pagers (Planned vs spent 5, Inbox 10), amount colours, Confirm/Not mine + tap to edit, icon type switch, Debts/Savings tabs, swipeable chips, History hero + 1M/3M/6M/1Y + pie grows, Now figure fits, More menu renamed. Web: wizard labels, outdated phone-app sentences. Mockups 14 (Loans cards) and 15 (Funds list) made for approval. Comparison doc docs/ui/phone-vs-web-controls.md. tsc, lint, 864+206 tests pass. Not merged or sent to phone | -
+- 2026-12-09 14:01 | rev-90 | Loans card B with separator, Funds list with drag handle + edit (drag tested on the emulator: lifts, reorders, saves; fixed pull-to-refresh stealing the drag), Budget month stepper now History style. Mockups round 2 (docs/mockups/phone-r2): Budget hero A/B + Both/1st/2nd pills + category bars, sheets, loaders, inputs, popups. tsc, lint, 206 phone tests pass | -
 
 ## 4. Open questions
 
