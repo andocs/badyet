@@ -1,8 +1,11 @@
 import * as Crypto from 'expo-crypto';
+import { Pager } from '~/components/Pager';
 import { canSplit, mergeTransfers } from '@/lib/inbox/transfer-rows';
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { isoDate } from '@/lib/domain/dates';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
+import { PressScale } from '~/components/PressScale';
+import { DEFAULT_CUTOFFS, isoDate, type CutoffSettings } from '@/lib/domain/dates';
 import { money } from '@/lib/domain/money';
 import { relativeDay, timeLabel } from '@/lib/now/format';
 import { isRefundRow, needsCategory, NO_PURCHASE, purchaseOptions, refundEffect, refundLabel } from '@/lib/refunds/forms';
@@ -16,21 +19,31 @@ import { Choices, DateField, Effect, LendFields, lendingEnv, Muted, newDraft, So
 import { Field, Input } from '~/components/Sheet';
 import { manilaDate } from '@/lib/now/summary';
 import { todayManila } from '@/lib/plans/validate';
-import { GmailBanner } from '~/components/GmailBanner';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useConfirm } from '~/components/Confirm';
+import { DetailSheet, Avatar } from '~/components/DetailSheet';
+import { Dropdown } from '~/components/Dropdown';
 import { HeldCard, useHeldAccounts } from '~/components/HeldCards';
 import { InboxEditSheet } from '~/components/InboxEditSheet';
+import { FilterSheet, dateRange, isFiltered, NO_FILTER, type Filter } from '~/components/InboxFilter';
 import { CardStack, type StackAccount } from '~/components/CardStack';
-import { TypeSwitch, type TxType } from '~/components/Entry';
+import type { TxType } from '~/components/Entry';
+import { SlideSwitch } from '~/components/SlideSwitch';
 import { useToast } from '~/components/Toast';
-import { Amount, Body, Card, Label, Loading, Notice, Screen } from '~/components/ui';
+import { Amount, Body, Card, Loading, Notice, Screen } from '~/components/ui';
+import { useHide } from '~/lib/hide';
+import { peso } from '~/lib/money';
 import { useStackAccounts } from '~/lib/stack';
 import { useHeldItems } from '~/lib/CaptureRunner';
 import { confirmTransaction, ignoreTransaction, loadInbox, type Category, type InboxData, type InboxTxn } from '~/lib/inbox';
 import { supabase } from '~/lib/supabase';
+import { useSync } from '~/lib/sync';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
 
-const when = (iso: string, today: ReturnType<typeof isoDate>) => `${relativeDay(manilaDate(iso), today)} ${timeLabel(iso)}`;
+const PAGE = 10;
+
+const when =(iso: string, today: ReturnType<typeof isoDate>) => `${relativeDay(manilaDate(iso), today)} ${timeLabel(iso)}`;
 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const c = useTheme();
@@ -54,8 +67,10 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
   );
 }
 
-function PendingCard({
+/** An item waiting to be checked, opened as a details sheet: what came in or out, then how to file it. */
+function ItemSheet({
   t,
+  onClose,
   paired = null,
   categories,
   bills,
@@ -71,6 +86,7 @@ function PendingCard({
 }: {
   /** What is being saved for this row right now. */
   pending: 'confirm' | 'ignore' | null;
+  onClose: () => void;
   /** The other side, when both sides of a transfer are here. */
   paired?: InboxTxn | null;
   refunds: InboxData['refunds'];
@@ -87,6 +103,7 @@ function PendingCard({
   onEdit: (t: InboxTxn) => void;
 }) {
   const c = useTheme();
+  const { hide } = useHide();
   // With Transfer picked: the account on the other side, when only this side sent a message.
   // A capture rule that sends money to someone else has already picked Transfer and Others.
   const presetOthers = t.amount < 0 && !!t.otherOwner && t.peerAccount === null;
@@ -155,7 +172,16 @@ function PendingCard({
       : toOthers
         ? owner.trim() !== '' && what !== null && (what !== 'spending' || categoryId !== null) && (what !== 'loan' || lendDraft!.dueOn !== '')
         : isTransfer || asT || (categoryId !== null && !holding);
-  const confirmLabel = refunding ? 'Confirm refund' : lend ? 'Confirm loan' : loan ? 'Confirm payback' : 'Confirm';
+  const confirmLabel = refunding ? 'Confirm refund' : lend ? 'Confirm loan' : loan ? 'Confirm payback' : spending && chosen ? `Confirm ${peso(money(Math.abs(t.amount)), hide)} to ${chosen}` : 'Confirm';
+  // One switch for how the item is filed. Money out can be lent; money in can be a refund or a payback.
+  const mode: string = lend ? 'lend' : type;
+  const modes = t.amount < 0
+    ? [{ value: 'spend', label: 'Spend' }, { value: 'transfer', label: 'Transfer' }, ...(lending ? [{ value: 'lend', label: 'Lending' }] : [])]
+    : [{ value: 'spend', label: 'Income' }, { value: 'transfer', label: 'Transfer' }, { value: 'refund', label: 'Refund' }, { value: 'payback', label: 'Payback' }];
+  const pickMode = (v: string) => {
+    setLent(v === 'lend');
+    setPickedType(v === 'lend' ? 'spend' : (v as TxType));
+  };
   const confirm = () => {
     if (refunding) return onFile(t, () => confirmRefund(supabase, { txnId: t.id, purchaseId: purchase?.id ?? null, categoryId: asksCategory ? categoryId : null, note }));
     if (lend) return onFile(t, () => createLoan(supabase, { txnId: t.id, borrower: lendDraft!.borrower, dueOn: lendDraft!.dueOn, from: sourceOfKey(lendDraft!.fromKey), note }, lendingEnv()));
@@ -167,35 +193,65 @@ function PendingCard({
     onConfirm(t, isTransfer || asT ? null : categoryId, rule && !isTransfer && !asT, note, isTransfer || asT ? null : billId, asT, asT && otherId !== 'others' ? otherId : null);
   };
 
+  const name = paired ? `${t.account} → ${paired.account}` : t.who;
+  const kind = paired ? 'Transfer' : t.amount < 0 ? 'Money out' : 'Money in';
+  const kv = (label: string, value: string) => (
+    <View key={label} style={{ flex: 1, gap: 2 }}>
+      <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 11, letterSpacing: 0.7, textTransform: 'uppercase' }}>{label}</Text>
+      <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{value}</Text>
+    </View>
+  );
+
   return (
-    <View pointerEvents={pending ? 'none' : 'auto'} style={pending ? { opacity: 0.6 } : undefined}>
-    <Card>
-      <View style={s.row}>
-        <View style={{ flex: 1 }}>
-          <Body bold>{paired ? `${t.account} → ${paired.account}` : t.who}</Body>
-          <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>
-            {paired ? 'Matched as a transfer' : isTransfer && t.peerAccount ? `${t.account} → ${t.peerAccount}` : t.account} · {when(t.occurredAt, today)} · {t.source}
-          </Text>
+    <DetailSheet
+      name={name}
+      meta={`${t.account} · ${t.source.toLowerCase()} · ${timeLabel(t.occurredAt)}`}
+      onClose={onClose}
+      onEdit={() => onEdit(t)}
+      footer={
+        <View style={[s.row, { paddingTop: 8 }]}>
+          <PressScale
+            onPress={confirm}
+            disabled={!canConfirm || pending !== null}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canConfirm }}
+            style={{ flex: 1 }}
+            innerStyle={[s.btn, s.working, { backgroundColor: canConfirm ? c.accent : c.soft }]}
+          >
+            {pending === 'confirm' ? <ActivityIndicator size="small" color={c.onAccent} /> : null}
+            <Text numberOfLines={1} style={{ color: canConfirm ? c.onAccent : c.muted, fontFamily: fonts.bodyBold, fontSize: 15 }}>
+              {pending === 'confirm' ? 'Confirming…' : canConfirm ? confirmLabel : wrong ? 'Pick another type' : special ? 'Fill in the details' : holding && categoryId !== null ? 'Waiting for the other side' : 'Pick a category'}
+            </Text>
+          </PressScale>
+          <PressScale onPress={() => onIgnore(t)} disabled={pending !== null} accessibilityRole="button" accessibilityLabel="Delete" innerStyle={[s.btn, s.working, { backgroundColor: c.errTint }]}>
+            {pending === 'ignore' ? <ActivityIndicator size="small" color={c.err} /> : null}
+            <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>Delete</Text>
+          </PressScale>
         </View>
+      }
+    >
+    <View pointerEvents={pending ? 'none' : 'auto'} style={{ gap: 14, opacity: pending ? 0.6 : 1 }}>
+      <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.band}>
+        <Text style={{ color: '#B9C9DD', fontFamily: fonts.bodyBold, fontSize: 12 }}>{kind}</Text>
         {/* Money between your own accounts is neither in nor out. */}
-        <Amount value={money(paired ? Math.abs(t.amount) : t.amount)} signed={!paired} style={{ color: t.amount > 0 && !paired ? c.accentText : c.ink, fontSize: 17 }} />
+        <Amount value={money(Math.abs(t.amount))} style={{ color: '#fff', fontFamily: fonts.display, fontSize: 30 }} />
+        {t.status === 'pending' ? <Text style={{ color: '#D3EFE6', fontFamily: fonts.bodyBold, fontSize: 12 }}>Pending: not counted until you confirm</Text> : null}
+      </LinearGradient>
+      <View style={s.kv}>
+        {kv('Account', paired ? `${t.account} → ${paired.account}` : isTransfer && t.peerAccount ? `${t.account} → ${t.peerAccount}` : t.account)}
+        {kv('When', when(t.occurredAt, today))}
+        {kv('Source', t.source)}
       </View>
+      <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Only the amount, merchant, time and that ID are kept. The raw notification text is not stored.</Text>
 
       {isTransfer ? (
         <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>A move between your accounts. It needs no category.</Text>
       ) : (
         <>
-          <TypeSwitch value={type} onChange={setPickedType} />
+          <SlideSwitch label="Filed as" value={mode} onChange={pickMode} options={modes} />
           {wrong ? <Muted>{wrong}</Muted> : null}
-          {lending && type === 'spend' && t.amount < 0 ? (
-            <Choices label="Filed as" options={[{ key: 'spend', label: 'Spending' }, { key: 'lend', label: 'Lending' }]} value={lent ? 'lend' : 'spend'} onPick={(k) => setLent(k === 'lend')} />
-          ) : null}
           {spending ? (
-            <View style={s.chips}>
-              {categories.map((x) => (
-                <Chip key={x.id} label={x.name} on={x.id === categoryId} onPress={() => setCategoryId(x.id)} />
-              ))}
-            </View>
+            <Dropdown label="Category" value={categoryId} options={categories.map((x) => ({ value: x.id, label: x.name }))} onChange={setCategoryId} placeholder="Pick a category" />
           ) : null}
           {asT ? (
             <View style={{ gap: 6 }}>
@@ -269,13 +325,7 @@ function PendingCard({
               >
                 Always put {t.who} under {chosen}
               </Text>
-              <Switch
-                value={rule}
-                onValueChange={setRule}
-                trackColor={{ true: c.accent, false: c.line }}
-                thumbColor={c.ink}
-                accessibilityLabel={`Always put ${t.who} under ${chosen}`}
-              />
+              <AppSwitch value={rule} onValueChange={setRule} label={`Always put ${t.who} under ${chosen}`} />
             </View>
           ) : null}
         </>
@@ -302,36 +352,51 @@ function PendingCard({
         style={[s.input, { color: c.ink, backgroundColor: c.soft, fontFamily: fonts.body }]}
       />
 
-      <View style={s.row}>
-        <Pressable
-          onPress={confirm}
-          disabled={!canConfirm}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canConfirm }}
-          style={[s.btn, s.working, { flex: 1, backgroundColor: canConfirm ? c.accent : c.soft }]}
-        >
-          {pending === 'confirm' ? <ActivityIndicator size="small" color={c.onAccent} /> : null}
-          <Text
-            style={{
-              color: canConfirm ? c.onAccent : c.muted,
-              fontFamily: fonts.bodyBold,
-              fontSize: 15,
-            }}
-          >
-            {pending === 'confirm' ? 'Confirming…' : canConfirm ? confirmLabel : wrong ? 'Pick another type' : special ? 'Fill in the details' : holding && categoryId !== null ? 'Waiting for the other side' : 'Pick a category'}
-          </Text>
-        </Pressable>
-        <Pressable onPress={() => onIgnore(t)} accessibilityRole="button" accessibilityState={{ busy: pending === 'ignore' }} style={[s.btn, s.working, { backgroundColor: c.soft }]}>
-          {pending === 'ignore' ? <ActivityIndicator size="small" color={c.ink} /> : null}
-          <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{pending === 'ignore' ? 'Removing…' : 'Not mine'}</Text>
-        </Pressable>
-        <Pressable onPress={() => onEdit(t)} accessibilityRole="button" accessibilityLabel={`Edit ${t.who}`} style={[s.btn, { backgroundColor: c.soft }]}>
-          <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Edit</Text>
-        </Pressable>
+    </View>
+    </DetailSheet>
+  );
+}
+
+/** One line of a list: avatar, name with a line under it, and the amount. */
+function Line({ name, sub, amount, color, onPress, label }: { name: string; sub: ReactNode; amount: number; color: string; onPress: () => void; label: string }) {
+  const c = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[s.row, { minHeight: 56 }]}>
+      <Avatar name={name} />
+      <View style={{ flex: 1 }}>
+        <Body bold>{name}</Body>
+        <Text numberOfLines={2} style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{sub}</Text>
       </View>
-    </Card>
+      <Amount value={money(amount)} signed style={{ color }} />
+    </Pressable>
+  );
+}
+
+/** A day heading with what that day came to. */
+function Day({ label, total }: { label: string; total: number | null }) {
+  const c = useTheme();
+  return (
+    <View style={[s.row, { paddingTop: 6 }]}>
+      <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase' }}>{label}</Text>
+      {total === null ? null : <Amount value={money(total)} style={{ color: c.muted, fontSize: 13 }} />}
     </View>
   );
+}
+
+/** The days in a list, in order, each with the net of what is not a move between your own accounts. */
+function groupByDay<T extends { t: InboxTxn; into?: InboxTxn | null }>(items: T[], today: ReturnType<typeof isoDate>) {
+  const days: { key: ReturnType<typeof manilaDate>; label: string; total: number | null; items: T[] }[] = [];
+  for (const it of items) {
+    const key = manilaDate(it.t.occurredAt);
+    let day = days[days.length - 1];
+    if (!day || day.key !== key) {
+      day = { key, label: relativeDay(key, today), total: null, items: [] };
+      days.push(day);
+    }
+    day.items.push(it);
+    if (!it.into && it.t.kind !== 'transfer') day.total = (day.total ?? 0) + it.t.amount;
+  }
+  return days;
 }
 
 export default function Inbox() {
@@ -344,13 +409,37 @@ export default function Inbox() {
   // Rows being saved right now.
   const [working, setWorking] = useState<Record<string, 'confirm' | 'ignore'>>({});
   const toast = useToast();
-  const cards = useStackAccounts(data?.accounts ?? []);
+  const { queued, remove: removeQueued } = useSync();
+  const cards =useStackAccounts(data?.accounts ?? []);
   const [editing, setEditing] = useState<InboxTxn | null>(null);
   const today = useMemo(() => isoDate(todayManila()), []);
+  const [page, setPage] = useState(1);
+  const ask = useConfirm();
+  type Open = InboxTxn & { paired?: InboxTxn | null };
+  const [open, setOpen] = useState<Open | null>(null);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<Filter>(NO_FILTER);
+  const [filtering, setFiltering] = useState(false);
+  // Cutoffs run payday to payday: a cutoff starts the day after the first payday and on the second.
+  const [cutoffs, setCutoffs] = useState<CutoffSettings>(DEFAULT_CUTOFFS);
+  useEffect(() => {
+    let live = true;
+    void supabase
+      .from('user_settings')
+      .select('first_payday_day, second_payday_day')
+      .maybeSingle()
+      .then(({ data: d }) => {
+        if (live && d) setCutoffs({ firstStartDay: Number(d.first_payday_day) + 1, secondStartDay: Number(d.second_payday_day) });
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const txns = (data?.txns ?? [])
     .filter((t) => !ignored.has(t.id))
     .map((t) => (confirmed.has(t.id) ? { ...t, status: 'confirmed' as const } : t));
+  const rows = mergeTransfers(txns);
   // The two sides of a transfer are one card, as they are one row in All activity.
   const pending = mergeTransfers(txns.filter((t) => t.status === 'pending')).map((r) => ({ ...r.t, paired: r.into }));
   // Captures no account has claimed sit in the same list, among the others by time, and ask which account they belong to.
@@ -378,40 +467,88 @@ export default function Inbox() {
     setWorking((w) => ({ ...w, [t.id]: kind }));
     const r = await run().catch(() => ({ error: 'Check your connection.' }));
     setWorking((w) => Object.fromEntries(Object.entries(w).filter(([id]) => id !== t.id)));
-    if ('error' in r) return toast(`Not saved. ${r.error}`, 'bad');
+    if ('error' in r) {
+      toast(`Not saved. ${r.error}`, 'bad');
+      return false;
+    }
     set((cur) => new Set([...cur, ...ids]));
     toast(kind === 'confirm' ? `Confirmed ${t.who}.` : `${t.who} set aside as not yours.`);
     await reload();
     set(without);
+    return true;
   }
+
+  // The line under a name: account, time, then what it is filed as.
+  const subline = (t: InboxTxn, into: InboxTxn | null | undefined, refunds: InboxData['refunds']) =>
+    [
+      into ? 'Transfer' : t.account,
+      timeLabel(t.occurredAt),
+      refunds.refunded.includes(t.id) && t.status === 'confirmed' ? 'refunded' : '',
+      refunds.links[t.id]?.auto ? 'filed automatically' : '',
+      into && !t.loanTag
+        ? t.otherOwner ? `to ${t.otherOwner} (others)` : ''
+        : t.status === 'pending' ? 'pending' : refundLabel(t, refunds) ? refundLabel(t, refunds) : t.loanTag ? t.loanTag : t.otherOwner ? `to ${t.otherOwner} (others)` : t.categoryName ?? '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  const amountColor = (t: InboxTxn, into: InboxTxn | null | undefined) => (t.status === 'pending' ? c.gold : into ? c.ink : t.amount > 0 ? c.accentText : t.amount < 0 ? c.err : c.ink);
+
+  // All activity: search and the Filter sheet narrow the rows before they are paged.
+  const matches = (f: Filter, r: { t: InboxTxn; into?: InboxTxn | null }) => {
+    const rg = dateRange(f, today, cutoffs);
+    const day = manilaDate(r.t.occurredAt);
+    if (rg.from && day < rg.from) return false;
+    if (rg.to && day > rg.to) return false;
+    if (f.account !== 'all' && r.t.accountId !== f.account && r.into?.accountId !== f.account) return false;
+    if (f.category !== 'all' && r.t.categoryId !== f.category) return false;
+    const q = search.trim().toLowerCase();
+    return q === '' || `${r.t.who} ${r.t.account} ${r.into?.account ?? ''} ${r.t.categoryName ?? ''}`.toLowerCase().includes(q);
+  };
+  const shown = rows.filter((r) => matches(filter, r));
+  const safeShown = Math.min(page, Math.max(1, Math.ceil(shown.length / PAGE)));
+  const pageRows = shown.slice((safeShown - 1) * PAGE, safeShown * PAGE);
+
+  async function remove(row: InboxTxn) {
+    const ok = await ask({ title: 'Delete this item?', message: `${row.who} will be set aside as not yours and will not count.`, confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true });
+    if (!ok) return;
+    if (await act(row, 'ignore', () => ignoreTransaction(supabase, row.id))) setOpen(null);
+  }
+
+  const toCheckRows = toCheck.filter((i) => i.t).map((i) => ({ t: i.t as InboxTxn, into: i.t!.paired }));
 
   return (
     <Screen title="Inbox" refreshing={refreshing} onRefresh={reload}>
-      <GmailBanner />
-      <View style={[s.seg, { backgroundColor: c.soft }]}>
-        {(['check', 'all'] as const).map((v) => (
-          <Pressable
-            key={v}
-            onPress={() => setView(v)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: view === v }}
-            style={[s.segBtn, view === v && { backgroundColor: c.surface }]}
-          >
-            <Text
-              style={{
-                color: view === v ? c.ink : c.muted,
-                fontFamily: fonts.bodyBold,
-                fontSize: 14,
-              }}
-            >
-              {v === 'check' ? `To check (${toCheck.length})` : 'All activity'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <SlideSwitch
+        label="Inbox view"
+        value={view}
+        onChange={(v) => {
+          setView(v as 'check' | 'all');
+          setPage(1);
+        }}
+        options={[
+          { value: 'check', label: `To check (${toCheck.length})` },
+          { value: 'all', label: 'All' },
+        ]}
+      />
 
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!data && !error ? <Loading shape="inbox" /> : null}
+
+      {queued.filter((q) => q.lastError !== null).map((q) => (
+        <Card key={q.row.id}>
+          <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase' }}>Not accepted</Text>
+          <View style={s.row}>
+            <View style={{ flex: 1 }}>
+              <Body bold>{q.row.merchant ?? 'Expense'}</Body>
+              <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Saved offline, but the server rejected it. {q.lastError}</Text>
+            </View>
+            <Amount value={money(Math.abs(q.row.amount))} style={{ color: c.err }} />
+          </View>
+          <PressScale onPress={() => void removeQueued(q.row.id)} accessibilityRole="button" accessibilityLabel={`Delete ${q.row.merchant ?? 'expense'}`} innerStyle={[s.btn, { backgroundColor: c.errTint }]}>
+            <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>Delete</Text>
+          </PressScale>
+        </Card>
+      ))}
 
       {data && view === 'check' ? (
         toCheck.length === 0 ? (
@@ -420,41 +557,30 @@ export default function Inbox() {
             <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>Balances are current as of now.</Text>
           </Card>
         ) : (
-          toCheck.map((item) =>
-            item.h ? (
-              <HeldCard key={item.h.hash} h={item.h} accounts={heldAccounts ?? []} categories={data.categories} today={today} />
-            ) : (
-              <PendingCard
-                key={item.t!.id}
-                t={item.t!}
-                paired={item.t!.paired}
-                categories={data.categories}
-                accounts={cards}
-                pending={working[item.t!.id] ?? null}
-                bills={data.bills}
-                lending={data.lending}
-                refunds={data.refunds}
-                onFile={(row, run) => void act(row, 'confirm', run)}
-                today={today}
-                onConfirm={(row, categoryId, rule, note, billId, asTransfer, otherAccountId) =>
-                  act(row, 'confirm', () =>
-                    confirmTransaction(supabase, {
-                      id: row.id,
-                      categoryId,
-                      rule,
-                      note,
-                      billId,
-                      asTransfer,
-                      otherAccountId,
-                      newId: Crypto.randomUUID(),
-                    }),
-                  )
-                }
-                onIgnore={(row) => act(row, 'ignore', () => ignoreTransaction(supabase, row.id))}
-                onEdit={setEditing}
-              />
-            ),
-          )
+          <>
+            {heldAccounts ? held.map((h) => <HeldCard key={h.hash} h={h} accounts={heldAccounts} categories={data.categories} today={today} />) : null}
+            {toCheckRows.length > 0 ? (
+              <Card>
+                {groupByDay(toCheckRows, today).map((day) => (
+                  <View key={day.key} style={{ gap: 4 }}>
+                    <Day label={day.label} total={day.total} />
+                    {day.items.map(({ t, into }) => (
+                      <Line
+                        key={t.id}
+                        name={into ? `${t.account} → ${into.account}` : t.who}
+                        sub={subline(t, into, data.refunds)}
+                        amount={into ? Math.abs(t.amount) : t.amount}
+                        color={amountColor(t, into)}
+                        label={`Open ${t.who}`}
+                        onPress={() => setOpen({ ...t, paired: into })}
+                      />
+                    ))}
+                  </View>
+                ))}
+                <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Pending spends are not counted until you confirm.</Text>
+              </Card>
+            ) : null}
+          </>
         )
       ) : null}
 
@@ -463,36 +589,91 @@ export default function Inbox() {
           <Notice>Nothing yet. Spending you add with + shows up here.</Notice>
         ) : (
           <Card>
-            <Label>Recent</Label>
-            {mergeTransfers(txns).map(({ t, into }) => (
-              <Pressable key={t.id} onPress={() => setEditing(t)} accessibilityRole="button" accessibilityLabel={into ? `Edit the transfer from ${t.account} to ${into.account}` : `Edit ${t.who}`} style={[s.row, { minHeight: 52 }]}>
-                <View style={{ flex: 1 }}>
-                  <Body>{into ? `${t.account} → ${into.account}` : t.who}</Body>
-                  <Text
-                    style={{
-                      color: c.muted,
-                      fontFamily: fonts.body,
-                      fontSize: 13,
-                    }}
-                  >
-                    {into ? 'Transfer' : t.account} · {when(t.occurredAt, today)}
-                    {data.refunds.refunded.includes(t.id) && t.status === 'confirmed' ? ' · refunded' : ''}
-                    {data.refunds.links[t.id]?.auto ? ' · filed automatically' : ''}
-                    {into && !t.loanTag ? (t.otherOwner ? ` · to ${t.otherOwner} (others)` : '') : t.status === 'pending' ? ' · to check' : refundLabel(t, data.refunds) ? ` · ${refundLabel(t, data.refunds)}` : t.loanTag ? ` · ${t.loanTag}` : t.otherOwner ? ` · to ${t.otherOwner} (others)` : t.categoryName ? ` · ${t.categoryName}` : ''}
-                  </Text>
-                </View>
-                {/* Money moved between your own accounts is neither in nor out. */}
-                <Amount
-                  value={money(into ? Math.abs(t.amount) : t.amount)}
-                  signed={!into}
-                  style={{
-                    color: t.status === 'pending' ? c.gold : !into && t.amount > 0 ? c.accentText : c.ink,
-                  }}
-                />
-              </Pressable>
+            <View style={s.row}>
+              <TextInput
+                value={search}
+                onChangeText={(v) => {
+                  setSearch(v);
+                  setPage(1);
+                }}
+                placeholder="Search a shop or a person"
+                placeholderTextColor={c.muted}
+                accessibilityLabel="Search"
+                style={[s.input, { flex: 1, borderRadius: 999, color: c.ink, backgroundColor: c.soft, fontFamily: fonts.body }]}
+              />
+              <PressScale onPress={() => setFiltering(true)} accessibilityRole="button" accessibilityLabel="Filter" innerStyle={[s.btn, { backgroundColor: isFiltered(filter) ? c.accent : c.soft }]}>
+                <Text style={{ color: isFiltered(filter) ? c.onAccent : c.ink, fontFamily: fonts.bodyBold, fontSize: 13 }}>Filter</Text>
+              </PressScale>
+            </View>
+            {shown.length === 0 ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>Nothing matches.</Text> : null}
+            {groupByDay(pageRows, today).map((day) => (
+              <View key={day.key} style={{ gap: 4 }}>
+                <Day label={day.label} total={day.total} />
+                {day.items.map(({ t, into }) => (
+                  <Line
+                    key={t.id}
+                    name={into ? `${t.account} → ${into.account}` : t.who}
+                    sub={subline(t, into, data.refunds)}
+                    amount={into ? Math.abs(t.amount) : t.amount}
+                    color={amountColor(t, into)}
+                    label={`Open ${into ? `the transfer from ${t.account} to ${into.account}` : t.who}`}
+                    onPress={() => setOpen({ ...t, paired: into })}
+                  />
+                ))}
+              </View>
             ))}
+            <Pager page={safeShown} size={PAGE} total={shown.length} onPage={setPage} />
           </Card>
         )
+      ) : null}
+      {open && data ? (
+        <ItemSheet
+          key={open.id}
+          t={open}
+          paired={open.paired}
+          onClose={() => setOpen(null)}
+          categories={data.categories}
+          accounts={cards}
+          pending={working[open.id] ?? null}
+          bills={data.bills}
+          lending={data.lending}
+          refunds={data.refunds}
+          onFile={(row, run) => void act(row, 'confirm', run).then((ok) => ok && setOpen(null))}
+          today={today}
+          onConfirm={(row, categoryId, rule, note, billId, asTransfer, otherAccountId) =>
+            act(row, 'confirm', () =>
+              confirmTransaction(supabase, {
+                id: row.id,
+                categoryId,
+                rule,
+                note,
+                billId,
+                asTransfer,
+                otherAccountId,
+                newId: Crypto.randomUUID(),
+              }),
+            ).then((ok) => ok && setOpen(null))
+          }
+          onIgnore={(row) => void remove(row)}
+          onEdit={(row) => {
+            setOpen(null);
+            setEditing(row);
+          }}
+        />
+      ) : null}
+      {filtering && data ? (
+        <FilterSheet
+          value={filter}
+          accounts={data.accounts}
+          categories={data.categories}
+          count={(f) => rows.filter((r) => matches(f, r)).length}
+          onApply={(f) => {
+            setFilter(f);
+            setPage(1);
+            setFiltering(false);
+          }}
+          onClose={() => setFiltering(false)}
+        />
       ) : null}
       {editing && data ? (
         <InboxEditSheet
@@ -544,12 +725,6 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   working: { flexDirection: 'row', gap: 8 },
-  seg: { flexDirection: 'row', borderRadius: 999, padding: 4 },
-  segBtn: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  band: { borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, gap: 2 },
+  kv: { flexDirection: 'row', gap: 12 },
 });

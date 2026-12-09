@@ -93,6 +93,15 @@ export async function editAccount(
   return { ok: true };
 }
 
+/** Archives an account (its transactions are kept). The web accounts actions have no archive rule to copy, so this only checks the id and that the account is still active. */
+export async function archiveAccount(supabase: SupabaseClient, id: string): Promise<Result> {
+  if (!UUID.test(id)) return { error: 'That account was not found.' };
+  const { data, error } = await supabase.from('accounts').update({ archived_at: new Date().toISOString() }).eq('id', id).is('archived_at', null).select('id');
+  if (error) return { error: 'Could not archive the account. Try again.' };
+  if (!data || data.length === 0) return { error: 'That account was not found.' };
+  return { ok: true };
+}
+
 /** Moves an account one place earlier or later in the list (same rules as the web action; positions are renumbered from the current order). */
 export async function moveAccount(supabase: SupabaseClient, input: { accountId: string; dir: 'earlier' | 'later' }): Promise<Result> {
   if (!UUID.test(input.accountId)) return { error: 'That account was not found.' };

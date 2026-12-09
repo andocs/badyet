@@ -52,3 +52,7 @@
   .v13 .v-hdonut circle[stroke],.v13 .v-hlegend>*{transition:none}
   .v13 .v-hlegend>.v-hot{transform:none}
 }
+
+/* Setup wizard: the account row is two fields wide, so labels and the type dropdown are not cut off in the narrow card */
+.v13 .v-wzcard .v-rowf{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}
+.v13 .v-wzcard .v-rowf .v-rm{justify-self:end;grid-column:1/-1}

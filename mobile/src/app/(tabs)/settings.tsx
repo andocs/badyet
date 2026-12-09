@@ -1,18 +1,15 @@
 import { useCallback, useState } from 'react';
-import { AppState, Linking, PermissionsAndroid, Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { AppState, Linking, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { isAccessGranted, openAccessSettings } from '@modules/notification-listener';
 import { Body, Card, Label, Screen } from '~/components/ui';
 import { BackgroundCard } from '~/components/BackgroundCard';
 import { GmailBanner } from '~/components/GmailBanner';
 import { GmailCard } from '~/components/GmailCard';
-import { ExportCard } from '~/components/ExportCard';
-import { OfficeDaysCard } from '~/components/OfficeDaysCard';
-import { PaydaysCard } from '~/components/PaydaysCard';
+import { AppSwitch } from '~/components/AppSwitch';
+import { AccountRow, ExportRow, GmailAlertCard, OfficeDaysRow, PaydaysRow } from '~/components/SettingsRows';
 import { UpdatesCard } from '~/components/UpdatesCard';
 import { useHide } from '~/lib/hide';
-import { useSession } from '~/lib/session';
-import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 
 // Android 13+ keeps app notifications off until the app asks.
@@ -21,7 +18,6 @@ const needsPostPermission = Platform.OS === 'android' && Number(Platform.Version
 export default function Settings() {
   const c = useTheme();
   const router = useRouter();
-  const { session } = useSession();
   const { hide, toggle } = useHide();
   const [granted, setGranted] = useState(false);
   const [postOk, setPostOk] = useState(true);
@@ -47,12 +43,9 @@ export default function Settings() {
   return (
     <Screen title="Settings">
       <GmailBanner />
-      <Card>
-        <Label>Account</Label>
-        <Body>{session?.user.email ?? 'unknown'}</Body>
-      </Card>
-      <PaydaysCard />
-      <OfficeDaysCard />
+      <AccountRow />
+      <PaydaysRow />
+      <OfficeDaysRow />
       <Card>
         <Label>Looks</Label>
         <Pressable style={[s.btn, { backgroundColor: hide ? c.accent : c.soft }]} onPress={toggle} accessibilityRole="switch" accessibilityState={{ checked: hide }}>
@@ -70,8 +63,14 @@ export default function Settings() {
         </Card>
       ) : null}
       <Card>
-        <Label>Notification access</Label>
-        <Body>{granted ? 'On' : 'Off. Turn it on to read bank notifications.'}</Body>
+        <View style={s.between}>
+          <View style={{ flex: 1 }}>
+            <Label>Phone notifications</Label>
+            <Body bold>Read bank and wallet notifications</Body>
+          </View>
+          <AppSwitch value={granted} onValueChange={() => openAccessSettings()} label="Read notifications" />
+        </View>
+        <Body>{granted ? 'On' : 'Off. Android asks you to turn on notification access first.'}</Body>
         {!granted ? (
           <Pressable style={[s.btn, { backgroundColor: c.accent }]} onPress={openAccessSettings} accessibilityRole="button">
             <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>Open notification access settings</Text>
@@ -82,22 +81,21 @@ export default function Settings() {
         </Pressable>
       </Card>
       <BackgroundCard />
+      <GmailAlertCard />
       <GmailCard />
       <Card>
         <Label>Tax and contributions</Label>
       </Card>
-      <ExportCard />
+      <ExportRow />
       <Card>
         <Label>Setup wizard</Label>
         <Body>On the web app.</Body>
       </Card>
-      <Pressable style={[s.btn, { backgroundColor: c.soft }]} onPress={() => supabase.auth.signOut()} accessibilityRole="button">
-        <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Sign out</Text>
-      </Pressable>
     </Screen>
   );
 }
 
 const s = StyleSheet.create({
   btn: { minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
 });

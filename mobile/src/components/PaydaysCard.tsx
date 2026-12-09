@@ -60,7 +60,7 @@ export function PaydaysCard() {
         </Card>
       </Pressable>
       {open ? (
-        <Sheet title="Paydays" onClose={() => setOpen(false)}>
+        <Sheet title="Paydays" icon="calendar-outline" subtitle="The days your pay lands." onClose={() => setOpen(false)}>
           <Field label="First payday (day of the month)">
             <Input value={first} onChangeText={setFirst} keyboardType="number-pad" maxLength={2} />
           </Field>

@@ -2,18 +2,21 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { SalaryEvent, Allowance } from '@/lib/engine/types';
 import { loadSalary } from '@/lib/salary/load';
-import { otherDeductionDrafts } from '@/lib/pay/other-deduction';
-import { eventRows, regularRange, yearOf, yearRows , salaryAt } from '@/lib/salary/view';
+import { eventRows, regularRange, yearOf, yearRows } from '@/lib/salary/view';
 import type { YearMonth } from '@/lib/domain/dates';
-import { PayslipSheet, AllowanceSheet, EventSheet, ProjectedSheet } from '~/components/SalarySheets';
+import { AllowanceSheet, EventSheet, useRun } from '~/components/SalarySheets';
 import { RaiseWizard, type RaiseKind } from '~/components/RaiseWizard';
-import { OtherDeductionCard } from '~/components/OtherDeductionCard';
-import { SavingsPlanCard } from '~/components/SavingsPlanCard';
-
+import { PayslipBuilder } from '~/components/PayslipBuilder';
+import { Dropdown } from '~/components/Dropdown';
+import { SaveRow } from '~/components/SaveRow';
+import { Field, Input } from '~/components/Sheet';
+import { SlideSwitch } from '~/components/SlideSwitch';
 import { SalaryChart } from '~/components/SalaryChart';
+import { AppSwitch } from '~/components/AppSwitch';
 import { Amount, Card, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
+import { saveAssumptions } from '~/lib/salaryWrite';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
@@ -25,9 +28,7 @@ const KIND: Record<string, string> = { start: 'Start', merit: 'Merit raise', pro
 type Open =
   | { kind: 'event'; e: SalaryEvent; delta: number | null }
   | { kind: 'allowance'; a: Allowance }
-  | { kind: 'raise'; initial: RaiseKind | null }
-  | { kind: 'projected' }
-  | { kind: 'payslip' };
+  | { kind: 'raise'; initial: RaiseKind | null };
 
 export default function Salary() {
   const c = useTheme();
@@ -43,44 +44,58 @@ export default function Salary() {
     return { ...salary, funds: (funds.data ?? []) as { id: string; name: string }[], groups: (lines.data ?? []) as { id: string; name: string }[] };
   });
   const [open, setOpen] = useState<Open | null>(null);
+  const [tab, setTab] = useState<'timeline' | 'payslip'>('timeline');
   const [yearIdx, setYearIdx] = useState(0);
 
   const input = data?.input;
   const hasStart = !!input?.events.some((e) => e.kind === 'start');
+  const saved = (message: string) => {
+    toast(message);
+    void reload();
+  };
   const done = () => {
     setOpen(null);
-    toast('Salary saved.');
-    void reload();
+    saved('Salary saved.');
   };
   const row = [s.row];
   const years = data && input ? yearRows(input, Array.from({ length: 6 }, (_, i) => yearOf(data.thisMonth) + i)) : [];
   const cardW = width - 32 - 28; // screen padding and card padding
 
   return (
-    <Screen title="Salary and tax" refreshing={refreshing} onRefresh={reload}>
+    <Screen title="Salary" refreshing={refreshing} onRefresh={reload}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!data && !error ? <Notice>Loading…</Notice> : null}
       {data && input && !hasStart ? <Notice>No salary on file yet. Run the setup wizard on the web to set your starting pay.</Notice> : null}
 
       {data && input && hasStart ? (
+        <SlideSwitch
+          label="Salary view"
+          options={[
+            { value: 'timeline', label: 'Timeline' },
+            { value: 'payslip', label: 'Payslip builder' },
+          ]}
+          value={tab}
+          onChange={(v) => setTab(v as 'timeline' | 'payslip')}
+        />
+      ) : null}
+
+      {data && input && hasStart && tab === 'payslip' ? (
+        <PayslipBuilder input={input} thisMonth={data.thisMonth as YearMonth} paydays={data.paydays} funds={data.funds} groups={data.groups} onSaved={saved} />
+      ) : null}
+
+      {data && input && hasStart && tab === 'timeline' ? (
         <>
-          <SavingsPlanCard
-            plan={{ bp: input.settings.savingsPlanBp, amount: input.settings.savingsPlanAmount ?? null, fundId: input.settings.savingsPlanFundId ?? null }}
-            funds={data.funds}
-            base={salaryAt(input, data.thisMonth).base}
-            onSaved={reload}
-          />
           <Card>
             <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Take-home per cutoff</Text>
-            <View style={s.legend}>
-              <Legend color={c.accent} text="1st" />
-              <Legend color={c.blue} text="2nd" />
-              <Legend color={c.muted} dashed text="Assumed" />
-            </View>
             <SalaryChart
               range={regularRange(input, data.thisMonth, 60)}
               events={input.events.filter((e) => e.kind !== 'start' && e.kind !== 'adjustment').map((e) => ({ month: e.effectiveMonth, expected: e.status === 'expected' }))}
             />
+            <View style={s.legend}>
+              <Legend color={c.accent} text="1st cutoff" />
+              <Legend color={c.blue} text="2nd cutoff" />
+              <Legend color={c.muted} dashed text="Assumed" />
+            </View>
           </Card>
 
           <Card>
@@ -108,28 +123,28 @@ export default function Salary() {
           <Card>
             <View style={s.between}>
               <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Allowances</Text>
-              <SmallBtn label="+ Add" accent onPress={() => setOpen({ kind: 'raise', initial: 'allowance' })} />
+              <SmallBtn label="+ Add" onPress={() => setOpen({ kind: 'raise', initial: 'allowance' })} />
             </View>
             {input.allowances.length === 0 ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>None yet.</Text> : null}
             {input.allowances.map((al) => (
               <Pressable key={al.id} onPress={() => setOpen({ kind: 'allowance', a: al })} accessibilityRole="button" style={row}>
-                <Text style={{ flex: 1, color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{al.name}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{al.name}</Text>
+                  <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{al.frequency === 'monthly' ? 'every month' : `once a year, in ${MON[(al.payMonth ?? 1) - 1]}`}</Text>
+                </View>
                 <Amount value={al.amount} />
                 <Text style={{ color: c.muted, fontSize: 18 }}>›</Text>
               </Pressable>
             ))}
           </Card>
 
-          <Pressable onPress={() => setOpen({ kind: 'projected' })} accessibilityRole="button">
-            <Card>
-              <View style={s.between}>
-                <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Projected raises</Text>
-                <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 14 }}>
-                  {input.assumptions.assumedRaiseOn ? `${input.assumptions.assumedRaiseBp / 100}% · ${MON[input.assumptions.assumedRaiseMonth - 1]}` : 'Off'} ›
-                </Text>
-              </View>
-            </Card>
-          </Pressable>
+          <ProjectedCard
+            key={`${input.assumptions.assumedRaiseOn}-${input.assumptions.assumedRaiseBp}-${input.assumptions.assumedRaiseMonth}`}
+            on={input.assumptions.assumedRaiseOn}
+            pctBp={input.assumptions.assumedRaiseBp}
+            month={input.assumptions.assumedRaiseMonth}
+            onSaved={() => saved('Saved.')}
+          />
 
           <Card>
             <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Year by year</Text>
@@ -172,16 +187,6 @@ export default function Salary() {
               ))}
             </View>
           </Card>
-
-          <Pressable onPress={() => setOpen({ kind: 'payslip' })} accessibilityRole="button">
-            <Card>
-              <View style={s.between}>
-                <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Payslip builder</Text>
-                <Text style={{ color: c.muted, fontSize: 18 }}>›</Text>
-              </View>
-            </Card>
-          </Pressable>
-          <OtherDeductionCard items={otherDeductionDrafts(input.settings)} groups={data.groups} onSaved={reload} />
         </>
       ) : null}
 
@@ -190,11 +195,40 @@ export default function Salary() {
       {data && input && open?.kind === 'raise' ? (
         <RaiseWizard input={input} thisMonth={data.thisMonth as YearMonth} placeable={data.placeable} initialKind={open.initial} onClose={() => setOpen(null)} onSaved={done} />
       ) : null}
-      {data && input && open?.kind === 'projected' ? (
-        <ProjectedSheet on={input.assumptions.assumedRaiseOn} pctBp={input.assumptions.assumedRaiseBp} month={input.assumptions.assumedRaiseMonth} onClose={() => setOpen(null)} onSaved={done} />
-      ) : null}
-      {data && input && open?.kind === 'payslip' ? <PayslipSheet input={input} thisMonth={data.thisMonth as YearMonth} onClose={() => setOpen(null)} onSaved={done} /> : null}
     </Screen>
+  );
+}
+
+/** "Assume a raise every year": the switch, the percent and the month it lands, on the card itself. Save shows once something changed. */
+function ProjectedCard({ on: onIn, pctBp, month: monthIn, onSaved }: { on: boolean; pctBp: number; month: number; onSaved: () => void }) {
+  const c = useTheme();
+  const [on, setOn] = useState(onIn);
+  const [pct, setPct] = useState(String(pctBp / 100));
+  const [month, setMonth] = useState(monthIn);
+  const [err, setErr] = useState<string | null>(null);
+  const { problem, busy, run } = useRun(onSaved);
+  const dirty = on !== onIn || month !== monthIn || Math.round(Number(pct) * 100) !== pctBp;
+  const save = () => {
+    const bp = Math.round(Number(pct) * 100);
+    if (pct.trim() === '' || !Number.isFinite(bp) || bp < 0) return setErr('Enter a raise percent.');
+    setErr(null);
+    void run(() => saveAssumptions(supabase, { on, pctBp: bp, month }));
+  };
+  return (
+    <Card>
+      <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Projected raises</Text>
+      <View style={s.between}>
+        <Text style={{ flex: 1, color: c.ink, fontFamily: fonts.body, fontSize: 15 }}>Assume a raise every year</Text>
+        <AppSwitch value={on} onValueChange={setOn} label="Assume a raise every year" />
+      </View>
+      <Field label="Raise (%)">
+        <Input value={pct} onChangeText={setPct} keyboardType="decimal-pad" placeholder="5" />
+      </Field>
+      <Field label="In the month of">
+        <Dropdown showLabel={false} label="In the month of" value={String(month)} options={MON.map((m, i) => ({ value: String(i + 1), label: m }))} onChange={(v) => setMonth(Number(v))} />
+      </Field>
+      {dirty ? <SaveRow onSave={save} busy={busy} problem={err ?? problem} /> : null}
+    </Card>
   );
 }
 
@@ -202,8 +236,8 @@ function Legend({ color, text, dashed }: { color: string; text: string; dashed?:
   const c = useTheme();
   return (
     <View style={s.legendItem}>
-      <View style={dashed ? { width: 16, borderTopWidth: 2, borderStyle: 'dashed', borderColor: color } : { width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />
-      <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{text}</Text>
+      <View style={dashed ? { width: 18, borderTopWidth: 2, borderStyle: 'dashed', borderColor: color } : { width: 18, height: 5, borderRadius: 3, backgroundColor: color }} />
+      <Text style={{ color: c.ink, fontFamily: fonts.body, fontSize: 13 }}>{text}</Text>
     </View>
   );
 }

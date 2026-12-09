@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
 import { SlideSwitch } from '~/components/SlideSwitch';
 import { fonts, useTheme } from '~/lib/theme';
 
@@ -19,6 +20,7 @@ export function TypeSwitch({ value, onChange }: { value: TxType; onChange: (valu
   return (
     <SlideSwitch
       label="Type"
+      compact
       value={value}
       onChange={(v) => onChange(v as TxType)}
       options={TYPES.map((t) => ({ value: t.value, label: t.label, icon: <Ionicons name={t.icon} size={15} color={value === t.value ? c.onAccent : c.muted} /> }))}
@@ -46,7 +48,7 @@ export function SwitchRow({ label, note, value, onChange }: { label: string; not
         <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{label}</Text>
         {note ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{note}</Text> : null}
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel={label} />
+      <AppSwitch value={value} onValueChange={onChange} label={label} />
     </View>
   );
 }

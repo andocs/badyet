@@ -2,8 +2,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { HistoryScreen } from '~/components/HistoryView';
+import { Pager } from '~/components/Pager';
 import { SlideSwitch } from '~/components/SlideSwitch';
 import { useToast } from '~/components/Toast';
+import { useConfirm } from '~/components/Confirm';
+import { Ionicons } from '@expo/vector-icons';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { undoBillSent } from '@/lib/bills/send';
 import { isoDate } from '@/lib/domain/dates';
@@ -11,11 +14,9 @@ import { cardView } from '@/lib/accounts/v13';
 import { money } from '@/lib/domain/money';
 import { dayLabel, ordinalCutoff, relativeDay, shortDate } from '@/lib/now/format';
 import { loadNow, type AccountCard } from '@/lib/now/load';
-import { loadLinkable } from '@/lib/lending/load';
 import { loadCards } from '@/lib/cards/load';
 import { cardReminders } from '@/lib/cards/reminders';
 import { ReminderBell } from '~/components/Reminders';
-import { DueCard } from '~/components/Lending';
 import { manilaDate, type Bill, type Envelope, type NowTxn, type NowView } from '@/lib/now/summary';
 import { BillSheet } from '~/components/BillSheet';
 import { PanelSheet, PaydayCard } from '~/components/Payday';
@@ -24,7 +25,7 @@ import { GmailBanner } from '~/components/GmailBanner';
 import { stableColor } from '@/lib/accounts/order';
 import { HeldNotice } from '~/components/HeldNotice';
 import { Runway } from '~/components/Runway';
-import { Amount, Body, Card, Notice, Screen, Tick } from '~/components/ui';
+import { Amount, Body, Card, Loading, Notice, Screen, Tick } from '~/components/ui';
 import { resolveColor } from '~/lib/color';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
@@ -48,18 +49,16 @@ function Today({ top }: { top: ReactNode }) {
   const router = useRouter();
   const { data, error, refreshing, reload } = useLoad(async () => {
     const now = await loadNow(supabase);
-    // Money in that a due loan could be paid with, only looked up when something is due.
-    const paybacks = now.kind === 'ready' && now.dueLoans.length > 0 ? await loadLinkable(supabase, 'in') : [];
     // A reminder that cannot be worked out must not take the screen down.
     const reminders = now.kind === 'ready' ? cardReminders((await loadCards(supabase, now.today).catch(() => ({ cards: [] }))).cards, now.today) : [];
-    return { ...now, paybacks, reminders };
+    return { ...now, reminders };
   });
 
   if (!data) {
     return (
       <Screen title="Now" refreshing={refreshing} onRefresh={reload}>
         {top}
-        {error ? <Notice tone="error">{error}</Notice> : <Notice>Loading…</Notice>}
+        {error ? <Notice tone="error">{error}</Notice> : <Loading shape="now" />}
       </Screen>
     );
   }
@@ -82,26 +81,30 @@ function Today({ top }: { top: ReactNode }) {
   return (
     <Screen
       title={dayLabel(today)}
+      heroEye
       subtitle={`${ordinalCutoff(view.cutoff)} cutoff · payday ${shortDate(view.nextPayday)}`}
       refreshing={refreshing}
       onRefresh={reload}
       action={
-        <ReminderBell
-          key={today}
-          reminders={data.reminders}
-          today={today}
-          onPay={(card) => router.navigate({ pathname: '/accounts', params: { card, pay: '1', at: String(Date.now()) } })}
-          onCard={(card) => router.navigate({ pathname: '/accounts', params: { card, pay: '0', at: String(Date.now()) } })}
-        />
+        <View style={s.row}>
+          <Pressable onPress={() => router.push('/add')} accessibilityRole="button" accessibilityLabel="Add expense" hitSlop={6} style={[s.round, { backgroundColor: c.accent }]}>
+            <Ionicons name="add" size={22} color={c.onAccent} />
+          </Pressable>
+          <ReminderBell
+            key={today}
+            reminders={data.reminders}
+            loans={data.dueLoans.length}
+            today={today}
+            onPay={(card) => router.navigate({ pathname: '/accounts', params: { card, pay: '1', at: String(Date.now()) } })}
+          />
+        </View>
       }
     >
       {top}
+      <PaydayBanner date={data.nextPay.date} amount={data.nextPay.amount} today={today} next={data.nextPay.cutoff} />
       <GmailBanner />
       <HeldNotice />
       {data.payday ? <PaydayCard payday={data.payday} accounts={data.accounts} onSaved={reload} /> : null}
-      {data.dueLoans.map((loan) => (
-        <DueCard key={loan.id} loan={loan} ctx={{ choices: data.paybacks, accounts: data.accounts, categories: data.spendCategories, today, paydays: data.paydays }} onDone={() => void reload()} />
-      ))}
       <Hero view={view} today={today} />
       <Recent txns={view.recent} today={today} pending={view.pendingCount} />
       <AccountsRow accounts={data.accounts} total={data.total} />
@@ -117,30 +120,45 @@ function Today({ top }: { top: ReactNode }) {
           </Card>
         </Pressable>
       ) : null}
-      <Card style={{ backgroundColor: c.tint, borderColor: c.tint }}>
-        <View style={s.between}>
-          <Body bold>Payday {shortDate(data.nextPay.date)}</Body>
-          <Amount value={data.nextPay.amount} />
-        </View>
-      </Card>
     </Screen>
+  );
+}
+
+/** Under the header: when the next pay lands and which cutoff it starts. */
+function PaydayBanner({ date, amount, today, next }: { date: ReturnType<typeof isoDate>; amount: ReturnType<typeof money>; today: ReturnType<typeof isoDate>; next: 'first' | 'second' }) {
+  const c = useTheme();
+  const days = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+  const when = days <= 0 ? 'Payday today' : days === 1 ? 'Payday tomorrow' : `Payday in ${days} days`;
+  return (
+    <View style={[s.banner, { backgroundColor: c.soft }]}>
+      <View style={[s.tile, { backgroundColor: c.tint }]}>
+        <Ionicons name="calendar-outline" size={18} color={c.accentText} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 14 }}>
+          {when}, {shortDate(date)}
+        </Text>
+        <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
+          <Amount value={amount} style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }} /> lands · your {ordinalCutoff(next)} cutoff
+        </Text>
+      </View>
+    </View>
   );
 }
 
 function Hero({ view, today }: { view: NowView; today: ReturnType<typeof isoDate> }) {
   const c = useTheme();
-  const router = useRouter();
-  const { hide } = useHide();
+  const { hide, toggle } = useHide();
   const over = view.overPace > 0;
   return (
     <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
       <View style={s.heroTop}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
           <Text style={[s.heroLabel, { fontFamily: fonts.bodyBold }]}>SAFE TO SPEND TODAY</Text>
-          <Amount value={view.today} style={s.heroAmount} />
+          <Amount value={view.today} style={s.heroAmount} fit />
         </View>
-        <Pressable onPress={() => router.push('/add')} accessibilityRole="button" accessibilityLabel="Add expense" style={[s.addBtn, { backgroundColor: c.accent }]}>
-          <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>+ Expense</Text>
+        <Pressable onPress={toggle} accessibilityRole="switch" accessibilityState={{ checked: hide }} accessibilityLabel="Hide amounts" hitSlop={8} style={[s.eye, { backgroundColor: hide ? c.accent : 'rgba(255,255,255,0.18)' }]}>
+          <Ionicons name={hide ? 'eye-off-outline' : 'eye-outline'} size={18} color={hide ? c.onAccent : '#fff'} />
         </Pressable>
       </View>
       {view.pool === 0 ? (
@@ -228,7 +246,7 @@ function AccountsRow({ accounts, total }: { accounts: AccountCard[]; total: Retu
           {accounts.map((a, i) => (
             <AccountTile
               key={a.id}
-              width={240}
+              width={200}
               name={a.name}
               kind={`${KIND[a.kind] ?? a.kind}${a.last4 ? ` ·· ${a.last4}` : ''}`}
               color={a.color ?? stableColor(a.id, CARD_COLORS)}
@@ -246,6 +264,8 @@ function AccountsRow({ accounts, total }: { accounts: AccountCard[]; total: Retu
 function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: number; open: boolean }) {
   const c = useTheme();
   const [open, setOpen] = useState(initiallyOpen);
+  const [page, setPage] = useState(1);
+  const cur = Math.min(page, Math.max(1, Math.ceil(e.txns.length / 5)));
   const color = resolveColor(e.color, c);
   const pct = e.plan > 0 ? Math.max(0, Math.min(100, (e.spent / e.plan) * 100)) : 0;
   const tolerance = 2500; // ₱25 either way is "on pace"
@@ -254,7 +274,7 @@ function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: nu
   const { hide } = useHide();
   return (
     <View style={[s.env, { backgroundColor: c.surface, borderColor: c.line }]}>
-      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${e.name}, ${Math.round(pct)} percent used`}>
+      <Pressable onPress={() => { if (open) setPage(1); setOpen((o) => !o); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${e.name}, ${Math.round(pct)} percent used`}>
         <View style={s.between}>
           <View style={[s.row, { flex: 1, flexWrap: 'wrap' }]}>
             <View style={[s.dot, { backgroundColor: color }]} />
@@ -265,9 +285,9 @@ function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: nu
               </Text>
             </View>
           </View>
-          <View style={s.row}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Amount value={e.left} style={{ color: e.left < 0 ? c.err : c.ink }} />
-            <Text style={{ color: c.muted, fontSize: 14 }}>{open ? '▴' : '▾'}</Text>
+            <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={18} color={c.muted} />
           </View>
         </View>
         <View style={{ marginTop: 10 }}>
@@ -296,7 +316,7 @@ function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: nu
           {e.txns.length === 0 ? (
             <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>Nothing yet.</Text>
           ) : (
-            e.txns.map((t) => (
+            e.txns.slice((cur - 1) * 5, cur * 5).map((t) => (
               <View key={t.id} style={s.between}>
                 <View style={{ flex: 1 }}>
                   <Body bold>{t.merchant ?? 'Expense'}</Body>
@@ -309,6 +329,7 @@ function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: nu
               </View>
             ))
           )}
+          <Pager page={cur} size={5} total={e.txns.length} onPage={setPage} />
         </View>
       ) : null}
     </View>
@@ -355,22 +376,17 @@ function Bills({ view, accounts, onChanged }: { view: NowView; accounts: Account
   const sent = view.bills.filter((b) => b.sent).length;
   const [paying, setPaying] = useState<Bill | null>(null);
   const toast = useToast();
-  const undo = (b: Bill) =>
-    Alert.alert(`Undo ${b.name}?`, 'A payment made with Mark sent is cancelled. A captured payment stays, it just no longer marks the bill.', [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Undo',
-        style: 'destructive',
-        onPress: async () => {
-          const r = await undoBillSent(supabase, b.txnId!);
-          if ('error' in r) Alert.alert('Could not undo', r.error);
-          else {
-            toast(`${b.name} is not marked sent any more.`);
-            onChanged();
-          }
-        },
-      },
-    ]);
+  const ask = useConfirm();
+  const undo =(b: Bill) =>
+    void (async () => {
+      if (!(await ask({ title: `Undo ${b.name}?`, message: 'A payment made with Mark sent is cancelled. A captured payment stays, it just no longer marks the bill.', confirmLabel: 'Undo', cancelLabel: 'Keep', danger: true }))) return;
+      const r = await undoBillSent(supabase, b.txnId!);
+      if ('error' in r) Alert.alert('Could not undo', r.error);
+      else {
+        toast(`${b.name} is not marked sent any more.`);
+        onChanged();
+      }
+    })();
   return (
     <Card>
       <View style={s.between}>
@@ -434,7 +450,10 @@ const s = StyleSheet.create({
   heroLabel: { color: '#bfe9dc', fontSize: 12, letterSpacing: 0.8 },
   heroAmount: { color: '#ffffff', fontFamily: fonts.display, fontSize: 32, lineHeight: 38, marginTop: 2 },
   heroSub: { color: '#d3efe6', fontSize: 13 },
-  addBtn: { minHeight: 44, borderRadius: 999, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  eye: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
+  tile: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 16, height: 6, borderRadius: 3 },

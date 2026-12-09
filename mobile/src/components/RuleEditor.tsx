@@ -3,8 +3,13 @@ import type { CapturePattern } from '@/lib/capture/patterns';
 import type { AccountLite } from '@/lib/capture/row';
 import { Reading, Result, Step } from '~/components/RuleSteps';
 import { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
+import { useConfirm } from '~/components/Confirm';
+import { Dropdown } from '~/components/Dropdown';
+import { SaveRow } from '~/components/SaveRow';
+import { Sheet } from '~/components/Sheet';
+import { SlideSwitch } from '~/components/SlideSwitch';
 import { RULE_CHANNELS, RULE_KINDS, SOURCES, SOURCE_INFO, type CaptureRule, type RuleChannel, type RuleKind, type SourceKey, isCustomSlot, type SourceConfig } from '@/lib/capture/sources';
 import { Body, Chip, Label } from '~/components/ui';
 import { saveRuleFull, deleteRule } from '~/lib/capture';
@@ -59,7 +64,6 @@ export function RuleEditor({
   onSaved: () => void;
 }) {
   const c = useTheme();
-  const insets = useSafeAreaInsets();
   const [name, setName] = useState(rule?.name ?? '');
   const [channel, setChannel] = useState<RuleChannel>(rule?.channel ?? 'both');
   const [sources, setSources] = useState<SourceKey[]>(rule?.sources ?? (rule?.source ? [rule.source] : []));
@@ -123,26 +127,33 @@ export function RuleEditor({
   }
 
   const input = [s.input, { color: c.ink, backgroundColor: c.soft, fontFamily: fonts.body }];
-  const switchProps = { trackColor: { true: c.accent, false: c.line }, thumbColor: c.ink } as const;
+  const ask = useConfirm();
 
   return (
-    <Modal visible animationType="slide" transparent onRequestClose={picker ? () => setPicker(null) : onClose}>
-      <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[s.sheet, { backgroundColor: c.surface, borderColor: c.line, paddingBottom: insets.bottom + 16 }]}>
-        <View style={[s.grab, { backgroundColor: c.line }]} />
+    <Sheet
+      title={`${rule ? 'Edit rule' : 'New rule'}${order ? ` · Rule ${order.number}` : ''}`}
+      icon="options-outline"
+      onClose={picker ? () => setPicker(null) : onClose}
+      footer={picker ? undefined : (
+        <View style={{ paddingTop: 8 }}>
+          <SaveRow
+            onSave={() => void save()}
+            busy={busy}
+            problem={problem}
+            side={rule ? { label: 'Remove', danger: true, onPress: async () => { if (await ask({ title: 'Delete this rule?', message: 'Messages it matched are handled by your other rules from now on.', confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true })) void remove(); } } : undefined}
+          />
+        </View>
+      )}
+    >
         {picker === 'app' ? (
           <AppPicker installed={installed} recent={recent} chosen={packages} onToggle={(p) => setPackages((l) => toggle(l, p))} onDone={() => setPicker(null)} />
         ) : picker === 'sender' ? (
           <SenderPicker senders={senders} chosen={fromSenders} onToggle={(a) => setFromSenders((l) => toggle(l, a))} onDone={() => setPicker(null)} />
         ) : (
-          <ScrollView contentContainerStyle={{ gap: 14 }} keyboardShouldPersistTaps="handled">
-            <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 20 }}>
-              {rule ? 'Edit rule' : 'New rule'}
-              {order ? ` · Rule ${order.number}` : ''}
-            </Text>
+          <View style={{ gap: 14 }}>
             {order ? (
               <View style={s.between}>
-                <Switch value={order.enabled} onValueChange={order.onToggle} accessibilityLabel="This rule on or off" {...switchProps} />
+                <AppSwitch value={order.enabled} onValueChange={order.onToggle} label="This rule on or off" />
                 <View style={{ flex: 1 }}>
                   <Body bold>This rule is {order.enabled ? 'on' : 'off'}</Body>
                 </View>
@@ -160,11 +171,7 @@ export function RuleEditor({
 
             <Step n={1} title="Where to listen" summary={`${CHANNEL_LABEL[channel]} · ${sources.length + packages.length + fromSenders.length === 0 ? 'everywhere' : [...sources.map((k) => SOURCE_INFO[k].label), ...packages, ...fromSenders].join(', ')}`} startOpen={!rule}>
             <Field label="Listen on">
-              <View style={s.chips}>
-                {RULE_CHANNELS.map((x) => (
-                  <Chip key={x} label={CHANNEL_LABEL[x]} on={channel === x} onPress={() => setChannel(x)} />
-                ))}
-              </View>
+              <SlideSwitch label="Listen on" value={channel} onChange={(v) => setChannel(v as RuleChannel)} options={RULE_CHANNELS.map((x) => ({ value: x, label: CHANNEL_LABEL[x] }))} />
             </Field>
 
             <Field label="From" hint="Leave empty to match anywhere.">
@@ -208,72 +215,34 @@ export function RuleEditor({
                 <Body bold>Ignore</Body>
                 <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Drop what matches instead of recording it.</Text>
               </View>
-              <Switch value={ignore} onValueChange={setIgnore} accessibilityLabel="Ignore" {...switchProps} />
+              <AppSwitch value={ignore} onValueChange={setIgnore} label="Ignore" />
             </View>
 
             {!ignore ? (
               <>
-                <Field label="What it is">
-                  <View style={s.chips}>
-                    {RULE_KINDS.map((k) => (
-                      <Chip key={k} label={KIND_LABEL[k]} on={kind === k} onPress={() => setKind(k)} />
-                    ))}
-                  </View>
-                </Field>
+                <Dropdown<RuleKind> label="What it is" value={kind} options={RULE_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))} onChange={setKind} />
 
                 {kind === 'spending' ? (
-                  <Field label="Category">
-                    <View style={s.chips}>
-                      <Chip label="Ask in Inbox" on={categoryId === null} onPress={() => setCategoryId(null)} />
-                      {categories.map((x) => (
-                        <Chip key={x.id} label={x.name} on={categoryId === x.id} onPress={() => setCategoryId(x.id)} />
-                      ))}
-                    </View>
-                  </Field>
+                  <Dropdown<string | null> label="Category" value={categoryId} options={[{ value: null, label: 'Ask in Inbox' }, ...categories.map((x) => ({ value: x.id, label: x.name }))]} onChange={setCategoryId} />
                 ) : null}
 
                 {kind === 'spending' ? (
-                  <Field label="Money leaves">
-                    <View style={s.chips}>
-                      <Chip label="Read from the message" on={fromId === null} onPress={() => setFromId(null)} />
-                      {accounts.map((a) => (
-                        <Chip key={a.id} label={a.name} on={fromId === a.id} onPress={() => setFromId(a.id)} />
-                      ))}
-                    </View>
+                  <View style={{ gap: 6 }}>
+                    <Dropdown<string | null> label="Money leaves" value={fromId} options={[{ value: null, label: 'Read from the message' }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]} onChange={setFromId} />
                     <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Leave it on &quot;Read from the message&quot; to use the card digits or account name in the message. Choose an account when the message names none.</Text>
-                  </Field>
+                  </View>
                 ) : null}
                 {kind === 'income' || kind === 'refund' ? (
-                  <Field label="Money arrives in">
-                    <View style={s.chips}>
-                      <Chip label="Read from the message" on={toId === null || toId === 'others'} onPress={() => setToId(null)} />
-                      {accounts.map((a) => (
-                        <Chip key={a.id} label={a.name} on={toId === a.id} onPress={() => setToId(a.id)} />
-                      ))}
-                    </View>
+                  <View style={{ gap: 6 }}>
+                    <Dropdown<string | null> label="Money arrives in" value={toId === 'others' ? null : toId} options={[{ value: null, label: 'Read from the message' }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]} onChange={setToId} />
                     {kind === 'refund' ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>For wording like &quot;refunded&quot; or &quot;reversal&quot;. A clear match is filed for you. Otherwise it waits in the Inbox as a refund, and is never counted as income.</Text> : null}
-                  </Field>
+                  </View>
                 ) : null}
 
                 {moves ? (
                   <>
-                    <Field label="Money leaves">
-                      <View style={s.chips}>
-                        <Chip label="Ask in Inbox" on={fromId === null} onPress={() => setFromId(null)} />
-                        {accounts.map((a) => (
-                          <Chip key={a.id} label={a.name} on={fromId === a.id} onPress={() => setFromId(a.id)} />
-                        ))}
-                      </View>
-                    </Field>
-                    <Field label="Money arrives in">
-                      <View style={s.chips}>
-                        <Chip label="Ask in Inbox" on={toId === null} onPress={() => setToId(null)} />
-                        {accounts.map((a) => (
-                          <Chip key={a.id} label={a.name} on={toId === a.id} onPress={() => setToId(a.id)} />
-                        ))}
-                        <Chip label="Others (someone else's account)" on={toId === 'others'} onPress={() => setToId('others')} />
-                      </View>
-                    </Field>
+                    <Dropdown<string | null> label="Money leaves" value={fromId} options={[{ value: null, label: 'Ask in Inbox' }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]} onChange={setFromId} />
+                    <Dropdown<string | null> label="Money arrives in" value={toId} options={[{ value: null, label: 'Ask in Inbox' }, ...accounts.map((a) => ({ value: a.id, label: a.name })), { value: 'others', label: "Others (someone else's account)" }]} onChange={setToId} />
                     {toId === 'others' ? (
                       <Field label="Whose account is it?">
                         <TextInput value={toOther} onChangeText={setToOther} maxLength={80} placeholder="Name, bank and last digits" placeholderTextColor={c.muted} accessibilityLabel="Whose account is it" style={input} />
@@ -288,7 +257,7 @@ export function RuleEditor({
                     <Body bold>Confirm automatically</Body>
                     <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Only when everything it needs is set. Otherwise it waits in the Inbox.</Text>
                   </View>
-                  <Switch value={autoConfirm} onValueChange={setAutoConfirm} accessibilityLabel="Confirm automatically" {...switchProps} />
+                  <AppSwitch value={autoConfirm} onValueChange={setAutoConfirm} label="Confirm automatically" />
                 </View>}
               </>
             ) : null}
@@ -310,31 +279,16 @@ export function RuleEditor({
               ) : null}
             </Step>
 
-            {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
-            <View style={s.between}>
-              {rule ? (
-                <Pressable onPress={() => Alert.alert('Delete this rule?', 'Messages it matched are handled by your other rules from now on.', [{ text: 'Keep', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => void remove() }])} disabled={busy} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft }]}>
-                  <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>Delete</Text>
-                </Pressable>
-              ) : null}
-              <Pressable onPress={onClose} accessibilityRole="button" style={[s.btn, { flex: 1, backgroundColor: c.soft }]}>
-                <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Cancel</Text>
-              </Pressable>
-              <Pressable onPress={save} disabled={busy} accessibilityRole="button" style={[s.btn, { flex: 1, backgroundColor: c.accent, opacity: busy ? 0.6 : 1 }]}>
-                <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>{busy ? 'Saving…' : 'Save'}</Text>
-              </Pressable>
-            </View>
-          </ScrollView>
+          </View>
         )}
-      </View>
-    </Modal>
+    </Sheet>
   );
 }
 
 function PickerShell({ title, onDone, children }: { title: string; onDone: () => void; children: React.ReactNode }) {
   const c = useTheme();
   return (
-    <ScrollView contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
+    <View style={{ gap: 12 }}>
       <View style={s.between}>
         <Text style={{ flex: 1, color: c.ink, fontFamily: fonts.display, fontSize: 20 }}>{title}</Text>
         <Pressable onPress={onDone} accessibilityRole="button" style={[s.small, { backgroundColor: c.accent }]}>
@@ -342,7 +296,7 @@ function PickerShell({ title, onDone, children }: { title: string; onDone: () =>
         </Pressable>
       </View>
       {children}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -430,7 +384,4 @@ const s = StyleSheet.create({
   input: { minHeight: 48, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, fontSize: 15 },
   btn: { minHeight: 48, borderRadius: 999, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
   small: { minHeight: 40, borderRadius: 999, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: { maxHeight: '90%', borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, padding: 16, gap: 12 },
-  grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2 },
 });

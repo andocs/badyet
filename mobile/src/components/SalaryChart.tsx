@@ -2,6 +2,7 @@ import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import type { YearMonth } from '@/lib/domain/dates';
 import type { regularRange } from '@/lib/salary/view';
 import { useHide } from '~/lib/hide';
+import { MASK } from '~/lib/money';
 import { fonts, useTheme } from '~/lib/theme';
 
 const W = 380;
@@ -53,7 +54,7 @@ export function SalaryChart({ range, events }: { range: Range; events: { month: 
         <G key={v}>
           <Line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={c.line} strokeWidth={1} />
           <SvgText x={L - 6} y={y(v) + 4} textAnchor="end" fontSize={10} fill={c.muted} fontFamily={fonts.body}>
-            {hide ? '₱•••' : `₱${Math.round(v / 100_000)}k`}
+            {hide ? MASK : `₱${Math.round(v / 100_000)}k`}
           </SvgText>
         </G>
       ))}

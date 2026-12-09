@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
+import { useConfirm } from '~/components/Confirm';
+import { Dropdown } from '~/components/Dropdown';
+import { PressScale } from '~/components/PressScale';
 import { formatPesos, money, parsePesos } from '@/lib/domain/money';
 import type { Fund } from '@/lib/engine/types';
 import type { FedBy } from '@/lib/budget/fund-link';
@@ -52,6 +56,7 @@ export function FundSheet({ fund, color, accounts, planFund, fed = [], onClose, 
   const [linkPlan, setLinkPlan] = useState(!!fund && planFund?.id === fund.id);
   const [topUp, setTopUp] = useState(!!fund?.topUp);
   const { problem, busy, run } = useRun(onSaved);
+  const ask = useConfirm();
 
   const payload = () => ({
     id: fund?.id,
@@ -71,7 +76,7 @@ export function FundSheet({ fund, color, accounts, planFund, fed = [], onClose, 
   });
 
   return (
-    <Sheet title={fund ? `Edit ${fund.name}` : 'New fund'} onClose={onClose}>
+    <Sheet title={fund ? `Edit ${fund.name}` : 'New fund'} icon="flag-outline" subtitle="Where this fund's money goes" onClose={onClose}>
       <Field label="Name">
         <Input value={name} onChangeText={setName} maxLength={40} />
       </Field>
@@ -91,7 +96,7 @@ export function FundSheet({ fund, color, accounts, planFund, fed = [], onClose, 
             <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13, flex: 1 }}>
               Also top up from shared savings. {topUp ? 'It gets its budget lines, then takes shared and bonus savings by how it fills, in every month.' : 'Off: it gets its budget lines, plus bonus savings in the months the budget in use has a line for it. No shared savings.'}
             </Text>
-            <Switch value={topUp} onValueChange={setTopUp} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel="Also top up from shared savings" />
+            <AppSwitch value={topUp} onValueChange={setTopUp} label="Also top up from shared savings" />
           </View>
         </Field>
       ) : null}
@@ -117,11 +122,7 @@ export function FundSheet({ fund, color, accounts, planFund, fed = [], onClose, 
       </Field>
       {rule === 'reset' ? (
         <Field label="Starts again in">
-          <View style={s.chips}>
-            {MON.map((m, i) => (
-              <Chip key={m} label={m} on={resetMonth === i + 1} onPress={() => setResetMonth(i + 1)} />
-            ))}
-          </View>
+          <Dropdown showLabel={false} label="Starts again in" value={String(resetMonth)} options={MON.map((m, i) => ({ value: String(i + 1), label: m }))} onChange={(v) => setResetMonth(Number(v))} />
         </Field>
       ) : null}
       <Field label="Payroll savings plan">
@@ -129,19 +130,23 @@ export function FundSheet({ fund, color, accounts, planFund, fed = [], onClose, 
           <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13, flex: 1 }}>
             Goes into this fund, in full. This fund never resets and gets none of your general savings. Only one fund can have it{planFund && planFund.id !== fund?.id && linkPlan ? `; this moves it from ${planFund.name}` : ''}.
           </Text>
-          <Switch value={linkPlan} onValueChange={setLinkPlan} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel="Payroll savings plan goes into this fund" />
+          <AppSwitch value={linkPlan} onValueChange={setLinkPlan} label="Payroll savings plan goes into this fund" />
         </View>
       </Field>
       <Field label="Up to a month (₱, optional)">
         <Input value={maxPer} onChangeText={setMaxPer} keyboardType="decimal-pad" />
       </Field>
       <Field label="Linked account">
-        <View style={s.chips}>
-          <Chip label="None" on={linked === null} onPress={() => setLinked(null)} />
-          {accounts.map((a) => (
-            <Chip key={a.id} label={a.name} on={linked === a.id} onPress={() => setLinked(a.id)} />
-          ))}
-        </View>
+        {accounts.length + 1 > 6 ? (
+          <Dropdown showLabel={false} label="Linked account" value={linked ?? ''} options={[{ value: '', label: 'None' }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]} onChange={(v) => setLinked(v || null)} />
+        ) : (
+          <View style={s.chips}>
+            <Chip label="None" on={linked === null} onPress={() => setLinked(null)} />
+            {accounts.map((a) => (
+              <Chip key={a.id} label={a.name} on={linked === a.id} onPress={() => setLinked(a.id)} />
+            ))}
+          </View>
+        )}
       </Field>
       {linked ? (
         <Field label="Share of that account (%, optional)">
@@ -154,13 +159,15 @@ export function FundSheet({ fund, color, accounts, planFund, fed = [], onClose, 
       )}
       <SheetActions onClose={onClose} onSave={() => run(() => saveFund(supabase, payload()))} busy={busy} saveLabel={fund ? 'Save' : 'Create'} problem={problem} />
       {fund ? (
-        <Pressable
-          onPress={() => Alert.alert('Archive this fund?', 'It leaves the forecast.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Archive', style: 'destructive', onPress: () => void run(() => archiveFund(supabase, fund.id)) }])}
+        <PressScale
+          onPress={async () => {
+            if (await ask({ title: 'Archive this fund?', goes: 'It leaves the forecast.', confirmLabel: 'Archive', danger: true })) void run(() => archiveFund(supabase, fund.id));
+          }}
           accessibilityRole="button"
           style={[s.btn, { backgroundColor: c.errTint }]}
         >
           <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>Archive fund</Text>
-        </Pressable>
+        </PressScale>
       ) : null}
     </Sheet>
   );
@@ -239,13 +246,23 @@ export function OverrideSheet({
         ))}
       </Field>
       <Field label="This month's bonus savings go">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Chip label="Down the order" on={overflow === null} onPress={() => setOverflow(null)} />
-          {funds.map((f) => (
-            <Chip key={f.id} label={`${f.name} first`} on={overflow === f.id} onPress={() => setOverflow(f.id)} />
-          ))}
-          <Chip label="Nowhere" on={overflow === 'none'} onPress={() => setOverflow('none')} />
-        </View>
+        {funds.length + 2 > 6 ? (
+          <Dropdown
+            showLabel={false}
+            label="Bonus savings go"
+            value={overflow ?? ''}
+            options={[{ value: '', label: 'Down the order' }, ...funds.map((f) => ({ value: f.id, label: `${f.name} first` })), { value: 'none', label: 'Nowhere' }]}
+            onChange={(v) => setOverflow(v || null)}
+          />
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Chip label="Down the order" on={overflow === null} onPress={() => setOverflow(null)} />
+            {funds.map((f) => (
+              <Chip key={f.id} label={`${f.name} first`} on={overflow === f.id} onPress={() => setOverflow(f.id)} />
+            ))}
+            <Chip label="Nowhere" on={overflow === 'none'} onPress={() => setOverflow('none')} />
+          </View>
+        )}
       </Field>
       <Field label="Note (optional)">
         <Input value={note} onChangeText={setNote} maxLength={200} />
@@ -279,11 +296,15 @@ export function BulkSheet({ months, funds, onClose, onSaved }: { months: string[
         </View>
       </Field>
       <Field label="Fund">
-        <View style={s.chips}>
-          {funds.map((f) => (
-            <Chip key={f.id} label={f.name} on={fundId === f.id} onPress={() => setFundId(f.id)} />
-          ))}
-        </View>
+        {funds.length > 6 ? (
+          <Dropdown showLabel={false} label="Fund" value={fundId} options={funds.map((f) => ({ value: f.id, label: f.name }))} onChange={setFundId} />
+        ) : (
+          <View style={s.chips}>
+            {funds.map((f) => (
+              <Chip key={f.id} label={f.name} on={fundId === f.id} onPress={() => setFundId(f.id)} />
+            ))}
+          </View>
+        )}
       </Field>
       <Field label="Do this">
         <View style={s.chips}>

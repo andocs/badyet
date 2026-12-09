@@ -9,6 +9,7 @@ import { NO_SOURCE, type SourceGroup } from '@/lib/lending/sources';
 import { postponeLoan, recordPayback, writeOffLoan, type Env, type Result } from '@/lib/lending/write';
 import { todayManila } from '@/lib/plans/validate';
 import { DateInput } from '~/components/DateInput';
+import { Dropdown } from '~/components/Dropdown';
 import { Field, Input } from '~/components/Sheet';
 import { Body, Card, Chip } from '~/components/ui';
 import { supabase } from '~/lib/supabase';
@@ -41,11 +42,15 @@ export const newDraft = (ctx: LendContext): LendDraft => ({ borrower: '', dueOn:
 export function Choices({ label, options, value, onPick }: { label: string; options: { key: string; label: string }[]; value: string | null; onPick: (key: string) => void }) {
   return (
     <Field label={label}>
-      <View style={s.chips}>
-        {options.map((o) => (
-          <Chip key={o.key} label={o.label} on={value === o.key} onPress={() => onPick(o.key)} />
-        ))}
-      </View>
+      {options.length > 6 ? (
+        <Dropdown showLabel={false} label={label} value={value} options={options.map((o) => ({ value: o.key, label: o.label }))} onChange={onPick} />
+      ) : (
+        <View style={s.chips}>
+          {options.map((o) => (
+            <Chip key={o.key} label={o.label} on={value === o.key} onPress={() => onPick(o.key)} />
+          ))}
+        </View>
+      )}
     </Field>
   );
 }
@@ -127,14 +132,14 @@ export function LendFields({ ctx, draft, onChange, amount, askWho = true, minDue
   );
 }
 
-type Mode = 'ask' | 'full' | 'part' | 'postpone' | 'off';
+export type Mode = 'ask' | 'full' | 'part' | 'postpone' | 'off';
 
-/** Paid in full, part of it, or postponed (which needs a new date). */
-export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackContext; onDone: () => void }) {
+/** Paid in full, part of it, or postponed (which needs a new date). `initialMode` opens straight on one of them. */
+export function LoanActions({ loan, ctx, onDone, initialMode = 'ask' }: { loan: Loan; ctx: PaybackContext; onDone: () => void; initialMode?: Mode }) {
   const c = useTheme();
   const owed = outstandingOf(loan);
   const next = dueChips(ctx.today, ctx.paydays).find((d) => d.date > ctx.today)!.date;
-  const [mode, setMode] = useState<Mode>('ask');
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [received, setReceived] = useState('');
   const [amount, setAmount] = useState('');
   const [nextDue, setNextDue] = useState<string>(next);
@@ -181,7 +186,7 @@ export function LoanActions({ loan, ctx, onDone }: { loan: Loan; ctx: PaybackCon
           <Chip label="Paid in full" on onPress={() => open('full')} />
           <Chip label="Part of it" on={false} onPress={() => open('part')} />
           <Chip label="Postponed" on={false} onPress={() => open('postpone')} />
-          <Chip label="Write it off" on={false} onPress={() => open('off')} />
+          <Chip label="Write off" on={false} onPress={() => open('off')} />
         </View>
       ) : null}
       {mode === 'full' || mode === 'part' ? (

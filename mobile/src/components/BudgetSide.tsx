@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { planFor } from '@/lib/budget/plans';
 import { poolFunding } from '@/lib/budget/pool-funding';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useConfirm } from '~/components/Confirm';
+import { Dropdown } from '~/components/Dropdown';
 import type { BudgetData } from '@/lib/budget/load';
 import { lineInBudget, poolBalanceNow, poolExcess, settledDays, eachLineOnce } from '@/lib/budget/pools';
 import type { IsoDate } from '@/lib/domain/dates';
@@ -222,7 +224,7 @@ function SettleSheet({ date, under, diff, onClose, onSaved }: { date: string; un
     ? [{ to: 'pool', label: 'Keep it in the pool' }, { to: 'wants', label: 'Move it to Wants' }, { to: 'savings', label: 'Move it to savings' }]
     : [{ to: 'wants', label: 'Take it from Wants' }, { to: 'excess', label: 'Take it from the pool excess' }];
   return (
-    <Sheet title={`Settle ${shortDate(date as IsoDate)}`} onClose={onClose}>
+    <Sheet title={`Settle ${shortDate(date as IsoDate)}`} icon="calendar-outline" subtitle="Where the difference goes" onClose={onClose}>
       <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>
         {under ? 'Under budget by' : 'Over budget by'} {peso(money(diff), hide)}
       </Text>
@@ -240,7 +242,7 @@ function UsualSheet({ days, onClose, onSaved }: { days: number[]; onClose: () =>
   const [picked, setPicked] = useState<number[]>(days);
   const { problem, busy, run } = useRun(onSaved);
   return (
-    <Sheet title="Usual office days" onClose={onClose}>
+    <Sheet title="Usual office days" icon="calendar-outline" subtitle="Days you normally go in" onClose={onClose}>
       <View style={s.chips}>
         {DOW.map((d, i) => (
           <Chip key={d} label={d} on={picked.includes(i + 1)} onPress={() => setPicked((p) => (p.includes(i + 1) ? p.filter((x) => x !== i + 1) : [...p, i + 1]))} />
@@ -257,7 +259,7 @@ function TakeSheet({ poolId, name, to, onClose, onSaved }: { poolId: string; nam
   const { problem, busy, run } = useRun(onSaved);
   const pesos = parsePesos(amount.trim());
   return (
-    <Sheet title={to === 'use' ? `Take out of ${name}` : `Move ${name} to Wants`} onClose={onClose}>
+    <Sheet title={to === 'use' ? `Take out of ${name}` : `Move ${name} to Wants`} icon="wallet-outline" subtitle="From the pool's saved balance" onClose={onClose}>
       <Field label="Amount (₱)">
         <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
       </Field>
@@ -284,17 +286,21 @@ function NewPoolSheet({ lines, onClose, onSaved }: { lines: { id: string; name: 
   const { problem, busy, run } = useRun(onSaved);
   const keepUpTo = keep.trim() === '' ? null : (parsePesos(keep.trim()) ?? NaN);
   return (
-    <Sheet title="New pool" onClose={onClose}>
+    <Sheet title="New pool" icon="wallet-outline" subtitle="Money set aside each cutoff" onClose={onClose}>
       <Field label="Name">
         <Input value={name} onChangeText={setName} maxLength={40} />
       </Field>
       <Field label="Funded each cutoff by">
-        <View style={s.chips}>
-          <Chip label="Nothing" on={lineId === null} onPress={() => setLineId(null)} />
-          {lines.map((l) => (
-            <Chip key={l.id} label={l.name} on={lineId === l.id} onPress={() => setLineId(l.id)} />
-          ))}
-        </View>
+        {lines.length > 6 ? (
+          <Dropdown showLabel={false} label="Funded by" value={lineId ?? ''} options={[{ value: '', label: 'Nothing' }, ...lines.map((l) => ({ value: l.id, label: l.name }))]} onChange={(v) => setLineId(v ? String(v) : null)} />
+        ) : (
+          <View style={s.chips}>
+            <Chip label="Nothing" on={lineId === null} onPress={() => setLineId(null)} />
+            {lines.map((l) => (
+              <Chip key={l.id} label={l.name} on={lineId === l.id} onPress={() => setLineId(l.id)} />
+            ))}
+          </View>
+        )}
       </Field>
       <Field label="Keep up to (₱, optional)">
         <Input value={keep} onChangeText={setKeep} keyboardType="decimal-pad" />
@@ -306,12 +312,13 @@ function NewPoolSheet({ lines, onClose, onSaved }: { lines: { id: string; name: 
 
 function CategorySheet({ start, groups, onClose, onSaved }: { start: { id?: string; name: string; groupId: string; color: string | null }; groups: { id: string; name: string }[]; onClose: () => void; onSaved: () => void }) {
   const c = useTheme();
+  const ask = useConfirm();
   const [name, setName] = useState(start.name);
   const [groupId, setGroupId] = useState(start.groupId);
   const [color, setColor] = useState<string | null>(start.color);
   const { problem, busy, run } = useRun(onSaved);
   return (
-    <Sheet title={start.id ? 'Edit category' : 'Add category'} onClose={onClose}>
+    <Sheet title={start.id ? 'Edit category' : 'Add category'} icon="pie-chart-outline" subtitle="Name, group and colour" onClose={onClose}>
       <Field label="Name">
         <Input value={name} onChangeText={setName} maxLength={60} />
       </Field>
@@ -332,7 +339,9 @@ function CategorySheet({ start, groups, onClose, onSaved }: { start: { id?: stri
       <SheetActions onClose={onClose} onSave={() => run(() => saveCategory(supabase, { id: start.id, name, groupId, color }))} busy={busy} problem={problem} />
       {start.id ? (
         <Pressable
-          onPress={() => Alert.alert('Archive this category?', 'It keeps its transactions but leaves the pickers.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Archive', style: 'destructive', onPress: () => void run(() => archiveCategory(supabase, start.id!)) }])}
+          onPress={async () => {
+            if (await ask({ title: `Archive “${start.name || 'this category'}”?`, message: 'It keeps its transactions but leaves the pickers.', confirmLabel: 'Archive', danger: true })) void run(() => archiveCategory(supabase, start.id!));
+          }}
           accessibilityRole="button"
           style={[s.big, { backgroundColor: c.errTint }]}
         >

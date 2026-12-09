@@ -1,16 +1,19 @@
 import { cleanOrder, monthOrder } from '@/lib/engine/funds';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { money, sum } from '@/lib/domain/money';
 import { runProjection } from '@/lib/engine/projection';
 import { budgetChoices, onBudget, SCHEDULED } from '@/lib/funds/budget-choice';
-import { forecastInput, forecastRows, savedThisMonth, totalBalance, yearEnds, type ForecastRow } from '@/lib/funds/forecast';
+import { forecastInput, forecastRows, savedThisMonth, totalBalance, yearEnds } from '@/lib/funds/forecast';
 import { loadFunds, type FundsData } from '@/lib/funds/load';
 import { ForecastChart, type FundMeta } from '~/components/ForecastChart';
-import { BulkSheet, OverrideSheet } from '~/components/FundSheets';
-import { Amount, Body, Card, Chip, Notice, Screen } from '~/components/ui';
+import { HeroEye } from '~/components/HeroEye';
+import { BulkMonthsSheet, MonthChangeSheet } from '~/components/MonthSheets';
+import { SavingsSwitch } from '~/components/SavingsSwitch';
+import { SlideSwitch } from '~/components/SlideSwitch';
+import { Amount, Body, Card, Chip, Loading, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
@@ -21,74 +24,24 @@ import { useToast } from '~/components/Toast';
 const PALETTE = ['#34D399', '#7FA8FF', '#F6C453', '#C4A0FF', '#5CD0E6', '#F28BC8'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const label = (m: string) => `${MON[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
-const WHY = (r: string) =>
-  r.startsWith('priority') ? `Priority ${r.slice(9)}` : r === 'cap hit' ? 'Cap reached' : r === 'pool ran out' ? 'Pool ran out' : r === 'takes the rest' ? 'Takes the rest' : r === 'pinned' ? 'Pinned' : r === 'skipped' ? 'Skipped' : r === 'bonus savings' ? 'Bonus savings' : r === 'budget line' ? 'From its budget line' : r === 'budget line, rest to shared savings' ? 'From its budget line; the rest went to shared savings' : r === 'next step' ? 'Next step' : r === 'waits for other funds' ? 'Next step waits for other funds' : r;
 
-function MonthSheet({ row, funds, onClose, onChange }: { row: ForecastRow; funds: FundMeta[]; onClose: () => void; onChange: () => void }) {
+function Pill({ text, warn }: { text: string; warn?: boolean }) {
   const c = useTheme();
-  const { hide } = useHide();
-  const insets = useSafeAreaInsets();
   return (
-    <Modal visible animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[s.sheet, { backgroundColor: c.surface, borderColor: c.line, paddingBottom: insets.bottom + 16 }]}>
-        <View style={[s.grab, { backgroundColor: c.line }]} />
-        <ScrollView contentContainerStyle={{ gap: 10 }}>
-          <View>
-            <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 20 }}>{label(row.month)}</Text>
-            <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{row.override ? 'Overridden month' : 'Following the default order'}</Text>
-          </View>
-          <View style={s.chips}>
-            <Pill text={`Pool ${peso(row.pool, hide)}`} />
-            {row.bonuses.map((b) => (
-              <Pill key={b.name} text={`${b.name} ${peso(b.net, hide)}`} good />
-            ))}
-            {row.assumed ? <Pill text="assumed raise" /> : null}
-            {row.expected ? <Pill text="expected raise" /> : null}
-          </View>
-          {funds.map((f) => {
-            const cell = row.funds[f.id];
-            if (!cell) return null;
-            return (
-              <View key={f.id} style={[s.between, { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: c.line }]}>
-                <View style={{ flex: 1 }}>
-                  <View style={s.row}>
-                    <View style={[s.dot, { backgroundColor: f.color }]} />
-                    <Body bold>{f.name}</Body>
-                  </View>
-                  <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{cell.reasons.map(WHY).join(' · ') || 'Nothing this month'}</Text>
-                  {cell.plan > 0 ? <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 12 }}>+ {peso(cell.plan, hide)} from your payroll savings plan</Text> : null}
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Amount value={money(cell.amount + cell.bonus)} />
-                  <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>balance {peso(cell.balance, hide)}</Text>
-                </View>
-              </View>
-            );
-          })}
-          {row.unplaced > 50 ? (
-              <View style={s.between}>
-                <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>Pool not placed (every fund is full)</Text>
-                <Amount value={row.unplaced} />
-              </View>
-            ) : null}
-          <Pressable onPress={onChange} accessibilityRole="button" style={[s.btn, { backgroundColor: c.accent }]}>
-            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>Change this month</Text>
-          </Pressable>
-          <Pressable onPress={onClose} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft }]}>
-            <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Close</Text>
-          </Pressable>
-        </ScrollView>
-      </View>
-    </Modal>
+    <View style={[s.pill, { backgroundColor: c.soft }]}>
+      <Text style={{ color: warn ? c.gold : c.muted, fontFamily: fonts.bodyBold, fontSize: 10 }}>{text}</Text>
+    </View>
   );
 }
 
-function Pill({ text, good }: { text: string; good?: boolean }) {
-  const c = useTheme();
+/** A bar split by fund, widths in proportion to each part. */
+function Split({ parts, funds, height }: { parts: number[]; funds: FundMeta[]; height: number }) {
+  const total = parts.reduce((a, b) => a + b, 0) || 1;
   return (
-    <View style={[s.pill, { backgroundColor: good ? c.tint : c.soft }]}>
-      <Text style={{ color: good ? c.accentText : c.muted, fontFamily: fonts.bodyBold, fontSize: 12 }}>{text}</Text>
+    <View style={{ flexDirection: 'row', height, borderRadius: height / 2, overflow: 'hidden', backgroundColor: 'rgba(128,128,128,0.2)', gap: 1 }}>
+      {funds.map((f, i) => (
+        <View key={f.id} style={{ width: `${(Math.max(0, parts[i] ?? 0) / total) * 100}%`, backgroundColor: f.color }} />
+      ))}
     </View>
   );
 }
@@ -117,7 +70,6 @@ export default function Forecast() {
   const [vis, setVis] = useState<Set<string> | null>(null);
   const [year, setYear] = useState<number | null>(null);
   const [sel, setSel] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
   const [bulk, setBulk] = useState(false);
 
   const hasStart = !!data?.budget.salary.input.events.some((e) => e.kind === 'start');
@@ -135,6 +87,7 @@ export default function Forecast() {
   const shownYear = year ?? rows[Math.min(11, rows.length - 1)]?.year ?? new Date().getFullYear();
   const row = sel ? (rows.find((r) => r.month === sel) ?? null) : null;
   const name = new Map((data?.funds ?? []).map((f) => [f.id, f.name]));
+  const planId = data?.budget.salary.input.settings.savingsPlanFundId ?? null;
 
   const toggle = (id: string) => {
     setVis((v) => {
@@ -147,26 +100,40 @@ export default function Forecast() {
     });
   };
 
+  const monthSaved = (r: (typeof rows)[number]) => funds.map((f) => savedThisMonth(r, f.id));
+  const yearRows = rows.filter((r) => r.year === shownYear);
+  const marks: Record<string, 'pinned' | 'skipped'> = {};
+  for (const o of data?.overrides ?? []) {
+    if (!yearRows.some((r) => r.month === o.month)) continue;
+    if (Object.keys(o.pins ?? {}).length) marks[o.month] = 'pinned';
+    else if ((o.skips ?? []).length) marks[o.month] = 'skipped';
+  }
+
   return (
-    <Screen title="Forecast" refreshing={refreshing} onRefresh={reload}>
+    <Screen title="Savings" heroEye={ready && !!last} refreshing={refreshing} onRefresh={reload}>
+      <SavingsSwitch current="forecast" />
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {!data && !error ? <Notice>Loading…</Notice> : null}
-      {data && !hasStart ? <Notice>The forecast needs your salary. Add it under Salary and tax.</Notice> : null}
-      {data && hasStart && data.funds.length === 0 ? <Notice>The forecast needs at least one fund to fill from your savings pool. Add one on the web.</Notice> : null}
+      {!data && !error ? <Loading shape="forecast" /> : null}
+      {data && !hasStart ? <Notice>The forecast needs your salary. Add it under Salary.</Notice> : null}
+      {data && hasStart && data.funds.length === 0 ? <Notice>The forecast needs at least one fund to fill from your savings pool. Add one under Funds.</Notice> : null}
 
       {ready && last ? (
         <>
-          <View style={[s.seg, { backgroundColor: c.soft }]}>
-            {(['chart', 'years'] as const).map((v) => (
-              <Pressable key={v} onPress={() => setView(v)} accessibilityRole="tab" accessibilityState={{ selected: view === v }} style={[s.segBtn, view === v && { backgroundColor: c.surface }]}>
-                <Text style={{ color: view === v ? c.ink : c.muted, fontFamily: fonts.bodyBold, fontSize: 14 }}>{v === 'chart' ? 'Chart' : 'Year by year'}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <SlideSwitch
+            label="Forecast view"
+            value={view}
+            options={[{ value: 'chart', label: 'Chart' }, { value: 'years', label: 'Year by year' }]}
+            onChange={(v) => setView(v as 'chart' | 'years')}
+          />
 
           <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
             <Text style={[s.heroLabel, { fontFamily: fonts.bodyBold }]}>{label(last.month).toUpperCase()}, ALL MY FUNDS TOGETHER</Text>
-            <Amount value={total} style={{ color: '#fff', fontFamily: fonts.display, fontSize: 36, lineHeight: 42 }} />
+            <View style={s.between}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Amount value={total} fit style={{ color: '#fff', fontFamily: fonts.display, fontSize: 36, lineHeight: 42 }} />
+              </View>
+              <HeroEye />
+            </View>
             <Text style={{ color: '#d3efe6', fontFamily: fonts.body, fontSize: 14 }}>
               up {peso(money(total - startTotal), hide)} from {peso(startTotal, hide)} today
             </Text>
@@ -188,107 +155,122 @@ export default function Forecast() {
                 <Text style={{ color: '#d3efe6', fontFamily: fonts.body, fontSize: 12 }}>{choices.find((x) => x.key === budget)?.note}</Text>
               </View>
             ) : null}
-            {funds.map((f) => (
-              <View key={f.id} style={s.between}>
-                <Text style={{ color: '#B9C9DD', fontFamily: fonts.body, fontSize: 13 }}>{f.name}</Text>
-                <Text style={{ color: '#fff', fontFamily: fonts.bodyBold, fontSize: 14 }}>{peso(last.funds[f.id]?.balance ?? money(0), hide)}</Text>
-              </View>
-            ))}
           </LinearGradient>
 
           {view === 'chart' ? (
             <Card>
-              <View style={s.between}>
+              <View style={[s.between, { flexWrap: 'wrap', gap: 8 }]}>
                 <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Fund balances</Text>
                 <View style={s.chips}>
                   <Chip label="Stacked" on={stacked} onPress={() => setStacked(true)} />
                   <Chip label="Lines" on={!stacked} onPress={() => setStacked(false)} />
                 </View>
               </View>
-              <View style={s.chips}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 <Chip label="All funds" on={shownIds.size === funds.length} onPress={() => setVis(null)} />
                 {funds.map((f) => (
                   <Chip key={f.id} label={f.name} on={shownIds.has(f.id)} onPress={() => toggle(f.id)} />
                 ))}
-              </View>
+              </ScrollView>
               <ForecastChart rows={rows} funds={shown} stacked={stacked} onPick={setSel} sel={sel} />
               <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>▼ marks a month with an override.</Text>
-              
+              {funds.map((f) => (
+                <View key={f.id} style={s.between}>
+                  <View style={[s.row, { flex: 1 }]}>
+                    <View style={[s.dot, { backgroundColor: f.color }]} />
+                    <Text numberOfLines={1} style={{ color: c.ink, fontFamily: fonts.body, fontSize: 14, flexShrink: 1 }}>{f.name}</Text>
+                  </View>
+                  <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{peso(last.funds[f.id]?.balance ?? money(0), hide)}</Text>
+                </View>
+              ))}
             </Card>
           ) : (
             <>
-              <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Year by year</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {years.map((y) => (
+                  <Chip key={y} label={String(y)} on={y === shownYear} onPress={() => setYear(y)} />
+                ))}
+              </ScrollView>
+
+              <View style={s.between}>
+                <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Year by year</Text>
+                <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Pick a year to see its months</Text>
+              </View>
               {yearEnds(rows).map((e) => {
                 const t = totalBalance(e);
                 return (
-                  <Pressable key={e.year} onPress={() => setYear(e.year)} accessibilityRole="button" accessibilityState={{ expanded: e.year === shownYear }}>
-                    <Card style={e.year === shownYear ? { borderColor: c.accent } : undefined}>
-                      <View style={s.between}>
-                        <View>
-                          <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 18 }}>
+                  <Pressable key={e.year} onPress={() => setYear(e.year)} accessibilityRole="button" accessibilityLabel={`${e.year}${e.assumed ? ', assumed' : ''}`} accessibilityState={{ selected: e.year === shownYear }}>
+                    <Card style={{ borderColor: e.year === shownYear ? c.accent : c.line, borderStyle: e.assumed ? 'dashed' : 'solid' }}>
+                      <View style={[s.row, { gap: 14, alignItems: 'center' }]}>
+                        <View style={{ width: 62 }}>
+                          <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 17 }}>
                             {e.year}
                             {e.assumed ? '*' : ''}
                           </Text>
-                          <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>end of year</Text>
+                          <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 11 }}>end of year</Text>
                         </View>
-                        <View style={{ alignItems: 'flex-end' }}>
-                          <Amount value={t} style={{ fontFamily: fonts.display, fontSize: 18 }} />
+                        <View style={{ flex: 1, gap: 5 }}>
+                          <Amount value={t} fit style={{ fontFamily: fonts.display, fontSize: 18 }} />
+                          <Split parts={funds.map((f) => e.funds[f.id]?.balance ?? 0)} funds={funds} height={8} />
                           <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{peso(e.take, hide)} take-home a month</Text>
                         </View>
-                      </View>
-                      <View style={s.stack}>
-                        {[...funds].reverse().map((f) => (
-                          <View key={f.id} style={{ width: `${t > 0 ? ((e.funds[f.id]?.balance ?? 0) / t) * 100 : 0}%`, backgroundColor: f.color }} />
-                        ))}
                       </View>
                     </Card>
                   </Pressable>
                 );
               })}
-
-              <Card>
-                <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>{shownYear} month by month</Text>
-                <View style={s.grid}>
-                  {rows
-                    .filter((r) => r.year === shownYear)
-                    .map((r) => {
-                      const parts = funds.map((f) => savedThisMonth(r, f.id));
-                      const tt = parts.reduce((a, b) => a + b, 0) || 1;
-                      return (
-                        <Pressable key={r.month} onPress={() => setSel(r.month)} accessibilityRole="button" accessibilityLabel={`${label(r.month)}${r.override ? ', overridden' : ''}`} style={[s.month, { backgroundColor: c.soft, borderColor: r.override ? c.ink : 'transparent' }]}>
-                          <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 13 }}>
-                            {MON[Number(r.month.slice(5)) - 1]}
-                            {r.bonuses.length ? ' 🎁' : ''}
-                          </Text>
-                          <Amount value={money(parts.reduce((a, b) => a + b, 0))} style={{ fontSize: 13 }} />
-                          <View style={s.stackSm}>
-                            {funds.map((f, i) => (
-                              <View key={f.id} style={{ width: `${(parts[i]! / tt) * 100}%`, backgroundColor: f.color }} />
-                            ))}
-                          </View>
-                          <Text style={{ color: r.tight ? c.gold : c.muted, fontFamily: fonts.body, fontSize: 10 }}>
-                            {[r.override ? 'changed' : null, r.tight ? 'tight' : null, r.assumed ? 'assumed' : null].filter(Boolean).join(' · ')}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                </View>
-                </Card>
-              <View style={s.chips}>
-                {years.map((y) => (
-                  <Chip key={y} label={String(y)} on={y === shownYear} onPress={() => setYear(y)} />
+              <View style={[s.chips, { gap: 12 }]}>
+                {funds.map((f) => (
+                  <View key={f.id} style={[s.row, { gap: 5 }]}>
+                    <View style={[s.sq, { backgroundColor: f.color }]} />
+                    <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{f.name}</Text>
+                  </View>
                 ))}
               </View>
+
+              <Card>
+                <View style={s.between}>
+                  <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>{shownYear} month by month</Text>
+                  <Pressable onPress={() => setBulk(true)} accessibilityRole="button" style={[s.green, { backgroundColor: c.tint }]}>
+                    <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 13 }}>Edit in bulk</Text>
+                  </Pressable>
+                </View>
+                <View style={s.grid}>
+                  {yearRows.map((r) => {
+                    const parts = monthSaved(r);
+                    return (
+                      <Pressable
+                        key={r.month}
+                        onPress={() => setSel(r.month)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${label(r.month)}${r.override ? ', changed' : ''}${r.bonuses.length ? ', bonus month' : ''}`}
+                        style={[s.month, { backgroundColor: c.soft, borderColor: r.override ? c.gold : 'transparent' }]}
+                      >
+                        <View style={s.between}>
+                          <View style={[s.row, { gap: 4 }]}>
+                            <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 13 }}>{MON[Number(r.month.slice(5)) - 1]}</Text>
+                            {r.bonuses.length ? <Ionicons name="gift-outline" size={14} color={c.accentText} /> : null}
+                          </View>
+                          {r.override ? <View style={[s.tri, { borderTopColor: c.gold }]} /> : null}
+                        </View>
+                        <Amount value={money(parts.reduce((a, b) => a + b, 0))} fit style={{ fontSize: 14 }} />
+                        <Split parts={parts} funds={funds} height={6} />
+                        <View style={[s.chips, { gap: 4, minHeight: 18 }]}>
+                          {r.override ? <Pill text="Changed" /> : null}
+                          {r.tight ? <Pill text="Tight" warn /> : null}
+                          {r.assumed ? <Pill text="assumed" warn /> : null}
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Each bar splits the month’s savings by fund. Changed marks an override. The gift icon marks a bonus month. * or assumed means assumed raises.</Text>
+              </Card>
             </>
           )}
 
           <Card>
-            <View style={s.between}>
-              <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Months that differ</Text>
-              <Pressable onPress={() => setBulk(true)} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft, minHeight: 36, paddingHorizontal: 14 }]}>
-                <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 13 }}>Change many</Text>
-              </Pressable>
-            </View>
+            <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Months that differ</Text>
             <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>Months you changed from the default order.</Text>
             {data!.overrides.length === 0 ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>None. Every month follows the default.</Text> : null}
             {[...data!.overrides].sort((a, b) => a.month.localeCompare(b.month)).map((o) => {
@@ -313,36 +295,39 @@ export default function Forecast() {
         </>
       ) : null}
 
-      {row && !editing ? <MonthSheet row={row} funds={funds} onClose={() => setSel(null)} onChange={() => setEditing(row.month)} /> : null}
-      {data && editing && rows.find((r) => r.month === editing) ? (
-        <OverrideSheet
-          row={rows.find((r) => r.month === editing)!}
-          funds={monthOrder(data.funds.filter((f) => f.id !== data.budget.salary.input.settings.savingsPlanFundId), editing).map((f) => ({ id: f.id, name: f.name }))}
-          order={(() => {
-            const saved = data.overrides.find((o) => o.month === editing)?.order;
-            return saved ? cleanOrder(saved, monthOrder(data.funds.filter((f) => f.id !== data.budget.salary.input.settings.savingsPlanFundId), editing).map((f) => f.id)) : null;
-          })()}
-          pins={Object.fromEntries(Object.entries(data.overrides.find((o) => o.month === editing)?.pins ?? {}).map(([k, v]) => [k, v as number]))}
-          skips={data.overrides.find((o) => o.month === editing)?.skips ?? []}
-          note={data.notes.get(editing) ?? ''}
-          overflow={data.overrides.find((o) => o.month === editing)?.overflow ?? null}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            toast('Month saved.');
-            setSel(null);
-            void reload();
-          }}
-        />
-      ) : null}
+      {data && row
+        ? (() => {
+            const general = monthOrder(data.funds.filter((f) => f.id !== planId), row.month).map((f) => f.id);
+            const ov = data.overrides.find((o) => o.month === row.month);
+            return (
+              <MonthChangeSheet
+                key={row.month}
+                row={row}
+                funds={general.map((id) => funds.find((f) => f.id === id)!).filter(Boolean)}
+                order={ov?.order ? cleanOrder(ov.order, general) : null}
+                pins={Object.fromEntries(Object.entries(ov?.pins ?? {}).map(([k, v]) => [k, v as number]))}
+                skips={ov?.skips ?? []}
+                note={data.notes.get(row.month) ?? ''}
+                overflow={ov?.overflow ?? null}
+                onClose={() => setSel(null)}
+                onSaved={(message) => {
+                  setSel(null);
+                  toast(message ?? 'Month saved.');
+                  void reload();
+                }}
+              />
+            );
+          })()
+        : null}
       {data && bulk ? (
-        <BulkSheet
-          months={rows.filter((r) => r.year === shownYear).map((r) => r.month)}
-          funds={data.funds.filter((f) => f.id !== data.budget.salary.input.settings.savingsPlanFundId).map((f) => ({ id: f.id, name: f.name }))}
+        <BulkMonthsSheet
+          months={yearRows.map((r) => r.month)}
+          funds={funds.filter((f) => f.id !== planId)}
+          marks={marks}
           onClose={() => setBulk(false)}
-          onSaved={() => {
+          onSaved={(message) => {
             setBulk(false);
-            toast('Months saved.');
+            toast(message ?? 'Months saved.');
             void reload();
           }}
         />
@@ -356,19 +341,14 @@ const s = StyleSheet.create({
   heroLabel: { color: '#bfe9dc', fontSize: 12, letterSpacing: 0.8 },
   h2: { fontSize: 18 },
   heroChip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
-  seg: { flexDirection: 'row', borderRadius: 999, padding: 4 },
-  segBtn: { flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  stack: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: 'rgba(128,128,128,0.2)' },
-  stackSm: { flexDirection: 'row', height: 5, borderRadius: 3, overflow: 'hidden', backgroundColor: 'rgba(128,128,128,0.2)', marginVertical: 3 },
+  sq: { width: 10, height: 10, borderRadius: 2 },
+  pill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  green: { minHeight: 36, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  month: { flexBasis: '30%', flexGrow: 1, borderRadius: 10, borderWidth: 1.5, padding: 8, gap: 2, minHeight: 84 },
-  btn: { minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: { maxHeight: '85%', borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, padding: 16, gap: 12 },
-  grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2 },
+  month: { flexBasis: '30%', flexGrow: 1, borderRadius: 12, borderWidth: 1.5, padding: 10, gap: 6, minHeight: 96 },
+  tri: { width: 0, height: 0, borderLeftWidth: 5, borderRightWidth: 5, borderTopWidth: 8, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
 });

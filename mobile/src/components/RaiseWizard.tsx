@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
+import { Dropdown } from '~/components/Dropdown';
 import { addMonths, type YearMonth } from '@/lib/domain/dates';
 import { money, mulBp, parsePesos, sub } from '@/lib/domain/money';
-import { monthRange } from '@/lib/engine/months';
 import { buildMonthPay } from '@/lib/engine/payslip';
 import type { Allowance, PayCutoff, SalaryEvent } from '@/lib/engine/types';
 import type { RaisePayload } from '@/lib/salary/event-input';
 import type { PlaceableLine } from '@/lib/salary/load';
 import { eventEffect, salaryAt, type SalaryInput } from '@/lib/salary/view';
-import { Chip } from '~/components/ui';
+import { MonthInput } from '~/components/DateInput';
+import { SlideSwitch } from '~/components/SlideSwitch';
 import { Field, Input, Sheet } from '~/components/Sheet';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
@@ -51,7 +53,6 @@ export function RaiseWizard({
   const { hide } = useHide();
   const [step, setStep] = useState(0);
   const [kind, setKind] = useState<RaiseKind>(initialKind ?? 'merit');
-  const months = useMemo(() => (kind === 'allowance' ? monthRange(addMonths(thisMonth, -36), 97) : monthRange(addMonths(thisMonth, 1), 60)), [thisMonth, kind]);
   const [status, setStatus] = useState<'confirmed' | 'expected'>(initialKind === 'allowance' ? 'confirmed' : 'confirmed');
   const [month, setMonth] = useState<YearMonth>(addMonths(thisMonth, 1));
   const [mode, setMode] = useState<'pct' | 'amt'>('pct');
@@ -155,7 +156,7 @@ export function RaiseWizard({
   const canNext = step === 1 ? numbersOk : true;
 
   return (
-    <Sheet title="Raise or promotion" onClose={onClose}>
+    <Sheet title="Raise or promotion" icon="cash-outline" subtitle="Add a raise, allowance or one-off to your pay." onClose={onClose}>
       <View style={s.steps}>
         {STEPS.map((x, i) => (
           <View key={x} style={[s.stepBar, { backgroundColor: i <= step ? c.accent : c.line }]} />
@@ -168,17 +169,10 @@ export function RaiseWizard({
       {step === 0 ? (
         <>
           <Field label="What changed at work?">
-            <View style={s.chips}>
-              {KINDS.map(([v, l]) => (
-                <Chip key={v} label={l} on={kind === v} onPress={() => { setKind(v); if (v !== 'allowance' && month <= thisMonth) setMonth(addMonths(thisMonth, 1)); }} />
-              ))}
-            </View>
+            <SlideSwitch label="What changed at work?" options={KINDS.map(([value, l]) => ({ value, label: l }))} value={kind} onChange={(v) => { setKind(v as RaiseKind); if (v !== 'allowance' && month <= thisMonth) setMonth(addMonths(thisMonth, 1)); }} />
           </Field>
           <Field label="How sure is it?">
-            <View style={s.chips}>
-              <Chip label="It has happened" on={status === 'confirmed'} onPress={() => setStatus('confirmed')} />
-              <Chip label="I am expecting it" on={status === 'expected'} onPress={() => setStatus('expected')} />
-            </View>
+            <SlideSwitch label="How sure is it?" options={[{ value: 'confirmed', label: 'It has happened' }, { value: 'expected', label: 'I am expecting it' }]} value={status} onChange={(v) => setStatus(v as 'confirmed' | 'expected')} />
           </Field>
         </>
       ) : null}
@@ -186,10 +180,7 @@ export function RaiseWizard({
       {step === 1 ? (
         <>
           {kind === 'merit' ? (
-            <View style={s.chips}>
-              <Chip label="A percent" on={mode === 'pct'} onPress={() => setMode('pct')} />
-              <Chip label="A new base" on={mode === 'amt'} onPress={() => setMode('amt')} />
-            </View>
+            <SlideSwitch label="How the raise is given" options={[{ value: 'pct', label: 'A percent' }, { value: 'amt', label: 'A new base' }]} value={mode} onChange={(v) => setMode(v as 'pct' | 'amt')} />
           ) : null}
           {kind === 'merit' && mode === 'pct' ? (
             <Field label="Raise %">
@@ -220,25 +211,15 @@ export function RaiseWizard({
                 <Input value={alAmount} onChangeText={setAlAmount} keyboardType="decimal-pad" />
               </Field>
               <Field label="How often">
-                <View style={s.chips}>
-                  <Chip label="Every month" on={alFreq === 'monthly'} onPress={() => setAlFreq('monthly')} />
-                  <Chip label="Once a year" on={alFreq === 'yearly'} onPress={() => setAlFreq('yearly')} />
-                </View>
+                <SlideSwitch label="How often" options={[{ value: 'monthly', label: 'Every month' }, { value: 'yearly', label: 'Once a year' }]} value={alFreq} onChange={(v) => setAlFreq(v as 'monthly' | 'yearly')} />
               </Field>
               {alFreq === 'yearly' ? (
                 <Field label="Month it lands">
-                  <View style={s.chips}>
-                    {MON.map((m, i) => (
-                      <Chip key={m} label={m} on={alMonth === i + 1} onPress={() => setAlMonth(i + 1)} />
-                    ))}
-                  </View>
+                  <Dropdown showLabel={false} label="Month it lands" value={String(alMonth)} options={MON.map((m, i) => ({ value: String(i + 1), label: m }))} onChange={(v) => setAlMonth(Number(v))} />
                 </Field>
               ) : null}
               <Field label="Lands in the">
-                <View style={s.chips}>
-                  <Chip label="1st cutoff" on={alCutoff === 'first'} onPress={() => setAlCutoff('first')} />
-                  <Chip label="2nd cutoff" on={alCutoff === 'second'} onPress={() => setAlCutoff('second')} />
-                </View>
+                <SlideSwitch label="Lands in the" options={[{ value: 'first', label: '1st cutoff' }, { value: 'second', label: '2nd cutoff' }]} value={alCutoff} onChange={(v) => setAlCutoff(v as PayCutoff)} />
               </Field>
             </>
           ) : null}
@@ -248,16 +229,21 @@ export function RaiseWizard({
             </Field>
           ) : null}
           <Field label={kind === 'allowance' ? 'Started or starts in' : 'Effective month'}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {months.map((m) => (
-                <Chip key={m} label={label(m)} on={month === m} onPress={() => setMonth(m)} />
-              ))}
-            </ScrollView>
+            <MonthInput
+              label={kind === 'allowance' ? 'Started or starts in' : 'Effective month'}
+              value={month}
+              onChange={(v) => {
+                if (!/^\d{4}-\d{2}$/.test(v)) return;
+                // A raise, promotion or one-off starts after this month; only an allowance may have started already.
+                const first = addMonths(thisMonth, 1);
+                setMonth(kind !== 'allowance' && v < first ? first : (v as YearMonth));
+              }}
+            />
           </Field>
           {kind === 'allowance' || kind === 'adjustment' ? (
             <View style={s.between}>
               <Text style={bold}>Payroll taxes it</Text>
-              <Switch value={taxable} onValueChange={setTaxable} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel="Payroll taxes it" />
+              <AppSwitch value={taxable} onValueChange={setTaxable} label="Payroll taxes it" />
             </View>
           ) : null}
         </>
@@ -283,13 +269,8 @@ export function RaiseWizard({
                       <Text style={{ color: c.muted, fontSize: 20 }}>×</Text>
                     </Pressable>
                   </View>
-                  <View style={s.chips}>
-                    <Chip label="₱" on={a.mode === 'amount'} onPress={() => setAllocs((x) => x.map((r, j) => (j === i ? { ...r, mode: 'amount' } : r)))} />
-                    <Chip label="%" on={a.mode === 'percent'} onPress={() => setAllocs((x) => x.map((r, j) => (j === i ? { ...r, mode: 'percent' } : r)))} />
-                    <View style={{ flex: 1, minWidth: 100 }}>
-                      <Input value={a.value} onChangeText={(t) => setAllocs((x) => x.map((r, j) => (j === i ? { ...r, value: t } : r)))} keyboardType="decimal-pad" />
-                    </View>
-                  </View>
+                  <SlideSwitch label={`${line.name} given as`} options={[{ value: 'amount', label: '₱ amount' }, { value: 'percent', label: '% of extra' }]} value={a.mode} onChange={(v) => setAllocs((x) => x.map((r, j) => (j === i ? { ...r, mode: v as Alloc['mode'] } : r)))} />
+                  <Input value={a.value} onChangeText={(t) => setAllocs((x) => x.map((r, j) => (j === i ? { ...r, value: t } : r)))} keyboardType="decimal-pad" accessibilityLabel={`${line.name} amount`} />
                   {a.mode === 'percent' && Number.isFinite(v) ? <Text style={muted}>{peso(mulBp(extra, Math.round(v * 100)), hide)} a month</Text> : null}
                 </View>
               );
@@ -300,11 +281,7 @@ export function RaiseWizard({
             </View>
             {available.length > 0 ? (
               <Field label="Add a budget line">
-                <View style={s.chips}>
-                  {available.map((l) => (
-                    <Chip key={l.id} label={l.name} on={false} onPress={() => setAllocs((x) => [...x, { lineId: l.id, mode: 'amount', value: String(Math.max(0, Math.round(left / 100))) }])} />
-                  ))}
-                </View>
+                <Dropdown<string | null> showLabel={false} label="Add a budget line" placeholder="Pick a line" value={null} options={available.map((l) => ({ value: l.id, label: l.name }))} onChange={(id) => id && setAllocs((x) => [...x, { lineId: id, mode: 'amount', value: String(Math.max(0, Math.round(left / 100))) }])} />
               </Field>
             ) : null}
           </>

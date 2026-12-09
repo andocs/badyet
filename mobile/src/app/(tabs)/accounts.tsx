@@ -1,24 +1,27 @@
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { KIND_LABEL, KIND_ORDER } from '@/lib/accounts/order';
-import { cardView, creditAvailable, creditOwed } from '@/lib/accounts/v13';
-import { money } from '@/lib/domain/money';
+import { creditAvailable, creditOwed } from '@/lib/accounts/v13';
+import { money, sum } from '@/lib/domain/money';
 import { shortDate } from '@/lib/now/format';
 import { manilaDate } from '@/lib/now/summary';
-import { AccountTile, TileSkeleton } from '~/components/AccountTile';
+import { AccountDetailSheet, CardAccountSheet } from '~/components/AccountDetailSheet';
 import { AddAccountSheet, EditAccountSheet, MoveSheet, ReconcileSheet } from '~/components/AccountSheets';
-import { CardBilling, CardSettingsSheet } from '~/components/CardBilling';
+import { AccountTile, TileSkeleton } from '~/components/AccountTile';
+import { CardSettingsSheet } from '~/components/CardBilling';
+import { PressScale } from '~/components/PressScale';
+import { TransferSheet } from '~/components/TransferSheet';
 import { useToast } from '~/components/Toast';
-import { loadCards, type Card as CreditCard } from '@/lib/cards/load';
+import { loadCards } from '@/lib/cards/load';
 import { isoDate } from '@/lib/domain/dates';
 import { todayManila } from '@/lib/plans/validate';
-import { Amount, Body, Card, Label, Notice, Screen } from '~/components/ui';
+import { Amount, Notice, Screen } from '~/components/ui';
 import { loadAccounts, type AccountCard } from '~/lib/accounts';
-import { moveAccount } from '~/lib/accountsWrite';
 import { useHide } from '~/lib/hide';
-import { MASK, peso } from '~/lib/money';
+import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
@@ -38,11 +41,11 @@ function Tile({ a, onPress }: { a: AccountCard; onPress: () => void }) {
   return <AccountTile name={a.name} kind={kindLabel(a)} color={a.color} fund={!!a.fund} balanceText={balance} sub={sub} onPress={onPress} />;
 }
 
-/** The cards of one list, in a group for each kind of account (e-wallets, debit, savings, credit cards, cash). */
+/** The cards of one list, one per row, in a group for each kind of account (e-wallets, debit, credit cards, savings, cash). */
 function Grouped({ list, onOpen }: { list: AccountCard[]; onOpen: (id: string) => void }) {
   const c = useTheme();
   return (
-    <View style={{ gap: 24 }}>
+    <View style={{ gap: 20 }}>
       {KIND_ORDER.map((k) => {
         const inKind = list.filter((a) => a.kind === k);
         if (inKind.length === 0) return null;
@@ -51,7 +54,7 @@ function Grouped({ list, onOpen }: { list: AccountCard[]; onOpen: (id: string) =
             <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 12, letterSpacing: 0.5 }}>
               {(KIND_LABEL[k] ?? k).toUpperCase()} · {inKind.length}
             </Text>
-            <View style={s.grid}>
+            <View style={s.list}>
               {inKind.map((a) => (
                 <Tile key={a.id} a={a} onPress={() => onOpen(a.id)} />
               ))}
@@ -63,113 +66,13 @@ function Grouped({ list, onOpen }: { list: AccountCard[]; onOpen: (id: string) =
   );
 }
 
-/** "The sum that proves it": last confirmed balance, confirmed rows after it, balance now, pending not counted. */
-function Calc({ a }: { a: AccountCard }) {
-  const c = useTheme();
-  const card = cardView(a.kind, a.balance);
-  const row = (key: string, left: string, right: React.ReactNode, bold?: boolean, sub?: string) => (
-    <View key={key} style={s.calcRow}>
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: bold ? c.ink : c.muted, fontFamily: bold ? fonts.bodyBold : fonts.body, fontSize: 14 }}>{left}</Text>
-        {sub ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{sub}</Text> : null}
-      </View>
-      {right}
-    </View>
-  );
-  return (
-    <View style={[s.calc, { backgroundColor: c.soft }]}>
-      {row(
-        'last',
-        `${card.word.last}${a.latest ? ` · ${shortDate(manilaDate(a.latest.asOf))}` : ''}`,
-        <Amount value={card.flip(a.latest?.amount ?? money(0))} style={{ fontSize: 14 }} />,
-      )}
-      {a.after.map((t) =>
-        row(
-          t.id,
-          t.merchant ?? (t.kind === 'transfer' ? 'Transfer' : 'Transaction'),
-          <Amount value={card.flip(money(t.amount))} signed style={{ fontSize: 14 }} />,
-          false,
-          shortDate(manilaDate(t.occurred_at)),
-        ),
-      )}
-      <View style={[s.calcTotal, { borderTopColor: c.line }]}>
-        {row('now', card.word.now, <Amount value={card.flip(a.balance)} style={{ fontSize: 15 }} />, true)}
-      </View>
-      {a.pending.length > 0
-        ? row('pend', 'Pending, not counted yet', <Amount value={card.flip(a.pendingTotal)} signed style={{ fontSize: 14, color: c.gold }} />)
-        : null}
-    </View>
-  );
-}
-
-function Detail({ a, card, onClose, onAction, onMove, moving }: { a: AccountCard; card: CreditCard | null; onClose: () => void; onAction: (kind: 'reconcile' | 'move' | 'edit' | 'card' | 'pay') => void; onMove: (dir: 'earlier' | 'later') => void; moving: boolean }) {
-  const c = useTheme();
-  const { hide } = useHide();
-  const insets = useSafeAreaInsets();
-  const owed = a.kind === 'credit';
-  return (
-    <Modal visible animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close details" />
-      <View style={[s.sheet, { backgroundColor: c.surface, borderColor: c.line, paddingBottom: insets.bottom + 16 }]}>
-        <View style={[s.grab, { backgroundColor: c.line }]} />
-        <ScrollView contentContainerStyle={{ gap: 12 }}>
-          <View style={s.detailHead}>
-            <View style={[s.avatar, { backgroundColor: a.color }]}>
-              <Text style={{ color: '#fff', fontFamily: fonts.display, fontSize: 16 }}>{a.name[0]?.toUpperCase()}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 20 }}>{a.name}</Text>
-              <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>{kindLabel(a)}</Text>
-            </View>
-            <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 20 }}>
-              {hide ? MASK : peso(owed ? creditOwed(a.balance) : a.balance, false)}
-              {owed && !hide ? ' owed' : ''}
-            </Text>
-          </View>
-          <Calc a={a} />
-          {card ? <CardBilling key={card.id} card={card} onEdit={() => onAction('card')} onPay={() => onAction('pay')} /> : null}
-          {a.fund ? (
-            <View style={[s.pill, { backgroundColor: c.tint }]}>
-              <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 13 }}>Linked to {a.fund} fund</Text>
-            </View>
-          ) : null}
-          <View style={s.actions}>
-            <Pressable onPress={() => onAction('reconcile')} accessibilityRole="button" style={[s.close, { flex: 1, backgroundColor: c.accent }]}>
-              <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>Reconcile</Text>
-            </Pressable>
-            <Pressable onPress={() => onAction('move')} accessibilityRole="button" style={[s.close, { flex: 1, backgroundColor: c.soft }]}>
-              <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Move money</Text>
-            </Pressable>
-          </View>
-          <View style={s.actions}>
-            <Pressable onPress={() => onMove('earlier')} disabled={moving} accessibilityRole="button" accessibilityLabel={`Move ${a.name} earlier in the list`} style={[s.close, { flex: 1, backgroundColor: c.soft }]}>
-              <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15, opacity: moving ? 0.5 : 1 }}>{moving ? 'Saving…' : '← Earlier'}</Text>
-            </Pressable>
-            <Pressable onPress={() => onMove('later')} disabled={moving} accessibilityRole="button" accessibilityLabel={`Move ${a.name} later in the list`} style={[s.close, { flex: 1, backgroundColor: c.soft }]}>
-              <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Later →</Text>
-            </Pressable>
-          </View>
-          <Pressable onPress={() => onAction('edit')} accessibilityRole="button" style={[s.close, { backgroundColor: c.soft }]}>
-            <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Edit account</Text>
-          </Pressable>
-          <Pressable onPress={onClose} accessibilityRole="button" style={[s.close, { backgroundColor: c.soft }]}>
-            <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Close</Text>
-          </Pressable>
-        </ScrollView>
-      </View>
-    </Modal>
-  );
-}
-
 export default function Accounts() {
   const c = useTheme();
   const router = useRouter();
   const { data, error, refreshing, reload } = useLoad(() => loadAccounts(supabase));
   const cards = useLoad(() => loadCards(supabase, isoDate(todayManila())));
   const [openId, setOpenId] = useState<string | null>(null);
-  const [moveError, setMoveError] = useState<string | null>(null);
-  const [moving, setMoving] = useState(false);
-  const [sheet, setSheet] = useState<'reconcile' | 'move' | 'edit' | 'card' | 'pay' | 'add' | null>(null);
+  const [sheet, setSheet] = useState<'reconcile' | 'transfer' | 'card' | 'pay' | 'add' | 'edit' | null>(null);
   // A card reminder on Now links here: open that card, or its payment form. `at` makes each tap a new link.
   const link = useLocalSearchParams<{ card?: string; pay?: string; at?: string }>();
   const [followed, setFollowed] = useState<string | undefined>(undefined);
@@ -181,18 +84,6 @@ export default function Accounts() {
   const all = data ? [...data.spending, ...data.funds] : [];
   const open = all.find((a) => a.id === openId) ?? null;
   const card = cards.data?.cards.find((x) => x.id === openId) ?? null;
-  const move = async (dir: 'earlier' | 'later') => {
-    if (!open || moving) return;
-    setMoving(true);
-    try {
-      const r = await moveAccount(supabase, { accountId: open.id, dir });
-      if ('error' in r) setMoveError(r.error);
-      else setMoveError(null);
-      await reload();
-    } finally {
-      setMoving(false);
-    }
-  };
   // The toast comes after the sheet is gone: a native modal draws above it.
   const toast = useToast();
   const done = (message: string) => {
@@ -204,12 +95,23 @@ export default function Accounts() {
   };
 
   return (
-    <Screen title="Accounts" refreshing={refreshing} onRefresh={reload}>
+    <Screen
+      title="Accounts"
+      heroEye
+      refreshing={refreshing}
+      onRefresh={reload}
+      action={
+        data && all.length > 1 ? (
+          <PressScale onPress={() => setSheet('transfer')} accessibilityRole="button" accessibilityLabel="Transfer between accounts" innerStyle={[s.transfer, { backgroundColor: c.accent }]}>
+            <Ionicons name="swap-horizontal-outline" size={16} color={c.onAccent} />
+            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 13 }}>Transfer</Text>
+          </PressScale>
+        ) : undefined
+      }
+    >
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {moveError ? <Notice tone="error">{moveError}</Notice> : null}
-      {moving ? <Notice>Saving order…</Notice> : null}
       {!data && !error ? (
-        <View style={s.grid} accessibilityLabel="Loading accounts" accessibilityRole="progressbar">
+        <View style={s.list} accessibilityLabel="Loading accounts" accessibilityRole="progressbar">
           {[0, 1, 2].map((i) => (
             <TileSkeleton key={i} color={c.soft} />
           ))}
@@ -217,15 +119,7 @@ export default function Accounts() {
       ) : null}
       {data ? (
         <>
-          <Card>
-            <Label>You own</Label>
-            <Amount value={data.total} style={{ fontFamily: fonts.display, fontSize: 32, lineHeight: 38, color: c.ink }} />
-            {data.pendingCount > 0 ? (
-              <Pressable onPress={() => router.push('/inbox')} accessibilityRole="button" style={[s.pill, { backgroundColor: c.soft, alignSelf: 'flex-start' }]}>
-                <Text style={{ color: c.gold, fontFamily: fonts.bodyBold, fontSize: 13 }}>{data.pendingCount} pending in Inbox</Text>
-              </Pressable>
-            ) : null}
-          </Card>
+          <Hero total={data.total} spending={sum(data.spending.filter((a) => a.kind !== 'credit').map((a) => a.balance))} funds={sum(data.funds.map((a) => a.balance))} pending={data.pendingCount} onInbox={() => router.push('/inbox')} />
 
           {data.spending.length > 0 ? (
             <View style={{ gap: 12 }}>
@@ -237,39 +131,70 @@ export default function Accounts() {
           {data.funds.length > 0 ? (
             <View style={{ gap: 12 }}>
               <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 18 }}>Fund accounts</Text>
-              <Body style={{ color: c.muted, fontSize: 13 }}>Linked to a fund, so the fund balance updates itself.</Body>
               <Grouped list={data.funds} onOpen={setOpenId} />
             </View>
           ) : null}
 
           {data.spending.length + data.funds.length === 0 ? <Notice>No accounts yet. Add your first one with the button below.</Notice> : null}
-          <Pressable onPress={() => setSheet('add')} accessibilityRole="button" style={[s.close, { backgroundColor: c.soft }]}>
-            <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>+ Add account</Text>
-          </Pressable>
+          <PressScale onPress={() => setSheet('add')} accessibilityRole="button" innerStyle={[s.add, { backgroundColor: c.accent }]}>
+            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>+ Add account</Text>
+          </PressScale>
         </>
       ) : null}
       {card && sheet === 'card' ? <CardSettingsSheet card={card} onClose={() => setSheet(null)} onSaved={() => done('Card settings saved.')} /> : null}
-      {open && !sheet ? <Detail a={open} card={card} onClose={() => setOpenId(null)} onAction={setSheet} onMove={move} moving={moving} /> : null}
+      {open && !sheet && card && open.kind === 'credit' ? (
+        <CardAccountSheet a={open} card={card} onClose={() => setOpenId(null)} onReconcile={() => setSheet('reconcile')} onEditAccount={() => setSheet('edit')} onEdit={() => setSheet('card')} onPay={() => setSheet('pay')} />
+      ) : null}
+      {open && !sheet && !(card && open.kind === 'credit') ? <AccountDetailSheet a={open} onClose={() => setOpenId(null)} onReconcile={() => setSheet('reconcile')} onEditAccount={() => setSheet('edit')} onSaved={done} /> : null}
+      {open && sheet === 'edit' ? <EditAccountSheet a={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
       {open && sheet === 'reconcile' ? <ReconcileSheet a={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
-      {open && sheet === 'move' ? <MoveSheet accounts={all} from={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
       {open && sheet === 'pay' ? <MoveSheet accounts={all} from={open} to={open.id} onClose={() => setSheet(null)} onSaved={done} /> : null}
-      {open && sheet === 'edit' ?<EditAccountSheet a={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
+      {sheet === 'transfer' ? <TransferSheet accounts={all} onClose={() => setSheet(null)} onSaved={done} /> : null}
       {sheet === 'add' ? <AddAccountSheet onClose={() => setSheet(null)} onSaved={done} /> : null}
     </Screen>
   );
 }
 
+/** What you have right now, with the eye to the right of the amount and a chip each for spending, funds and the Inbox. */
+function Hero({ total, spending, funds, pending, onInbox }: { total: ReturnType<typeof money>; spending: ReturnType<typeof money>; funds: ReturnType<typeof money>; pending: number; onInbox: () => void }) {
+  const c = useTheme();
+  const { hide, toggle } = useHide();
+  const chip = { color: '#e8eef7', fontFamily: fonts.bodyBold, fontSize: 12 } as const;
+  return (
+    <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+      <Text style={{ color: '#bfe9dc', fontFamily: fonts.bodyBold, fontSize: 13 }}>What I have right now</Text>
+      <View style={s.heroTop}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Amount value={total} fit style={{ color: '#ffffff', fontFamily: fonts.display, fontSize: 32, lineHeight: 40 }} />
+        </View>
+        <Pressable onPress={toggle} accessibilityRole="switch" accessibilityState={{ checked: hide }} accessibilityLabel="Hide amounts" hitSlop={8} style={[s.eye, { backgroundColor: hide ? c.accent : 'rgba(255,255,255,0.18)' }]}>
+          <Ionicons name={hide ? 'eye-off-outline' : 'eye-outline'} size={18} color={hide ? c.onAccent : '#fff'} />
+        </Pressable>
+      </View>
+      <View style={s.chips}>
+        <View style={s.chip}>
+          <Text style={chip}>Spending {peso(spending, hide)}</Text>
+        </View>
+        <View style={s.chip}>
+          <Text style={chip}>Funds {peso(funds, hide)}</Text>
+        </View>
+        {pending > 0 ? (
+          <Pressable onPress={onInbox} accessibilityRole="button" style={s.chip}>
+            <Text style={chip}>{pending} pending in Inbox</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </LinearGradient>
+  );
+}
+
 const s = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
-  actions: { flexDirection: 'row', gap: 10 },
-  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: { maxHeight: '85%', borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, padding: 16, gap: 12 },
-  grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2 },
-  detailHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  calc: { borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
-  calcRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 4 },
-  calcTotal: { borderTopWidth: 1, marginTop: 6, paddingTop: 6 },
-  pill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, minHeight: 32, justifyContent: 'center' },
-  close: { minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  list: { gap: 14 },
+  hero: { borderRadius: 14, padding: 16, gap: 4, overflow: 'hidden' },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  eye: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  chip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: 'rgba(255,255,255,0.14)' },
+  transfer: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, borderRadius: 999, paddingHorizontal: 14 },
+  add: { minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
 });

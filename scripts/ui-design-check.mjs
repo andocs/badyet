@@ -2,7 +2,7 @@
 /*
  * Runs the impeccable design checker on every screen of the web app running on MADE-UP data.
  * The checker cannot sign in (and its own browser may not start), so each screen is saved as a file with its styles and scanned.
- *   node scripts/ui-design-check.mjs [out-folder]
+ *   node scripts/ui-design-check.mjs [out-folder]     (THEME=light for the light theme; screenshots go to the folder too)
  */
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -13,6 +13,7 @@ import { SAMPLE_EMAIL, sessionCookie, startSampleServer } from "./sample-server.
 
 const API = 54399, WEB = 3114, origin = `http://localhost:${WEB}`;
 const ROUTES = ["/", "/inbox", "/accounts", "/accounts/10000000-0000-4000-8000-000000000006", "/history", "/budget", "/budget?v=fut", "/pay", "/pay?tab=payslip", "/pay/new", "/pay-checklist", "/installments", "/lending", "/bonuses", "/funds", "/forecast", "/forecast/override", "/rules", "/settings", "/setup", "/login"];
+const THEME = process.env.THEME === "light" ? "light" : "dark";
 const OUT = path.resolve(process.argv[2] ?? path.join(os.tmpdir(), "badyet-design-check"));
 const bin = path.resolve(".claude/skills/impeccable/scripts/impeccable").replaceAll("\\", "/");
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -26,9 +27,11 @@ try {
   for (let i = 0; i < 120 && !(await fetch(`${origin}/login`).then((r) => r.status < 500).catch(() => false)); i += 1) await new Promise((r) => setTimeout(r, 1000));
   const browser = await chromium.launch();
   for (const route of ROUTES) {
-    const context = await browser.newContext({ colorScheme: "dark", viewport: { width: 1280, height: 900 } });
+    const context = await browser.newContext({ colorScheme: THEME, viewport: { width: 1280, height: 900 } });
     if (route !== "/login") await context.addCookies([{ ...sessionCookie(), url: origin }]);
     const page = await context.newPage();
+    // The app keeps its own theme choice (dark unless changed).
+    await page.addInitScript((theme) => localStorage.setItem("theme", theme), THEME);
     await page.goto(origin + route, { waitUntil: "networkidle", timeout: 120_000 });
     const doc = await page.evaluate(async () => {
       let css = "";
@@ -39,6 +42,12 @@ try {
       const attrs = (el) => [...el.attributes].map((a) => `${a.name}="${a.value.replaceAll('"', "&quot;")}"`).join(" ");
       return `<!doctype html><html ${attrs(document.documentElement)}><head><meta charset="utf-8"><title>${document.title}</title><style>${css}</style></head><body ${attrs(document.body)}>${body.innerHTML}</body></html>`;
     });
+    const name = route === "/" ? "now" : route.slice(1).replace(/[^a-z0-9]+/gi, "-");
+    // Pictures for looking over: desktop and phone width.
+    await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(OUT, `${name}-narrow.png`), fullPage: true });
     const file = path.join(OUT, `${route === "/" ? "now" : route.slice(1).replace(/[^a-z0-9]+/gi, "-")}.html`);
     fs.writeFileSync(file, doc);
     files.push({ route, file });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { removeMonthEditsAction, resetTemplates, saveMonthEditsAction, saveTemplates, setAllowance } from "@/app/(v13)/pay/actions";
 import { changedKeys, editKey, monthChanges, strandedEdits, type BuilderLayout } from "@/lib/pay/month-edits";
 import type { YearMonth } from "@/lib/domain/dates";
@@ -14,6 +14,8 @@ import { salaryAt, type SalaryInput } from "@/lib/salary/view";
 import { Money } from "../money";
 import { MonthPicker } from "../pickers";
 import { Pick } from "../pick";
+import { Popover } from "../popover";
+import { SalaryDialog } from "./salary-dialog";
 
 interface Draft {
   key: string;
@@ -33,7 +35,7 @@ const MOVABLE = new Set(["sss", "philhealth", "pagibig", "penboost", "custom"]);
  * The payslip builder: both cutoffs side by side for a month. Edit the layout (split of base and tax, where each deduction sits, your own
  * lines, amounts) and watch the take-home change; save it to apply from that month on. Allowances sit where their own setting says.
  */
-export function PayslipBuilder({ input, paydays, month, months, children }: { input: SalaryInput; paydays: { first: number; second: number }; month: YearMonth; months: { value: YearMonth; label: string }[]; /** Cards shown under the Summary, in the right column. */ children?: React.ReactNode }) {
+export function PayslipBuilder({ input, paydays, month, months, children }: { input: SalaryInput; paydays: { first: number; second: number }; month: YearMonth; months: { value: YearMonth; label: string }[]; /** Cards for the right column (savings plan, other deductions), starting at the top beside the hero. */ children?: React.ReactNode }) {
   const [drafts, setDrafts] = useState<Drafts>(() => fresh(input.templates, month));
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -88,15 +90,6 @@ export function PayslipBuilder({ input, paydays, month, months, children }: { in
   const remove = (cutoff: PayCutoff, key: string) => setDrafts((d) => ({ ...d, [cutoff]: d[cutoff].filter((x) => x.key !== key) }));
   const add = (cutoff: PayCutoff, spec: PayslipLineSpec) => setDrafts((d) => ({ ...d, [cutoff]: [...d[cutoff], { key: `d${counter++}`, spec }] }));
 
-  const shareOf = (cutoff: PayCutoff, source: "base_share" | "income_tax") => drafts[cutoff].find((d) => d.spec.source === source)?.spec.shareBp ?? 5000;
-  const setSplit = (source: "base_share" | "income_tax", firstPct: number) => {
-    const bp = Math.round(Math.min(100, Math.max(0, firstPct)) * 100);
-    setDrafts((d) => ({
-      first: d.first.map((x) => (x.spec.source === source ? { ...x, spec: { ...x.spec, shareBp: bp } } : x)),
-      second: d.second.map((x) => (x.spec.source === source ? { ...x, spec: { ...x.spec, shareBp: 10_000 - bp } } : x)),
-    }));
-  };
-
   const act = (fn: () => Promise<{ ok?: boolean; error?: string }>, done: string) => {
     setError(null);
     setNote(null);
@@ -150,6 +143,8 @@ export function PayslipBuilder({ input, paydays, month, months, children }: { in
 
   const total = (kind: "earning" | "deduction") => money([...pay.first.lines, ...pay.second.lines].filter((l) => l.kind === kind).reduce((s, l) => s + Number(l.amount), 0));
 
+  const monthLabel = months.find((m) => m.value === month)?.label ?? month;
+
   return (
     <div className="v-stack">
       <div className="v-row v-sp v-wrap v-pbhead">
@@ -157,44 +152,24 @@ export function PayslipBuilder({ input, paydays, month, months, children }: { in
           <h2>Payslip builder</h2>
           <div className="v-lbl">Build each cutoff&apos;s payslip once. Regular lines repeat every month; bonuses appear in the month they land.</div>
         </div>
-        <div className="v-row" style={{ gap: 8 }}>
+        <div className="v-row v-wrap" style={{ gap: 10, justifyContent: "flex-end" }}>
           <span className="v-lbl">Month</span>
           <div style={{ minWidth: 150 }}><MonthPicker label="Month" value={month} min={months[0]!.value} max={months[months.length - 1]!.value} onChange={(v) => v && (window.location.search = `?tab=payslip&month=${v}`)} /></div>
+          <button type="button" className="v-btn" onClick={reset} disabled={busy} title="Put every line back to the standard layout">Revert to standard layout</button>
+          <SaveMenu busy={busy} monthLabel={monthLabel} onMonth={saveThisMonth} onFrom={save} />
         </div>
       </div>
 
       <div className="v-pbgrid">
         <div className="v-stack">
-          <section className="v-card v-pbbar" aria-label="Layout">
-            <div className="v-pbtop">
-              <div className="v-pbtot">
-                <div className="v-lbl">Monthly total</div>
-                <div className="v-big v-num" style={{ fontSize: 30, color: "var(--accent-text)" }}><Money value={pay.takeHome} /></div>
-              </div>
-              <div className="v-pbact">
-                <button type="button" className="v-btn v-sm" onClick={reset} disabled={busy}>Standard layout</button>
-                <button type="button" className="v-btn v-sm" onClick={saveThisMonth} disabled={busy}>This month only</button>
-                <button type="button" className="v-btn v-sm v-pri" onClick={save} disabled={busy}>Save from this month on</button>
-              </div>
-            </div>
-            <div className="v-pbgroups">
-              {([["base_share", "Base pay"]] as const).map(([source, name]) => (
-                <div key={source} className="v-pbgrp">
-                  {(["first", "second"] as const).map((c) => {
-                    const ord = c === "first" ? "1st" : "2nd";
-                    return (
-                      <label key={c} className="v-pbf">
-                        <span className="v-sm v-muted">{name} in {ord} cutoff</span>
-                        <span className="v-row" style={{ gap: 6 }}>
-                          <input className="v-lbl-in" style={{ width: 84, textAlign: "right" }} inputMode="decimal" defaultValue={shareOf(c, source) / 100} key={`${source}${c}${shareOf(c, source)}`}
-                            onBlur={(e) => { const n = Number(e.target.value) || 0; setSplit(source, c === "first" ? n : 100 - n); }} aria-label={`Percent of ${name.toLowerCase()} in the ${ord} cutoff`} />
-                          <span className="v-sm v-muted">%</span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              ))}
+          <section className="v-hero" aria-label="Take-home this month">
+            <div className="v-lbl">Take-home pay, {monthLabel}</div>
+            <div className="v-big v-num" style={{ fontSize: 34 }}><Money value={pay.takeHome} /></div>
+            <div className="v-row v-wrap" style={{ gap: 8, marginTop: 6 }}>
+              <span className="v-pill">Total earnings <Money value={total("earning")} /></span>
+              <span className="v-pill">Total deductions <Money value={total("deduction")} /></span>
+              <span className="v-pill">1st cutoff <Money value={pay.first.takeHome} /></span>
+              <span className="v-pill">2nd cutoff <Money value={pay.second.takeHome} /></span>
             </div>
           </section>
           {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
@@ -202,21 +177,9 @@ export function PayslipBuilder({ input, paydays, month, months, children }: { in
           {(["first", "second"] as const).map((c) => (
             <Slip key={c} cutoff={c} slip={pay[c]} payday={paydays[c]} drafts={drafts[c]} salary={salary} onAllowance={changeAllowance} onChange={(k, ch) => update(c, k, ch)} onMove={(k) => move(c, k)} onRemove={(k) => remove(c, k)} onAdd={(spec) => add(c, spec)} onRemoveEdit={(source, label, savedOn) => removeEdit(savedOn ?? c, source, label)} />
           ))}
-        </div>
-        <div className="v-stack v-pbside">
-          <aside className="v-card v-pbsum2" aria-labelledby="pbs">
-            <h2 id="pbs">Summary</h2>
-            <div className="v-ln"><span>Total earnings</span><b className="v-num"><Money value={total("earning")} /></b></div>
-            <div className="v-ln"><span>Total deductions</span><b className="v-num"><Money value={total("deduction")} /></b></div>
-            <div className="v-pbtake"><span className="v-lbl">Take-home pay</span><b className="v-num"><Money value={pay.takeHome} /></b></div>
-            <p className="v-xs v-muted" style={{ margin: 0 }}>&quot;Save from this month on&quot; applies this layout to both cutoffs from this month on. &quot;This month only&quot; saves just the amounts you changed, for this month.</p>
-          </aside>
-          {children}
-        </div>
-      </div>
-
-      <details className="v-card">
-        <summary style={{ cursor: "pointer", fontWeight: 800, fontFamily: "var(--font-display)", fontSize: 18, minHeight: 32 }}>Income tax working</summary>
+          <details className="v-card">
+            <summary style={{ cursor: "pointer", fontWeight: 800, fontFamily: "var(--font-display)", fontSize: 18, minHeight: 32 }}>Income tax working</summary>
+            
         <div style={{ marginTop: 10 }}>
           <p className="v-xs v-muted" style={{ margin: "0 0 8px" }}>Each cutoff is taxed on its own pay: taxable pay (base and taxable allowances, less the SSS, PhilHealth, Pag-IBIG and PenBoost taken in that cutoff) × 24, then the year&apos;s tax ÷ 24.</p>
           {working.map((w) => (
@@ -246,12 +209,48 @@ export function PayslipBuilder({ input, paydays, month, months, children }: { in
           {pay.oneTimeTaxable > 0 ? <p className="v-xs v-muted" style={{ margin: 0 }}>The 2nd cutoff also carries tax on {fmt(pay.oneTimeTaxable)} of one-time taxable pay, at the marginal rate.</p> : null}
           <div className="v-row v-sp v-sm"><span>Withheld this month</span><b><Money value={pay.tax} /></b></div>
         </div>
-      </details>
+
+          </details>
+        </div>
+        <div className="v-stack v-pbside">{children}</div>
+      </div>
     </div>
   );
 }
 
+/** Save as a dropdown: for this month only, or from this month on. */
+function SaveMenu({ busy, monthLabel, onMonth, onFrom }: { busy: boolean; monthLabel: string; onMonth: () => void; onFrom: () => void }) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button ref={anchor} type="button" className="v-btn v-pri" disabled={busy} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>Save changes ▾</button>
+      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} label="Save changes" variant="list">
+        <div className="v-menu" role="menu">
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onMonth(); }}><b>Save for this month only</b><span>Only {monthLabel} changes. Other months keep their layout.</span></button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onFrom(); }}><b>Save from this month on</b><span>Both cutoffs use this layout from {monthLabel} onward.</span></button>
+        </div>
+      </Popover>
+    </>
+  );
+}
+
 const fmt = (m: MoneyValue | number) => `₱${(Number(m) / 100).toLocaleString("en-PH", { maximumFractionDigits: 0 })}`;
+
+/** What a tapped line lets you change: its amount, the cutoff it sits in, or removing it. Built-in lines (basic pay, bonuses, the savings plan) are not tappable. */
+interface Editing {
+  key?: string;
+  allowanceId?: string;
+  label: string;
+  note: string;
+  amount: string | null;
+  canReset: boolean;
+  canMove: boolean;
+  custom: boolean;
+  edited: boolean;
+  editedFrom?: PayCutoff;
+  source: string;
+}
 
 function Slip({ cutoff, slip, payday, drafts, salary, onAllowance, onChange, onMove, onRemove, onAdd, onRemoveEdit }: {
   cutoff: PayCutoff; slip: Payslip; payday: number; drafts: Draft[]; salary: ReturnType<typeof salaryAt>; onAllowance: (id: string, change: { cutoff?: PayCutoff; taxable?: boolean }) => void;
@@ -260,55 +259,58 @@ function Slip({ cutoff, slip, payday, drafts, salary, onAllowance, onChange, onM
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [kind, setKind] = useState<"deduction" | "earning">("deduction");
+  const [editing, setEditing] = useState<Editing | null>(null);
   const name2 = cutoff === "first" ? "1st cutoff" : "2nd cutoff";
-  const other = cutoff === "first" ? "2nd" : "1st";
-  const moveLabel = cutoff === "first" ? "To 2nd →" : "← To 1st";
+
+  const describe = (spec: PayslipLineSpec): string =>
+    spec.source === "base_share" ? `${(spec.shareBp ?? 5000) / 100}% of ${fmt(salary.base)}`
+    : spec.source === "income_tax" ? "on this cutoff's own taxable pay"
+    : spec.source === "custom" ? "your line"
+    : spec.amountOverride != null ? "your own value, not from your salary"
+    : spec.source === "sss" ? `SSS table, regular SS: 5% of salary credit ${fmt(money(Math.min(sssMonthlySalaryCredit(salary.base), SSS_REGULAR_MAX_MSC)))} a month`
+    : spec.source === "penboost" ? `SSS table, MPF: 5% of the ${fmt(money(Math.max(0, sssMonthlySalaryCredit(salary.base) - SSS_REGULAR_MAX_MSC)))} of salary credit above ${fmt(money(SSS_REGULAR_MAX_MSC))} a month`
+    : spec.source === "pagibig" ? "2% of your salary, up to ₱10,000"
+    : spec.source === "philhealth" ? "2.5% of your base pay"
+    : "from your payroll settings";
 
   const row = (i: number) => {
     const line = slip.lines[i]!;
     const d = drafts[i];
-    const sign = line.kind === "deduction" ? "−" : "";
+    // Lines you can change show their amount plain, as the edit box did; fixed deductions keep the minus.
+    const sign = line.kind === "deduction" && !(d && d.spec.source !== "base_share") ? "−" : "";
+    const amountText = (
+      <span className="v-pla"><span className="v-fixedv">{sign}<Money value={line.amount} /></span></span>
+    );
+    const head = (note: React.ReactNode) => (
+      <div className="v-grow v-nm">
+        <b>{line.label}</b>
+        {line.edited ? <small><span className="v-pill v-warn">This month only</span></small> : null}
+        <small>{note}</small>
+      </div>
+    );
     if (d) {
-      // Basic pay is set by its share of the base; every other line, income tax included, can take a typed amount.
-      const fixed = d.spec.source === "base_share";
+      // Basic pay is set by its share of the base; every other line can take a typed amount.
+      if (d.spec.source === "base_share") return <div key={d.key} className="v-plr">{head(describe(d.spec))}{amountText}</div>;
+      const movable = MOVABLE.has(d.spec.source);
+      const custom = d.spec.source === "custom";
       return (
-        <div key={d.key} className="v-plr">
-          <div className="v-grow v-nm"><b>{line.label}</b>
-            {line.edited ? <small><span className="v-pill v-warn">This month only</span> <button type="button" className="v-btn v-sm v-ghost" onClick={() => onRemoveEdit(d.spec.source, d.spec.label, line.editedFrom)}>Remove</button></small> : null}
-            <small>
-              {d.spec.source === "base_share" ? <>{(d.spec.shareBp ?? 5000) / 100}% of <span className="amt">{fmt(salary.base)}</span></> : d.spec.source === "income_tax" ? "on this cutoff's own taxable pay" : d.spec.source === "custom" ? "your line" : d.spec.amountOverride != null ? "your own value, not from your salary" : d.spec.source === "sss" ? `SSS table, regular SS: 5% of salary credit ${fmt(money(Math.min(sssMonthlySalaryCredit(salary.base), SSS_REGULAR_MAX_MSC)))} a month` : d.spec.source === "penboost" ? `SSS table, MPF: 5% of the ${fmt(money(Math.max(0, sssMonthlySalaryCredit(salary.base) - SSS_REGULAR_MAX_MSC)))} of salary credit above ${fmt(money(SSS_REGULAR_MAX_MSC))} a month` : d.spec.source === "pagibig" ? "2% of your salary, up to ₱10,000" : d.spec.source === "philhealth" ? "2.5% of your base pay" : "from your payroll settings"}
-            </small>
-          </div>
-          <div className="v-pla">
-            {fixed ? <span className="v-fixedv">{sign}<Money value={line.amount} /></span> : (
-              <input key={`${d.key}-${line.amount}`} className="v-v" inputMode="decimal" defaultValue={(line.amount / 100).toFixed(2)} aria-label={`${line.label} amount, ${name2}`}
-                onBlur={(e) => {
-                  const t = e.target.value.trim().replace(/^-/, "");
-                  // Clearing the box goes back to the computed amount (custom lines keep theirs).
-                  if (t === "") { if (d.spec.source !== "custom") onChange(d.key, { amountOverride: null }); return; }
-                  const v = parsePesos(t);
-                  if (v !== undefined && v !== line.amount) onChange(d.key, { amountOverride: v });
-                }} />
-            )}
-          </div>
-          <div className="v-acts">
-            {!fixed && d.spec.amountOverride != null && d.spec.source !== "custom" ? <button type="button" className="v-btn v-sm v-ghost v-mv" onClick={() => onChange(d.key, { amountOverride: null })}>Reset</button> : null}
-            {d.spec.source === "custom" ? <button type="button" className="v-iconbtn v-s" onClick={() => onRemove(d.key)} aria-label={`Remove ${line.label}`}>×</button> : null}
-            {MOVABLE.has(d.spec.source) ? <button type="button" className="v-btn v-sm v-mv" onClick={() => onMove(d.key)} aria-label={`Move ${line.label} to the ${other} cutoff`}>{moveLabel}</button> : null}
-          </div>
-        </div>
+        <button key={d.key} type="button" className="v-plr v-plt" onClick={() => setEditing({ key: d.key, label: line.label, note: describe(d.spec), amount: (Math.abs(Number(line.amount)) / 100).toFixed(2), canReset: !custom && d.spec.amountOverride != null, canMove: movable, custom, edited: !!line.edited, editedFrom: line.editedFrom, source: d.spec.source })} aria-label={`Change ${line.label}`}>
+          {head(describe(d.spec))}
+          {amountText}
+          <span className="v-plc" aria-hidden="true">›</span>
+        </button>
       );
     }
-    // Lines the engine adds itself: allowances, savings plan, other deduction, bonuses.
+    // Lines the engine adds itself: allowances, savings plan, other deductions, bonuses.
     const allowance = line.source === "allowance" ? salary.allowances.find((a) => a.allowance.name === line.label && a.allowance.payslipCutoff === cutoff)?.allowance : undefined;
+    const note = allowance ? (allowance.frequency === "yearly" ? "once a year · from Recurring allowances" : "every month · from Recurring allowances") : line.source === "de_minimis" ? "tax-free · from Bonuses" : line.source === "bonus" ? "from Bonuses · its tax is in Income tax" : line.source === "savings_plan" ? "payroll savings plan" : "your payroll setting";
+    if (!allowance) return <div key={`auto-${i}`} className="v-plr">{head(note)}{amountText}</div>;
     return (
-      <div key={`auto-${i}`} className="v-plr">
-        <div className="v-grow v-nm"><b>{line.label}</b>
-          <small>{allowance ? (allowance.frequency === "yearly" ? "once a year · from Recurring allowances" : "every month · from Recurring allowances") : line.source === "de_minimis" ? "tax-free · from Bonuses" : line.source === "bonus" ? "from Bonuses · its tax is in Income tax" : line.source === "savings_plan" ? "payroll savings plan" : "your payroll setting"}</small>
-        </div>
-        <div className="v-pla"><span className="v-fixedv">{sign}<Money value={line.amount} /></span></div>
-        <div className="v-acts">{allowance ? <button type="button" className="v-btn v-sm v-mv" onClick={() => onAllowance(allowance.id, { cutoff: cutoff === "first" ? "second" : "first" })}>{moveLabel}</button> : null}</div>
-      </div>
+      <button key={`auto-${i}`} type="button" className="v-plr v-plt" onClick={() => setEditing({ allowanceId: allowance.id, label: line.label, note, amount: null, canReset: false, canMove: true, custom: false, edited: false, source: "allowance" })} aria-label={`Change ${line.label}`}>
+        {head(note)}
+        {amountText}
+        <span className="v-plc" aria-hidden="true">›</span>
+      </button>
     );
   };
 
@@ -333,10 +335,10 @@ function Slip({ cutoff, slip, payday, drafts, salary, onAllowance, onChange, onM
         {otherDed.length > 0 ? <h3 className="v-pgh">Other deductions</h3> : null}
         {otherDed.map(row)}
         <div className="v-addl2">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="+ Add a line, e.g. Salary loan" aria-label={`New line name, ${name2}`} maxLength={60} />
-          <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="₱ amount" aria-label={`New line amount, ${name2}`} />
+          <label className="v-field"><span className="v-flab">New line</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="+ Add a line, e.g. Salary loan" aria-label={`New line name, ${name2}`} maxLength={60} /></label>
+          <label className="v-field"><span className="v-flab">Amount</span><input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="₱ amount" aria-label={`New line amount, ${name2}`} /></label>
           <span className="v-pickrow"><Pick label="Type" value={kind} options={[{ value: "deduction", label: "Deduction" }, { value: "earning", label: "Earning" }]} onChange={(v) => setKind(v as "deduction" | "earning")} /></span>
-          <button type="button" className="v-btn v-sm v-pri" onClick={() => {
+          <button type="button" className="v-btn v-pri v-addb" onClick={() => {
             const v = parsePesos(amount);
             if (!name.trim() || v === undefined || v <= 0) return;
             onAdd({ kind, label: name.trim(), source: "custom", amountOverride: v });
@@ -344,6 +346,70 @@ function Slip({ cutoff, slip, payday, drafts, salary, onAllowance, onChange, onM
           }}>Add</button>
         </div>
       </div>
+      {editing ? (
+        <LineModal
+          key={editing.key ?? editing.allowanceId}
+          cutoff={cutoff}
+          editing={editing}
+          onClose={() => setEditing(null)}
+          onSave={(next) => {
+            const e = editing;
+            if (e.key && next.amount !== undefined) {
+              const t = next.amount.trim().replace(/^-/, "");
+              if (t === "") { if (!e.custom) onChange(e.key, { amountOverride: null }); }
+              else {
+                const v = parsePesos(t);
+                if (v !== undefined) onChange(e.key, { amountOverride: v });
+              }
+            }
+            if (next.cutoff !== cutoff) {
+              if (e.key) onMove(e.key);
+              else if (e.allowanceId) onAllowance(e.allowanceId, { cutoff: next.cutoff });
+            }
+            setEditing(null);
+          }}
+          onRemove={editing.custom && editing.key ? () => { onRemove(editing.key!); setEditing(null); } : undefined}
+          onRemoveEdit={editing.edited ? () => { onRemoveEdit(editing.source, editing.label, editing.editedFrom); setEditing(null); } : undefined}
+        />
+      ) : null}
     </details>
+  );
+}
+
+/** The centred pop-up for one tapped line: its amount, the cutoff it is paid in, and Remove for your own lines. */
+function LineModal({ cutoff, editing, onClose, onSave, onRemove, onRemoveEdit }: {
+  cutoff: PayCutoff; editing: Editing; onClose: () => void; onSave: (next: { amount?: string; cutoff: PayCutoff }) => void; onRemove?: () => void; onRemoveEdit?: () => void;
+}) {
+  const [amount, setAmount] = useState(editing.amount ?? "");
+  const [where, setWhere] = useState<PayCutoff>(cutoff);
+  return (
+    <SalaryDialog open title={editing.label} sub={editing.note} onClose={onClose}>
+      {editing.amount !== null ? (
+        <label className="v-field">
+          <span className="v-flab">Amount (₱)</span>
+          <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" style={{ textAlign: "right" }} aria-label={`${editing.label} amount`} />
+        </label>
+      ) : (
+        <p className="v-xs v-muted" style={{ margin: 0 }}>The amount comes from Recurring allowances on the Timeline tab. Here you choose which cutoff it is paid in.</p>
+      )}
+      {editing.canReset ? <button type="button" className="v-btn v-sm v-ghost" style={{ alignSelf: "flex-start" }} onClick={() => setAmount("")}>Back to the computed amount</button> : null}
+      {editing.canMove ? (
+        <div className="v-field">
+          <span className="v-flab">Paid in the</span>
+          <div className="v-seg v-fit" role="group" aria-label="Cutoff">
+            <button type="button" aria-pressed={where === "first"} onClick={() => setWhere("first")}>1st cutoff</button>
+            <button type="button" aria-pressed={where === "second"} onClick={() => setWhere("second")}>2nd cutoff</button>
+          </div>
+          <span className="v-xs v-muted">Moving it changes both payslips.</span>
+        </div>
+      ) : null}
+      {editing.edited && onRemoveEdit ? (
+        <div className="v-row" style={{ gap: 8 }}><span className="v-pill v-warn">This month only</span><button type="button" className="v-btn v-sm v-ghost" onClick={onRemoveEdit}>Back to your usual amount</button></div>
+      ) : null}
+      <div className="v-row" style={{ gap: 10 }}>
+        <button type="button" className="v-btn v-pri v-grow" onClick={() => onSave({ amount: editing.amount !== null ? amount : undefined, cutoff: where })}>Save</button>
+        {onRemove ? <button type="button" className="v-btn v-redb" onClick={onRemove}>Remove</button> : null}
+      </div>
+    </SalaryDialog>
   );
 }

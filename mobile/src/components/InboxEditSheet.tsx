@@ -1,6 +1,8 @@
 import * as Crypto from 'expo-crypto';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { useConfirm } from '~/components/Confirm';
+import { Dropdown } from '~/components/Dropdown';
 import { addOtherSide, checkOtherAccount } from '@/lib/capture/other-side';
 import { ensureTransferCategory } from '@/lib/capture/transfer-category';
 import type { IsoDate } from '@/lib/domain/dates';
@@ -36,6 +38,7 @@ import { fonts, useTheme } from '~/lib/theme';
 export function InboxEditSheet({ otherSide = null, t, accounts, categories, lending, refunds, today, onClose, onSaved }: { /** The other half, when this is a transfer the app put together from messages. */ otherSide?: InboxTxn | null; t: InboxTxn; accounts: { id: string; name: string }[]; categories: { id: string; name: string }[]; lending: InboxData['lending']; refunds: InboxData['refunds']; today: IsoDate; onClose: () => void; /** Gets the words for the toast. */ onSaved: (message: string) => void }) {
   const c = useTheme();
   const { hide } = useHide();
+  const ask = useConfirm();
   const cards = useStackAccounts(accounts);
   const when = manilaFields(t.occurredAt);
   const [merchant, setMerchant] = useState(t.who === 'Expense' || /^Transfer (in|out)$/.test(t.who) ? '' : t.who);
@@ -99,38 +102,27 @@ export function InboxEditSheet({ otherSide = null, t, accounts, categories, lend
           ? 'Nobody owes you anything right now.'
           : null;
 
-  const notARefund = () =>
-    Alert.alert('Not a refund?', 'It goes back to To check as money in, and the purchase counts in full again.', [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Not a refund',
-        style: 'destructive',
-        onPress: async () => {
-          setBusy(true);
-          setProblem(null);
-          const r = await undoRefund(supabase, t.id);
-          setBusy(false);
-          if ('error' in r) setProblem(r.error);
-          else onSaved('Not a refund any more. It is in To check.');
-        },
-      },
-    ]);
+  const notARefund = async () => {
+    const ok = await ask({ title: 'Not a refund?', message: 'It goes back to To check as money in, and the purchase counts in full again.', confirmLabel: 'Not a refund', cancelLabel: 'Keep', danger: true });
+    if (!ok) return;
+    setBusy(true);
+    setProblem(null);
+    const r = await undoRefund(supabase, t.id);
+    setBusy(false);
+    if ('error' in r) setProblem(r.error);
+    else onSaved('Not a refund any more. It is in To check.');
+  };
 
-  const splitPair = () =>
-    Alert.alert('Split into two transactions?', 'Use this when these are not one move between your accounts. They go back to To check, and count in your balances again once you confirm them.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Split',
-        onPress: async () => {
-          setBusy(true);
-          setProblem(null);
-          const r = await splitTransfer(supabase, t.id);
-          setBusy(false);
-          if ('error' in r) return setProblem(r.error);
-          onSaved(r.removed ? 'Split. The side the app had added itself is removed; the other is in To check.' : 'Split into two transactions.');
-        },
-      },
-    ]);
+  const splitPair = async () => {
+    const ok = await ask({ title: 'Split into two transactions?', message: 'Use this when these are not one move between your accounts. They go back to To check, and count in your balances again once you confirm them.', confirmLabel: 'Split', cancelLabel: 'Cancel' });
+    if (!ok) return;
+    setBusy(true);
+    setProblem(null);
+    const r = await splitTransfer(supabase, t.id);
+    setBusy(false);
+    if ('error' in r) return setProblem(r.error);
+    onSaved(r.removed ? 'Split. The side the app had added itself is removed; the other is in To check.' : 'Split into two transactions.');
+  };
 
   const canSplit = !!lending && !paired && !link && type === 'spend' && filed === 'normal' && shownDirection === 'out';
   const splitting = canSplit ? bill : null;
@@ -196,7 +188,7 @@ export function InboxEditSheet({ otherSide = null, t, accounts, categories, lend
             : `${total} to ${categoryNames.get(categoryId ?? '') ?? 'no category'}`;
 
   return (
-    <Sheet title="Edit item" onClose={onClose}>
+    <Sheet title="Edit item" icon="create-outline" subtitle="Change what this was" onClose={onClose}>
       <AmountBand value={amount} onChangeText={setAmount} note={t.status === 'pending' ? 'Pending' : 'Confirmed'} />
       {!paired && !isTransfer ? <TypeSwitch value={type} onChange={pickType} /> : null}
       <Field label="Name (who it was with)">
@@ -266,14 +258,12 @@ export function InboxEditSheet({ otherSide = null, t, accounts, categories, lend
         </>
       ) : null}
       {type === 'spend' && filed === 'normal' ? (
-        <Field label="Category">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Chip label="No category" on={categoryId === null} onPress={() => setCategoryId(null)} />
-            {categories.map((k) => (
-              <Chip key={k.id} label={k.name} on={categoryId === k.id} onPress={() => setCategoryId(k.id)} />
-            ))}
-          </View>
-        </Field>
+        <Dropdown
+          label="Category"
+          value={categoryId}
+          options={[{ value: null, label: 'No category' }, ...categories.map((k) => ({ value: k.id, label: k.name }))]}
+          onChange={(v) => setCategoryId(v)}
+        />
       ) : null}
       {canSplit ? (
         <>

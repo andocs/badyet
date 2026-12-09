@@ -1,7 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Text as SvgText } from 'react-native-svg';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { money } from '@/lib/domain/money';
 import { loadLoanAccounts, type LoanAccount } from '@/lib/installments/accounts';
 import { loadInstallments, saveInstallment, deleteInstallment } from '@/lib/installments/save';
@@ -13,33 +12,21 @@ import { Field, Input, Sheet } from '~/components/Sheet';
 import { SlideSwitch } from '~/components/SlideSwitch';
 import { Stepper } from '~/components/Stepper';
 import { useToast } from '~/components/Toast';
-import { Body, Card, Notice, Screen } from '~/components/ui';
+import { useConfirm } from '~/components/Confirm';
+import { DebtCard, DebtHero, DebtSheet, DebtTabs, FilterPills, HeaderAdd, Ring, SheetFooter, StatTiles, TimelineCard } from '~/components/Debts';
+import { Body, Loading, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
 
-const kindText = (kind: string) => (kind === 'loan' ? 'Loan' : 'Card plan');
+const kindText = (kind: string) => (kind === 'loan' ? 'Loan' : 'Card');
 const cutoffText = (cutoff: string) => (cutoff === 'first' ? '1st cutoff' : '2nd cutoff');
 
 function usePeso() {
   const { hide } = useHide();
   return (value: number) => peso(money(value), hide);
-}
-
-function Ring({ percent, color }: { percent: number; color: string }) {
-  const c = useTheme();
-  const around = 2 * Math.PI * 24;
-  return (
-    <View accessible accessibilityRole="image" accessibilityLabel={`${percent} percent paid`}>
-      <Svg width={58} height={58} viewBox="0 0 58 58">
-        <Circle cx={29} cy={29} r={24} fill="none" stroke={c.soft} strokeWidth={7} />
-        {percent > 0 ? <Circle cx={29} cy={29} r={24} fill="none" stroke={color} strokeWidth={7} strokeLinecap="round" strokeDasharray={`${(around * percent) / 100} ${around}`} transform="rotate(-90 29 29)" /> : null}
-        <SvgText x={29} y={34} textAnchor="middle" fill={c.ink} fontFamily={fonts.display} fontSize={13}>{`${percent}%`}</SvgText>
-      </Svg>
-    </View>
-  );
 }
 
 function DetailSheet({ loan, account, today, onClose, onEdit, onDeleted }: { loan: LoanView; account?: LoanAccount; today: string; onClose: () => void; onEdit: () => void; onDeleted: () => void }) {
@@ -58,43 +45,19 @@ function DetailSheet({ loan, account, today, onClose, onEdit, onDeleted }: { loa
     if ('error' in r) setProblem(r.error);
     else onDeleted();
   }
-  const ask = () =>
-    Alert.alert(`Delete ${p.name}?`, 'Its budget line goes with it. Spending already recorded stays.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void remove() },
-    ]);
+  const confirm = useConfirm();
+  const ask = async () => {
+    if (await confirm({ title: `Delete ${p.name}?`, goes: 'Its budget line goes with it.', stays: 'Spending already recorded stays.', confirmLabel: 'Delete', danger: true })) void remove();
+  };
 
   return (
-    <Sheet
+    <DebtSheet
+      lead={<Ring percent={loan.percent} color={loan.color} />}
       title={p.name}
+      subtitle={`${kindText(p.kind)}${p.rate_bp > 0 ? ` · ${p.rate_bp / 100}% a year` : ''} · ${account ? `paid from ${account.name}, ` : ''}${cutoffText(p.cutoff)}`}
       onClose={onClose}
-      footer={
-        <View style={{ gap: 8 }}>
-          {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
-          <View style={s.two}>
-            <Pressable onPress={onEdit} disabled={busy} accessibilityRole="button" style={[s.btn, { flex: 1, backgroundColor: c.accent }]}>
-              <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>Edit loan</Text>
-            </Pressable>
-            <Pressable onPress={ask} disabled={busy} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft, opacity: busy ? 0.6 : 1 }]}>
-              <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>{busy ? 'Deleting…' : 'Delete'}</Text>
-            </Pressable>
-          </View>
-        </View>
-      }>
-      <View style={s.row}>
-        <Ring percent={loan.percent} color={loan.color} />
-        <Text style={[muted, { flex: 1 }]}>
-          {kindText(p.kind)}{p.rate_bp > 0 ? ` · ${p.rate_bp / 100}% a year` : ''} · {account ? `paid from ${account.name}, ` : ''}{cutoffText(p.cutoff)}
-        </Text>
-      </View>
-      <View style={s.two}>
-        {([['PAID', loan.paidAmount], ['LEFT', loan.remainingAmount], ['INTEREST', loan.interest]] as const).map(([label, value]) => (
-          <View key={label} style={[s.stat, { backgroundColor: c.soft }]}>
-            <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 11 }}>{label}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: c.ink, fontFamily: fonts.display, fontSize: 15 }}>{show(value)}</Text>
-          </View>
-        ))}
-      </View>
+      footer={<SheetFooter problem={problem} primary={{ label: 'Edit loan', onPress: onEdit, disabled: busy }} danger={{ label: busy ? 'Deleting…' : 'Delete', onPress: ask, disabled: busy }} />}>
+      <StatTiles items={[{ label: 'Paid', value: loan.paidAmount }, { label: 'Left', value: loan.remainingAmount }, { label: 'Interest', value: loan.interest }]} />
       <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 15 }}>Schedule</Text>
       {scheduleRows(p, today).map((r) => (
         <View key={r.seq} style={s.row}>
@@ -106,7 +69,7 @@ function DetailSheet({ loan, account, today, onClose, onEdit, onDeleted }: { loa
           <Body bold>{show(r.amount)}</Body>
         </View>
       ))}
-    </Sheet>
+    </DebtSheet>
   );
 }
 
@@ -134,6 +97,8 @@ function FormSheet({ start, accounts, today, onClose, onSaved }: { start: LoanDr
   return (
     <Sheet
       title={d.id ? 'Edit loan' : 'New loan'}
+      icon="card-outline"
+      subtitle="A card plan or loan paid in monthly parts"
       onClose={onClose}
       footer={
         <View style={{ gap: 8 }}>
@@ -196,7 +161,6 @@ function FormSheet({ start, accounts, today, onClose, onSaved }: { start: LoanDr
 }
 
 export default function Loans() {
-  const c = useTheme();
   const show = usePeso();
   const toast = useToast();
   const today = todayManila();
@@ -213,7 +177,6 @@ export default function Loans() {
   const shown = filterLoans(list, filter);
   const timeline = payoffTimeline(list, today);
   const detail = list.find((x) => x.plan.id === openId);
-  const muted = { color: c.muted, fontFamily: fonts.body, fontSize: 13 };
   // The toast comes after the sheet is gone: a native modal draws above it.
   const done = (message: string) => {
     setForm(null);
@@ -223,78 +186,36 @@ export default function Loans() {
   };
 
   return (
-    <Screen title="Loans" refreshing={refreshing} onRefresh={reload}>
+    <Screen title="Debts" refreshing={refreshing} onRefresh={reload} heroEye action={<HeaderAdd label="+ Loan" onPress={() => setForm(blankDraft(today))} />}>
+      <DebtTabs current="loans" />
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {!data && !error ? <Notice>Loading…</Notice> : null}
+      {!data && !error ? <Loading shape="loans" /> : null}
       {data?.missing ? <Notice>Loans need a database update first: apply supabase/migrations/20261210000000_installment_plans.sql, then pull down to refresh.</Notice> : null}
       {data && !data.missing ? (
         <>
-          <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-            <Text style={[s.heroLabel, { fontFamily: fonts.bodyBold }]}>STILL TO PAY</Text>
-            <Text style={[s.heroAmount, { fontFamily: fonts.display }]}>{show(totals.owed)}</Text>
-            <View style={s.pills}>
-              {[`${show(totals.monthly)} a month`, totals.debtFree ? `Debt free by ${monthText(totals.debtFree)}` : 'Nothing left to pay', `${show(totals.paid)} paid so far`].map((text) => (
-                <Text key={text} style={[s.pill, { fontFamily: fonts.bodyBold }]}>{text}</Text>
-              ))}
-            </View>
-          </LinearGradient>
+          <DebtHero
+            label="STILL TO PAY"
+            amount={totals.owed}
+            chips={[`${show(totals.monthly)} a month`, totals.debtFree ? `Debt free by ${monthText(totals.debtFree)}` : 'Nothing left to pay', `${show(totals.paid)} paid so far`]}
+          />
 
-          {/* Wide enough for four labels; on a narrow phone it scrolls sideways instead of cutting them off. */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
-            <View style={{ flexGrow: 1, minWidth: 420 }}>
-              <SlideSwitch label="Show" value={filter} onChange={(v) => setFilter(v as LoanFilter)} options={filterOptions(list)} />
-            </View>
-          </ScrollView>
+          <FilterPills options={filterOptions(list).map((o) => ({ value: o.value, label: o.label.replace('Card plans', 'Card') }))} value={filter} onChange={setFilter} />
 
           {data.plans.length === 0 ? <Notice>No loans yet. Add a card plan or a loan and it appears in your budget as its own line.</Notice> : shown.length === 0 ? <Notice>Nothing here.</Notice> : null}
           {shown.map((x) => (
-            <Pressable key={x.plan.id} onPress={() => setOpenId(x.plan.id)} accessibilityRole="button">
-              <Card>
-                <View style={s.row}>
-                  <Ring percent={x.percent} color={x.color} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 15 }}>{x.plan.name}</Text>
-                    <Text style={muted}>{kindText(x.plan.kind)} · {x.paid} of {x.count} paid</Text>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Body bold>{show(x.payment)}</Body>
-                    <Text style={muted}>a month</Text>
-                  </View>
-                </View>
-                <View style={s.between}>
-                  <Text style={{ color: x.nextDue ? c.gold : c.accentText, fontFamily: fonts.bodyBold, fontSize: 13 }}>
-                    {x.nextDue ? `Next ${dayText(x.nextDue, today)}` : `Finished ${monthText(x.endsOn)}`}
-                  </Text>
-                  <Text style={muted}>
-                    <Text style={{ color: c.ink, fontFamily: fonts.bodyBold }}>{show(x.remainingAmount)}</Text> left
-                  </Text>
-                </View>
-              </Card>
-            </Pressable>
+            <DebtCard
+              key={x.plan.id}
+              lead={<Ring percent={x.percent} color={x.color} />}
+              title={x.plan.name}
+              line={`${kindText(x.plan.kind)} · ${x.paid} of ${x.count} paid`}
+              pill={{ text: x.nextDue ? `Next ${dayText(x.nextDue, today)}` : `Finished ${monthText(x.endsOn)}` }}
+              left={{ value: x.payment, label: 'a month' }}
+              right={{ value: x.remainingAmount, label: 'left' }}
+              onPress={() => setOpenId(x.plan.id)}
+            />
           ))}
 
-          {timeline ? (
-            <Card>
-              <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 15 }}>When each one ends</Text>
-              {timeline.rows.map((r) => (
-                <View key={r.id} style={s.row}>
-                  <Text numberOfLines={1} style={{ width: 72, color: c.ink, fontFamily: fonts.bodyBold, fontSize: 13 }}>{r.name}</Text>
-                  <View style={[s.track, { backgroundColor: c.soft }]}>
-                    <View style={{ width: `${r.fraction * 100}%`, height: '100%', borderRadius: 5, backgroundColor: r.color }} />
-                  </View>
-                  <Text style={muted}>{monthText(r.endsOn)}</Text>
-                </View>
-              ))}
-              <View style={s.between}>
-                <Text style={muted}>Today</Text>
-                <Text style={muted}>{timeline.endYear}</Text>
-              </View>
-            </Card>
-          ) : null}
-
-          <Pressable onPress={() => setForm(blankDraft(today))} accessibilityRole="button" style={[s.btn, { backgroundColor: c.accent }]}>
-            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>+ Add a loan</Text>
-          </Pressable>
+          {timeline ? <TimelineCard title="When each one ends" rows={timeline.rows.map((r) => ({ id: r.id, name: r.name, fraction: r.fraction, color: r.color, when: monthText(r.endsOn) }))} footer={['Today', String(timeline.endYear)]} /> : null}
         </>
       ) : null}
       {data && form ? <FormSheet start={form} accounts={data.accounts} today={today} onClose={() => setForm(null)} onSaved={() => done('Loan saved.')} /> : null}
