@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-88: merged, website published, phone update sent
-- **Gate:** none
-- **Next action:** Phone mockups for bringing the rev-86 designs into the Android app (from docs/ui/inventory/android), then approval
+- **Active slice / milestone:** rev-89 UI check + phone mockups: waiting for picks
+- **Gate:** waiting
+- **Next action:** User picks looks in docs/mockups/phone-r1/index.html, then build the phone changes and the website fixes
 - **User to-do now:** Close the phone app fully and reopen it twice; check amounts hide as bullets
 
 ## 3. Execution log
@@ -63,6 +63,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-09 09:37 | rev-86/87 | Merged to main and pushed on the user's yes; Vercel deployment succeeded; revision branches deleted (local and remote) | a77d934
 - 2026-12-09 11:10 | rev-88 | Android app screenshotted in an emulator on made-up data (scripts/mobile-inventory.mjs, docs/ui/inventory/android). Hidden amounts now bullets (web and phone); web History pie total, bar totals and Now chart scale were readable while hidden, fixed. docs/mockups ignored. tsc, lint, 864 + 206 tests, build pass | -
 - 2026-12-09 11:13 | rev-88 | Merged to main on the user's yes; Vercel succeeded; phone OTA sent to preview, update group f531b38a (bundle checked: real server, nothing from the made-up setup) | 8c630b2
+- 2026-12-09 12:25 | rev-89 | Whole-app UI check: web dark and light (0 real design findings; setup-wizard labels cut off, two stale sentences about the phone app), Android at Galaxy Z Fold 3 cover size (5 squeezed layouts). Phone mockups made (13 topics, docs/mockups/phone-r1, local only). Capture waits for loading instead of fixed waits (screens 15 min to 5). rev-88 branch deleted | -
 
 ## 4. Open questions
 
@@ -104,7 +105,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | Scope | Haiku in | Haiku cached | Haiku out | Sonnet in | Sonnet cached | Sonnet out | Note |
 |---|---|---|---|---|---|---|---|
-| **Cumulative** | 7,417,328 | 32,121,962 | 1,101,919 | 21,778,502 | 1,522,812,159 | 6,361,503 |  |
+| **Cumulative** | 7,417,328 | 32,121,962 | 1,101,919 | 22,447,891 | 1,545,677,167 | 6,413,312 |  |
 | Phase 1 | 201,838 | 781,627 | 50,905 | 240,574 | 12,654,069 | 153,100 |  |
 | Slice 1 | 54,226 | 136,487 | 9,514 | 132,077 | 4,369,183 | 91,339 |  |
 | Slice 2 | 55,864 | 189,586 | 13,266 | 102,274 | 7,005,198 | 61,113 |  |
@@ -209,6 +210,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | rev-86 | 76,972 | 905,610 | 14,603 | 259,281 | 10,081,383 | 75,715 |  |
 | rev-87 | 13,539 | 34,758 | 1,183 | 46,128 | 6,690,725 | 16,875 |  |
 | rev-88 | 25,808 | 42,886 | 2,535 | 133,211 | 29,022,096 | 43,439 |  |
+| rev-89 | 0 | 0 | 0 | 659,847 | 18,274,041 | 43,943 |  |
 
 <!-- END SUMMARY -->
 
