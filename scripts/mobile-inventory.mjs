@@ -5,7 +5,7 @@
  *
  * Needs once: an emulator named badyet_sample, and a debug build (mobile/android: gradlew assembleDebug). On Windows add
  * `-DCMAKE_MAKE_PROGRAM=<ninja 1.12 or newer>` to externalNativeBuild.cmake.arguments in android/app/build.gradle (long paths).
- *   node scripts/mobile-inventory.mjs [route ...]     (--keep leaves the emulator running; MSYS_NO_PATHCONV=1 in Git Bash)
+ *   node scripts/mobile-inventory.mjs [route ...]     (DEVICE=cover|open, THEME=light; --sheets for pop-ups, --keep leaves the emulator running; MSYS_NO_PATHCONV=1 in Git Bash)
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -17,7 +17,17 @@ const ADB = path.join(SDK, "platform-tools", "adb.exe");
 const EMULATOR = path.join(SDK, "emulator", "emulator.exe");
 const MOBILE = path.resolve("mobile");
 const APK = path.join(MOBILE, "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
-const OUT = path.resolve("docs/ui/inventory/android");
+// The owner's phone, a Galaxy Z Fold 3: the narrow cover screen and the unfolded main screen.
+const DEVICE = { cover: "832x2268", open: "1768x2208" }[process.env.DEVICE ?? "cover"];
+if (!DEVICE) throw new Error("DEVICE is cover or open");
+const OUT = path.resolve(process.env.OUT ?? `docs/ui/inventory/android/${process.env.DEVICE ?? "cover"}`);
+const NIGHT = process.env.THEME === "light" ? "no" : "yes";
+// Pop-ups and second views: what to open, then what to tap (the text shown on the button).
+const SHEETS = [
+  ["account", "/accounts", "Pocket"], ["budget-line", "/plan/budget", "Groceries"], ["budget-new-plan", "/plan/budget", "+ New plan"], ["inbox-all", "/inbox", "All activity"],
+  ["inbox-edit", "/inbox", "Edit"], ["lend-money", "/plan/lending", "+ Lend money"], ["loan", "/plan/installments", "Car"], ["new-fund", "/plan/funds", "+ New fund"],
+  ["forecast-years", "/plan/forecast", "Year by year"], ["new-rule", "/rules", "+ New rule"], ["paydays", "/settings", "10th and 25th"], ["bonus-edit", "/plan/bonuses", "Edit"],
+];
 const PKG = "com.docoats.badyet";
 const API = 54399, METRO = 8081;
 const ALL = ["/", "/inbox", "/add", "/accounts", "/more", "/plan/budget", "/plan/history", "/plan/salary", "/plan/checklist", "/plan/installments", "/plan/lending", "/plan/bonuses", "/plan/funds", "/plan/forecast", "/settings", "/rules"];
@@ -29,6 +39,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const adb = (...args) => execFileSync(ADB, args, { encoding: "utf8", maxBuffer: 50e6, timeout: 180_000, stdio: ["ignore", "pipe", "pipe"] });
 const screen = () => execFileSync(ADB, ["exec-out", "screencap", "-p"], { maxBuffer: 50e6 });
 const open = (url) => adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", `'${url}'`, PKG);
+/** Waits until the screen has stopped loading: the server quiet for 2 seconds and two pictures one second apart the same. */
+async function settled(max = 60_000) {
+  const until = Date.now() + max;
+  await sleep(1500);
+  let before = null;
+  while (Date.now() < until) {
+    const quiet = Date.now() - lastAsk > 2000;
+    const now = screen();
+    if (quiet && before && now.equals(before)) return;
+    before = now;
+    await sleep(1000);
+  }
+}
 /** Taps the middle of the element that shows this text, if it is on screen. */
 function tap(text) {
   adb("shell", "uiautomator", "dump", "/sdcard/ui.xml");
@@ -42,6 +65,9 @@ function tap(text) {
 if (!fs.existsSync(APK)) throw new Error(`no debug build at ${APK}`);
 
 const server = await startSampleServer(API);
+// When did the app last ask the server for something? A screen is done loading once it has gone quiet.
+let lastAsk = Date.now();
+server.on("request", () => { lastAsk = Date.now(); });
 const { access_token, refresh_token } = JSON.parse(Buffer.from(sessionCookie().value.slice("base64-".length), "base64url"));
 // These win over mobile/.env, so the app can only reach the sample server (10.0.2.2 is this PC, seen from the emulator).
 const env = {
@@ -83,7 +109,9 @@ try {
     await sleep(2000);
   }
   console.log("emulator ready");
-  adb("shell", "cmd", "uimode", "night", "yes");
+  adb("shell", "cmd", "uimode", "night", NIGHT);
+  adb("shell", "wm", "size", DEVICE);
+  adb("shell", "wm", "density", "420");
   adb("shell", "settings", "put", "global", "window_animation_scale", "0");
   adb("shell", "settings", "put", "global", "transition_animation_scale", "0");
   adb("shell", "settings", "put", "global", "animator_duration_scale", "0");
@@ -96,27 +124,33 @@ try {
   open(`badyet://expo-development-client/?url=${encodeURIComponent(`http://localhost:${METRO}`)}`);
   await sleep(45_000);
   fs.mkdirSync(OUT, { recursive: true });
+  const showAmounts = async () => {
+    open("badyet:///settings");
+    await settled();
+    if (tap("Amounts hidden: tap to show")) await sleep(1500);
+  };
+  await showAmounts();
   // The card reminder pops up once a day: photograph it, then put it off.
   if (tap("Remind me tomorrow")) await sleep(1500);
 
   const { height, width } = (() => {
-    const m = /(\d+)x(\d+)/.exec(adb("shell", "wm", "size"));
+    const m = /(\d+)x(\d+)/.exec(DEVICE);
     return { width: Number(m[1]), height: Number(m[2]) };
   })();
-  for (const route of routes) {
+  for (const route of process.argv.includes("--sheets") && !only.length ? [] : routes) {
     // "More" is not a page: its tab opens a sheet over whatever is showing.
     if (route === "/more") {
       open("badyet:///");
-      await sleep(22_000);
-      adb("shell", "input", "tap", String(Math.round(width * 0.9)), String(Math.round(height * 0.947)));
-      await sleep(3000);
+      await settled();
+      adb("shell", "input", "tap", String(Math.round(width * 0.9)), String(height - 124));
+      await settled(10_000);
       fs.writeFileSync(path.join(OUT, "more.png"), screen());
       adb("shell", "input", "keyevent", "KEYCODE_BACK");
       console.log(route);
       continue;
     }
     open(`badyet://${route === "/" ? "/" : route}`);
-    await sleep(22_000); // the emulator is slow: a first load can take this long
+    await settled();
     const name = route === "/" ? "now" : route.slice(1).replace(/\//g, "-");
     // A long screen is photographed in steps: scroll until nothing moves.
     let before = null;
@@ -130,15 +164,27 @@ try {
     }
     console.log(route);
   }
+  if (process.argv.includes("--sheets")) {
+    for (const [name, route, text] of SHEETS) {
+      open(`badyet://${route}`);
+      await settled();
+      if (!tap(text)) { console.log(`${name}: "${text}" not found`); continue; }
+      await settled();
+      fs.writeFileSync(path.join(OUT, `sheet-${name}.png`), screen());
+      adb("shell", "input", "keyevent", "KEYCODE_BACK");
+      await sleep(1500);
+      console.log(`sheet-${name}`);
+    }
+  }
   // With amounts hidden (the eye at the top right), on the two screens with charts.
-  if (!only.length || process.argv.includes("--hidden")) {
+  if ((!only.length && !process.argv.includes("--sheets")) || process.argv.includes("--hidden")) {
     const swipe = (from, to) => adb("shell", "input", "swipe", String(width / 2), String(Math.round(height * from)), String(width / 2), String(Math.round(height * to)), "200");
     const top = async () => { for (let i = 0; i < 6; i += 1) swipe(0.3, 0.85); await sleep(1500); };
-    const eye = () => adb("shell", "input", "tap", String(Math.round(width * 0.922)), String(Math.round(height * 0.0585)));
+    const eye = () => adb("shell", "input", "tap", String(width - 84), "137");
     let hidden = false;
     for (const [route, name] of [["/plan/history", "plan-history-hidden"], ["/", "now-hidden"]]) {
       open(`badyet://${route}`);
-      await sleep(22_000);
+      await settled();
       await top();
       if (!hidden) eye();
       hidden = true;
@@ -146,7 +192,7 @@ try {
       fs.writeFileSync(path.join(OUT, `${name}.png`), screen());
       console.log(name);
     }
-    eye(); // show amounts again
+    await showAmounts(); // leave amounts showing
   }
 } finally {
   if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(metro.pid), "/t", "/f"]);
