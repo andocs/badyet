@@ -1,6 +1,9 @@
 import { changedKeys, editKey, monthChanges, removeMonthEdits, saveMonthEdits, strandedEdits, type BuilderLayout } from '@/lib/pay/month-edits';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
+import { useConfirm } from '~/components/Confirm';
+import { Dropdown } from '~/components/Dropdown';
 import type { YearMonth } from '@/lib/domain/dates';
 import { formatPesos, money, parsePesos, type Money } from '@/lib/domain/money';
 import { monthRange } from '@/lib/engine/months';
@@ -35,8 +38,14 @@ function useRun(onSaved: () => void) {
   return { problem, busy, run };
 }
 
-const ask = (title: string, message: string, onYes: () => void) =>
-  Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: onYes }]);
+function useAsk() {
+  const confirm = useConfirm();
+  return (title: string, message: string, onYes: () => void) => {
+    void confirm({ title, message, confirmLabel: title.startsWith('Reset') ? 'Reset' : 'Remove', danger: true }).then((ok) => {
+      if (ok) onYes();
+    });
+  };
+}
 
 function Button({ label: text, onPress, tone = 'soft' }: { label: string; onPress: () => void; tone?: 'soft' | 'accent' | 'danger' }) {
   const c = useTheme();
@@ -54,6 +63,7 @@ export function EventSheet({ e, delta, onClose, onSaved }: { e: SalaryEvent; del
   const c = useTheme();
   const { hide } = useHide();
   const { problem, busy, run } = useRun(onSaved);
+  const ask = useAsk();
   const what =
     e.kind === 'merit' && e.pctBp != null
       ? `+${e.pctBp / 100}%${e.newBase != null ? `, base ${peso(e.newBase, hide)}` : ''}`
@@ -63,7 +73,7 @@ export function EventSheet({ e, delta, onClose, onSaved }: { e: SalaryEvent; del
           ? `${peso(e.oneOffAmount, hide)} once${e.oneOffTaxable ? ', taxed' : ''}`
           : '';
   return (
-    <Sheet title={`${KIND[e.kind] ?? e.kind} · ${label(e.effectiveMonth)}`} onClose={onClose}>
+    <Sheet title={`${KIND[e.kind] ?? e.kind} · ${label(e.effectiveMonth)}`} icon="cash-outline" subtitle="A change to your pay." onClose={onClose}>
       {what ? <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{what}</Text> : null}
       {delta !== null ? <Text style={{ color: delta >= 0 ? c.accentText : c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>{peso(money(delta), hide)} a month</Text> : null}
       {e.status === 'expected' ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>Expected, not confirmed yet.</Text> : null}
@@ -84,8 +94,9 @@ export function AllowanceSheet({ a, onClose, onSaved }: { a: Allowance; onClose:
   const [cutoff, setCutoff] = useState<PayCutoff>(a.payslipCutoff);
   const [taxable, setTaxable] = useState(a.taxable);
   const { problem, busy, run } = useRun(onSaved);
+  const ask = useAsk();
   return (
-    <Sheet title={a.name} onClose={onClose}>
+    <Sheet title={a.name} icon="cash-outline" subtitle="Which payslip it lands on, and tax." onClose={onClose}>
       <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>
         {peso(a.amount, hide)} · {a.frequency === 'monthly' ? 'every month' : `once a year, in ${MON[(a.payMonth ?? 1) - 1]}`} · from {label(a.startsOn)}
         {a.endsOn ? ` to ${label(a.endsOn)}` : ''}
@@ -98,7 +109,7 @@ export function AllowanceSheet({ a, onClose, onSaved }: { a: Allowance; onClose:
       </Field>
       <View style={s.between}>
         <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Payroll taxes it</Text>
-        <Switch value={taxable} onValueChange={setTaxable} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel="Payroll taxes it" />
+        <AppSwitch value={taxable} onValueChange={setTaxable} label="Payroll taxes it" />
       </View>
       <SheetActions onClose={onClose} onSave={() => run(() => setAllowance(supabase, a.id, { cutoff, taxable }))} busy={busy} problem={problem} />
       <Button label="Remove allowance" tone="danger" onPress={() => ask(`Remove ${a.name}?`, 'It stops adding to your pay.', () => run(() => deleteAllowance(supabase, a.id)))} />
@@ -114,10 +125,10 @@ export function ProjectedSheet({ on: onIn, pctBp, month: monthIn, onClose, onSav
   const [month, setMonth] = useState(monthIn);
   const { problem, busy, run } = useRun(onSaved);
   return (
-    <Sheet title="Projected raises" onClose={onClose}>
+    <Sheet title="Projected raises" icon="cash-outline" subtitle="Plan for a yearly raise." onClose={onClose}>
       <View style={s.between}>
         <Text style={{ color: c.ink, fontFamily: fonts.body, fontSize: 15, flex: 1 }}>Assume a raise every year</Text>
-        <Switch value={on} onValueChange={setOn} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel="Assume a raise every year" />
+        <AppSwitch value={on} onValueChange={setOn} label="Assume a raise every year" />
       </View>
       {on ? (
         <>
@@ -125,11 +136,7 @@ export function ProjectedSheet({ on: onIn, pctBp, month: monthIn, onClose, onSav
             <Input value={pct} onChangeText={setPct} keyboardType="decimal-pad" placeholder="5" />
           </Field>
           <Field label="Month it lands">
-            <View style={s.chips}>
-              {MON.map((m, i) => (
-                <Chip key={m} label={m} on={month === i + 1} onPress={() => setMonth(i + 1)} />
-              ))}
-            </View>
+            <Dropdown showLabel={false} label="Month it lands" value={String(month)} options={MON.map((m, i) => ({ value: String(i + 1), label: m }))} onChange={(v) => setMonth(Number(v))} />
           </Field>
         </>
       ) : null}
@@ -198,6 +205,7 @@ export function PayslipSheet({ input, thisMonth, onClose, onSaved }: { input: Sa
   const [newKind, setNewKind] = useState<'earning' | 'deduction'>('deduction');
   const [newCutoff, setNewCutoff] = useState<PayCutoff>('second');
   const { problem, busy, run } = useRun(onSaved);
+  const ask = useAsk();
 
   const pick = (m: YearMonth) => {
     setMonth(m);
@@ -236,7 +244,7 @@ export function PayslipSheet({ input, thisMonth, onClose, onSaved }: { input: Sa
   const lines = (cutoff: PayCutoff) => drafts[cutoff].map((d) => ({ kind: d.spec.kind, label: d.spec.label, source: d.spec.source, shareBp: d.spec.shareBp ?? null, amountOverride: d.spec.amountOverride ?? null }));
 
   return (
-    <Sheet title="Payslip layout" onClose={onClose}>
+    <Sheet title="Payslip layout" icon="cash-outline" subtitle="What each payslip shows, from a month on." onClose={onClose}>
       <Field label="From this month on">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {months.map((m) => (

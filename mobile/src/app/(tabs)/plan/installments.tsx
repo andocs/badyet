@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 import { money } from '@/lib/domain/money';
 import { loadLoanAccounts, type LoanAccount } from '@/lib/installments/accounts';
@@ -14,7 +14,8 @@ import { SlideSwitch } from '~/components/SlideSwitch';
 import { Stepper } from '~/components/Stepper';
 import { useToast } from '~/components/Toast';
 import { SectionTabs } from '~/components/SectionTabs';
-import { Body, Card, Chip, Notice, Screen } from '~/components/ui';
+import { useConfirm } from '~/components/Confirm';
+import { Body, Card, Chip, Loading, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
@@ -63,15 +64,16 @@ function DetailSheet({ loan, account, today, onClose, onEdit, onDeleted }: { loa
     if ('error' in r) setProblem(r.error);
     else onDeleted();
   }
-  const ask = () =>
-    Alert.alert(`Delete ${p.name}?`, 'Its budget line goes with it. Spending already recorded stays.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void remove() },
-    ]);
+  const confirm = useConfirm();
+  const ask = async () => {
+    if (await confirm({ title: `Delete ${p.name}?`, goes: 'Its budget line goes with it.', stays: 'Spending already recorded stays.', confirmLabel: 'Delete', danger: true })) void remove();
+  };
 
   return (
     <Sheet
       title={p.name}
+      icon="card-outline"
+      subtitle={`${kindText(p.kind)} · ${cutoffText(p.cutoff)}`}
       onClose={onClose}
       footer={
         <View style={{ gap: 8 }}>
@@ -139,6 +141,8 @@ function FormSheet({ start, accounts, today, onClose, onSaved }: { start: LoanDr
   return (
     <Sheet
       title={d.id ? 'Edit loan' : 'New loan'}
+      icon="card-outline"
+      subtitle="A card plan or loan paid in monthly parts"
       onClose={onClose}
       footer={
         <View style={{ gap: 8 }}>
@@ -231,7 +235,7 @@ export default function Loans() {
     <Screen title="Debts" refreshing={refreshing} onRefresh={reload}>
       <SectionTabs current={0} tabs={[{ label: 'Loans', href: '/plan/installments' }, { label: 'Lending', href: '/plan/lending' }]} />
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {!data && !error ? <Notice>Loading…</Notice> : null}
+      {!data && !error ? <Loading shape="loans" /> : null}
       {data?.missing ? <Notice>Loans need a database update first: apply supabase/migrations/20261210000000_installment_plans.sql, then pull down to refresh.</Notice> : null}
       {data && !data.missing ? (
         <>

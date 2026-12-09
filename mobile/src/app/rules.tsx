@@ -4,7 +4,8 @@ import { formatPesos, money } from '@/lib/domain/money';
 import { setSourceRemoved } from '@/lib/capture/source-write';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
 import { SOURCE_INFO, type CaptureRule, type SourceConfig, type SourceKey, isUnusedSlot } from '@/lib/capture/sources';
 import { Body, Card, Chip, Label, Notice, Screen } from '~/components/ui';
 import { RuleEditor } from '~/components/RuleEditor';
@@ -156,7 +157,7 @@ export default function Rules() {
                         <View style={{ flex: 1 }}>
                           <Body bold>{cfg.label}</Body>
                         </View>
-                        <Switch value={cfg.enabled} onValueChange={(on) => void toggleSource(cfg, on)} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel={`${cfg.label} on or off`} />
+                        <AppSwitch value={cfg.enabled} onValueChange={(on) => void toggleSource(cfg, on)} label={`${cfg.label} on or off`} />
                       </View>
                       {mine.map((r) => row(r, false))}
                       <Pressable onPress={() => setEditingSource(source)} accessibilityRole="button" accessibilityLabel={`Edit everything else from ${cfg.label}`} style={[s.item, { borderColor: c.line, borderStyle: 'dashed' }]}>
@@ -228,7 +229,7 @@ export default function Rules() {
                 <Body bold>Check Gmail when Gmail notifies</Body>
                 <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>When the Gmail app shows a notification, read your new bank emails right away. The notification itself is never read.</Text>
               </View>
-              <Switch value={data.gmailAlert} onValueChange={(on) => void toggleGmailAlert(on)} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel="Check Gmail when Gmail notifies" />
+              <AppSwitch value={data.gmailAlert} onValueChange={(on) => void toggleGmailAlert(on)} label="Check Gmail when Gmail notifies" />
             </View>
           </Card>
 

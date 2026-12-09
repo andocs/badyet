@@ -1,7 +1,9 @@
 import { randomUUID } from 'expo-crypto';
 import { useNetworkState } from 'expo-network';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useConfirm } from '~/components/Confirm';
+import { Dropdown } from '~/components/Dropdown';
 import { isoDate } from '@/lib/domain/dates';
 import { money, parsePesos } from '@/lib/domain/money';
 import { splitBill, type SplitRow } from '@/lib/lending/split';
@@ -16,7 +18,7 @@ import { PaybackPanel, RefundPanel, TransferPanel } from '~/components/QuickMove
 import { Field, Input } from '~/components/Sheet';
 import { splitLine, Splitter } from '~/components/Splitter';
 import { useToast } from '~/components/Toast';
-import { Amount, Body, Card, Chip, Label, Loading, Notice, Screen } from '~/components/ui';
+import { Amount, Body, Card, Label, Loading, Notice, Screen } from '~/components/ui';
 import { buildExpense } from '~/lib/expense';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
@@ -32,6 +34,7 @@ export default function QuickAdd() {
   const c = useTheme();
   const { hide } = useHide();
   const toast = useToast();
+  const ask = useConfirm();
   const { data, error, refreshing, reload } = useLoad(() => loadPickers(supabase));
   const { queued, syncing, syncNow, refresh, remove } = useSync();
   const net = useNetworkState();
@@ -102,21 +105,20 @@ export default function QuickAdd() {
     }
   }, [amount, merchant, account, categoryId, split, syncNow, refresh, toast]);
 
-  const discard = (id: string) =>
-    Alert.alert('Delete this expense?', 'It was never sent, so it is gone for good.', [
-      { text: 'Keep', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void remove(id) },
-    ]);
+  const discard = async (id: string) => {
+    const ok = await ask({ title: 'Delete this expense?', message: 'It was never sent, so it is gone for good.', confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true });
+    if (ok) void remove(id);
+  };
 
   const saved = (message: string) => {
     clear();
     toast(message);
   };
   const common = { amount, accounts: cards, offline, onSaved: saved };
-  const note = type === 'spend' ? (accountName ? `Comes out of ${accountName}` : 'Pick an account') : type === 'transfer' ? 'Moves between your accounts' : type === 'refund' ? 'Money coming back' : 'Money paid back to you';
+  const note = type === 'spend' ? (accountName ? `Dated now · Comes out of ${accountName}` : 'Dated now · Pick an account') : type === 'transfer' ? 'Dated now · Moves between your accounts' : type === 'refund' ? 'Dated now · Money coming back' : 'Dated now · Money paid back to you';
 
   return (
-    <Screen title="Quick add" subtitle="Dated now" refreshing={refreshing} onRefresh={reload}>
+    <Screen title="Quick add" refreshing={refreshing} onRefresh={reload}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!data && !error ? <Loading shape="form" /> : null}
       {data?.offline ? <Notice>You are offline. Accounts and categories are from the last time you were online.</Notice> : null}
@@ -161,13 +163,12 @@ export default function QuickAdd() {
                 <Input value={merchant} onChangeText={setMerchant} placeholder="Shop or note" maxLength={80} />
               </Field>
               <CardStack label="Paid from" accounts={cards} value={account} onChange={setAccountId} />
-              <Label>Category</Label>
-              <View style={s.chips}>
-                <Chip label="No category" on={categoryId === null} onPress={() => setCategoryId(null)} />
-                {data.categories.map((x) => (
-                  <Chip key={x.id} label={x.name} on={x.id === categoryId} onPress={() => setCategoryId(x.id)} />
-                ))}
-              </View>
+              <Dropdown
+                label="Category"
+                value={categoryId}
+                options={[{ value: null, label: 'No category' }, ...data.categories.map((x) => ({ value: x.id, label: x.name }))]}
+                onChange={(v) => setCategoryId(v)}
+              />
 
               <SwitchRow label="Split this bill" note="Only your share counts as spending" value={split !== null} onChange={(on) => setSplit(on ? newDraft() : null)} />
               {split ? <Splitter draft={split} onChange={setSplit} total={centavos} today={today} onUseTotal={(t) => setAmount((t / 100).toFixed(2))} /> : null}

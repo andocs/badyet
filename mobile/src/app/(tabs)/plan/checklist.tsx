@@ -6,6 +6,7 @@ import { cancelTransfer, markBillSent, sendLump, undoBillSent } from '@/lib/bill
 import { setLineWallet, setPayAccount } from '@/lib/bills/settings';
 import { money } from '@/lib/domain/money';
 import type { PayCutoff } from '@/lib/engine/types';
+import { useConfirm } from '~/components/Confirm';
 import { Amount, Body, Card, Chip, Label, Notice, Screen, Tick } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
@@ -122,6 +123,7 @@ function Body2({ data, cutoff, setCutoff, busy, run, hide, c }: { data: Ready; c
 }
 
 function Wallet({ w, name, payrollId, busy, hide, c, onTick, run }: { w: WalletOut; name: string; payrollId: string | null; busy: boolean; hide: boolean; c: ReturnType<typeof useTheme>; onTick: (l: ChecklistLineOut) => void; run: (fn: () => Promise<{ ok: true } | { error: string }>) => Promise<void> }) {
+  const ask = useConfirm();
   const isPayroll = w.walletId === payrollId;
   const rest = restOf(w);
   const sentCount = w.lines.filter((l) => l.sent).length;
@@ -187,12 +189,9 @@ function Wallet({ w, name, payrollId, busy, hide, c, onTick, run }: { w: WalletO
             {t.pending ? ' (waiting in Inbox)' : ''}
           </Text>
           <Pressable
-            onPress={() =>
-              Alert.alert('Undo this transfer?', `The ${peso(t.amount, hide)} transfer is removed, and the balances go back.`, [
-                { text: 'Keep', style: 'cancel' },
-                { text: 'Undo', style: 'destructive', onPress: () => void run(() => cancelTransfer(supabase, t.id)) },
-              ])
-            }
+            onPress={async () => {
+              if (await ask({ title: 'Undo this transfer?', message: `The ${peso(t.amount, hide)} transfer is removed, and the balances go back.`, confirmLabel: 'Undo', cancelLabel: 'Keep', danger: true })) void run(() => cancelTransfer(supabase, t.id));
+            }}
             disabled={busy}
             accessibilityRole="button"
             accessibilityLabel="Undo this transfer"

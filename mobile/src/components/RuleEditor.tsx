@@ -3,7 +3,9 @@ import type { CapturePattern } from '@/lib/capture/patterns';
 import type { AccountLite } from '@/lib/capture/row';
 import { Reading, Result, Step } from '~/components/RuleSteps';
 import { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
+import { useConfirm } from '~/components/Confirm';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RULE_CHANNELS, RULE_KINDS, SOURCES, SOURCE_INFO, type CaptureRule, type RuleChannel, type RuleKind, type SourceKey, isCustomSlot, type SourceConfig } from '@/lib/capture/sources';
 import { Body, Chip, Label } from '~/components/ui';
@@ -123,7 +125,7 @@ export function RuleEditor({
   }
 
   const input = [s.input, { color: c.ink, backgroundColor: c.soft, fontFamily: fonts.body }];
-  const switchProps = { trackColor: { true: c.accent, false: c.line }, thumbColor: c.ink } as const;
+  const ask = useConfirm();
 
   return (
     <Modal visible animationType="slide" transparent onRequestClose={picker ? () => setPicker(null) : onClose}>
@@ -142,7 +144,7 @@ export function RuleEditor({
             </Text>
             {order ? (
               <View style={s.between}>
-                <Switch value={order.enabled} onValueChange={order.onToggle} accessibilityLabel="This rule on or off" {...switchProps} />
+                <AppSwitch value={order.enabled} onValueChange={order.onToggle} label="This rule on or off" />
                 <View style={{ flex: 1 }}>
                   <Body bold>This rule is {order.enabled ? 'on' : 'off'}</Body>
                 </View>
@@ -208,7 +210,7 @@ export function RuleEditor({
                 <Body bold>Ignore</Body>
                 <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Drop what matches instead of recording it.</Text>
               </View>
-              <Switch value={ignore} onValueChange={setIgnore} accessibilityLabel="Ignore" {...switchProps} />
+              <AppSwitch value={ignore} onValueChange={setIgnore} label="Ignore" />
             </View>
 
             {!ignore ? (
@@ -288,7 +290,7 @@ export function RuleEditor({
                     <Body bold>Confirm automatically</Body>
                     <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Only when everything it needs is set. Otherwise it waits in the Inbox.</Text>
                   </View>
-                  <Switch value={autoConfirm} onValueChange={setAutoConfirm} accessibilityLabel="Confirm automatically" {...switchProps} />
+                  <AppSwitch value={autoConfirm} onValueChange={setAutoConfirm} label="Confirm automatically" />
                 </View>}
               </>
             ) : null}
@@ -313,7 +315,7 @@ export function RuleEditor({
             {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
             <View style={s.between}>
               {rule ? (
-                <Pressable onPress={() => Alert.alert('Delete this rule?', 'Messages it matched are handled by your other rules from now on.', [{ text: 'Keep', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => void remove() }])} disabled={busy} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft }]}>
+                <Pressable onPress={async () => { if (await ask({ title: 'Delete this rule?', message: 'Messages it matched are handled by your other rules from now on.', confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true })) void remove(); }} disabled={busy} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft }]}>
                   <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>Delete</Text>
                 </Pressable>
               ) : null}

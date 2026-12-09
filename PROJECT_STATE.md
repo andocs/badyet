@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-90 built on branch; waiting for picks on Budget hero and the new sheet/loader/input/popup mockups, and approval to publish
+- **Active slice / milestone:** rev-90 built on branch, waiting for approval to publish
 - **Gate:** waiting
-- **Next action:** User picks Budget hero A/B and which of S1, L1, L2, I1, I2, I3, P1, P2 to build; then publish (merge + phone update)
+- **Next action:** User approves publishing: merge rev/90-phone-fold into main and send the phone update
 - **User to-do now:** Close the phone app fully and reopen it twice; check amounts hide as bullets
 
 ## 3. Execution log
@@ -53,6 +53,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-09 12:48 | rev-89 | Whole-app UI check done (web dark+light, Android at Fold 3 cover size); 5 squeezed phone layouts found; phone mockups made; tooling merged into rev-90 | -
 - 2026-12-09 13:17 | rev-90 | Phone changes built and checked in the emulator at Fold cover size: Budget card + plan sheet + info, pagers (Planned vs spent 5, Inbox 10), amount colours, Confirm/Not mine + tap to edit, icon type switch, Debts/Savings tabs, swipeable chips, History hero + 1M/3M/6M/1Y + pie grows, Now figure fits, More menu renamed. Web: wizard labels, outdated phone-app sentences. Mockups 14 (Loans cards) and 15 (Funds list) made for approval. Comparison doc docs/ui/phone-vs-web-controls.md. tsc, lint, 864+206 tests pass. Not merged or sent to phone | -
 - 2026-12-09 14:01 | rev-90 | Loans card B with separator, Funds list with drag handle + edit (drag tested on the emulator: lifts, reorders, saves; fixed pull-to-refresh stealing the drag), Budget month stepper now History style. Mockups round 2 (docs/mockups/phone-r2): Budget hero A/B + Both/1st/2nd pills + category bars, sheets, loaders, inputs, popups. tsc, lint, 206 phone tests pass | -
+- 2026-12-09 14:46 | rev-90 | Built the approved phone changes: Budget hero A (plain info icon, hairline, Both/1st/2nd), planned-vs-spent chevrons, funds grip dots and tap-to-edit, Quick add one-line header + dropdown, Inbox Confirm + red X, sheets header/button, loading shapes, amount check, dropdown upward, sliding switch, themed confirm, toast action, press animations. tsc, lint, 206 tests pass; screens, sheets, confirm, dropdown checked on the emulator | -
 
 ## 4. Open questions
 

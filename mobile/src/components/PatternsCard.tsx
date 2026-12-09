@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useConfirm } from '~/components/Confirm';
+import { Dropdown } from '~/components/Dropdown';
 import type { CapturePattern } from '@/lib/capture/patterns';
 import { testPattern } from '@/lib/capture/parsers';
 import { SOURCES, SOURCE_INFO, type SourceKey, type SourceConfig } from '@/lib/capture/sources';
@@ -16,6 +18,7 @@ export function PatternsCard({ patterns: all, onChanged, sources = [], only, see
   // The add form stays folded until you want it; a draft made from a sample opens it.
   const [adding, setAdding] = useState(!only || !!seed);
   const c = useTheme();
+  const ask = useConfirm();
   // Sources by their own names ("ShopeePay"), without the ones you removed or have not added yet.
   const nameOf = (k: SourceKey) => sources.find((x) => x.source === k)?.label ?? SOURCE_INFO[k].label;
   const shownSources: readonly SourceKey[] = sources.length ? sources.filter((x) => !x.removed).map((x) => x.source) : SOURCES;
@@ -38,18 +41,12 @@ export function PatternsCard({ patterns: all, onChanged, sources = [], only, see
     await onChanged();
   }
   function drop(p: CapturePattern) {
-    Alert.alert('Delete this pattern?', `${p.template}\n\nMessages with this wording are no longer read by it.`, [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          const r = await removePattern(supabase, p.id);
-          if ('error' in r) setProblem(r.error);
-          else await onChanged();
-        },
-      },
-    ]);
+    void (async () => {
+      if (!(await ask({ title: 'Delete this pattern?', message: `${p.template}\n\nMessages with this wording are no longer read by it.`, confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true }))) return;
+      const r = await removePattern(supabase, p.id);
+      if ('error' in r) setProblem(r.error);
+      else await onChanged();
+    })();
   }
 
   const Wrap = only ? View : Card;
@@ -86,11 +83,15 @@ export function PatternsCard({ patterns: all, onChanged, sources = [], only, see
       {only ? null : (
         <>
           <Label>For</Label>
-          <View style={s.chips}>
-            {shownSources.map((k) => (
-              <Chip key={k} label={nameOf(k)} on={source === k} onPress={() => setSource(k)} />
-            ))}
-          </View>
+          {shownSources.length > 6 ? (
+            <Dropdown showLabel={false} label="For" value={source} options={shownSources.map((k) => ({ value: k, label: nameOf(k) }))} onChange={(v) => setSource(v as SourceKey)} />
+          ) : (
+            <View style={s.chips}>
+              {shownSources.map((k) => (
+                <Chip key={k} label={nameOf(k)} on={source === k} onPress={() => setSource(k)} />
+              ))}
+            </View>
+          )}
         </>
       )}
       <Label>Money</Label>

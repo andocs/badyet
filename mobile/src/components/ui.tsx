@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Money } from '@/lib/domain/money';
+import { PressScale } from '~/components/PressScale';
 import { Skeleton, SkeletonRow } from '~/components/Skeleton';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
@@ -99,10 +100,66 @@ export function Bar({ fraction, color, over }: { fraction: number; color: string
  * Skeleton shapes while a screen's data loads. `plan` is a figure band over grouped rows; `inbox` is cards with their buttons;
  * `form` is a few fields.
  */
-export function Loading({ shape = 'plan' }: { shape?: 'plan' | 'inbox' | 'form' }) {
+export function Loading({ shape = 'plan' }: { shape?: 'plan' | 'inbox' | 'form' | 'history' | 'forecast' | 'loans' | 'now' }) {
   return (
     <View style={{ gap: 12 }} accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
-      {shape === 'inbox' ? (
+      {shape === 'history' ? (
+        <>
+          <Skeleton height={52} radius={14} />
+          <Skeleton height={46} radius={999} />
+          <Skeleton height={120} radius={14} />
+          <Card style={{ gap: 12 }}>
+            <Skeleton height={18} width="40%" />
+            <View style={{ alignItems: 'center' }}>
+              <Skeleton height={150} width={150} radius={999} />
+            </View>
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} height={18} />
+            ))}
+          </Card>
+        </>
+      ) : shape === 'forecast' ? (
+        <>
+          <Skeleton height={44} radius={999} />
+          <Skeleton height={150} radius={14} />
+          <Card style={{ gap: 12 }}>
+            <Skeleton height={18} width="40%" />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} height={40} width={90} radius={999} />
+              ))}
+            </View>
+            <Skeleton height={130} />
+          </Card>
+        </>
+      ) : shape === 'loans' ? (
+        <>
+          <Skeleton height={110} radius={14} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} height={40} width={90} radius={999} />
+            ))}
+          </View>
+          {[0, 1].map((i) => (
+            <Card key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Skeleton height={66} width={66} radius={999} />
+              <View style={{ flex: 1, gap: 8 }}>
+                <Skeleton height={16} width="60%" />
+                <Skeleton height={16} />
+                <Skeleton height={16} width="80%" />
+              </View>
+            </Card>
+          ))}
+        </>
+      ) : shape === 'now' ? (
+        <>
+          <Skeleton height={130} radius={14} />
+          <Card>
+            <SkeletonRow />
+            <SkeletonRow />
+          </Card>
+        </>
+      ) : shape === 'inbox' ? (
         [0, 1, 2].map((i) => (
           <Card key={i} style={{ gap: 12 }}>
             <SkeletonRow />
@@ -170,13 +227,22 @@ const s = StyleSheet.create({
 export function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const c = useTheme();
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
-      style={{ minHeight: 40, borderRadius: 999, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.accent : c.soft }}
+      innerStyle={{ minHeight: 40, borderRadius: 999, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.accent : c.soft }}
     >
       <Text style={{ color: on ? c.onAccent : c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{label}</Text>
-    </Pressable>
+    </PressScale>
+  );
+}
+
+/** One horizontally swipeable row of chips. */
+export function ChipRow({ children }: { children: ReactNode }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      {children}
+    </ScrollView>
   );
 }

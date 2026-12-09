@@ -65,7 +65,7 @@ export function OfficeDaysCard() {
         </Card>
       </Pressable>
       {open ? (
-        <Sheet title="Usual office days" onClose={() => setOpen(false)}>
+        <Sheet title="Usual office days" icon="calendar-outline" subtitle="The weekdays you usually go in." onClose={() => setOpen(false)}>
           <View style={s.chips}>
             {DOW.map((d, i) => (
               <Chip key={d} label={d} on={picked.includes(i + 1)} onPress={() => setPicked((p) => (p.includes(i + 1) ? p.filter((x) => x !== i + 1) : [...p, i + 1]))} />

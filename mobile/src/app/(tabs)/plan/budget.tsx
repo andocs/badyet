@@ -1,6 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { PressScale } from '~/components/PressScale';
 import { applyMoves, type MovedBudget, type MoveNote } from '@/lib/budget/moves';
 import { setReimbursementMark, type ReimbursementStatus } from '@/lib/budget/reimburse';
 import { payrollOnLines, withPayroll, type PayrollRow } from '@/lib/budget/payroll';
@@ -20,7 +22,7 @@ import { LineSheet, blankDraft, draftOf, type Draft } from '~/components/LineShe
 import { money } from '@/lib/domain/money';
 import { BudgetSide } from '~/components/BudgetSide';
 import { useToast } from '~/components/Toast';
-import { Amount, Body, Card, Chip, Notice, Screen } from '~/components/ui';
+import { Amount, Body, Card, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
@@ -213,38 +215,27 @@ export default function Budget() {
           ) : (
             <>
               <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Text style={[s.heroLabel, { fontFamily: fonts.bodyBold, flexShrink: 1 }]}>
-                    LEFT OF TAKE-HOME, {monthLabel(screen.shown.month).toUpperCase()}
-                    {screen.shown.assumed ? ' (ASSUMED RAISE)' : ''}
-                  </Text>
-                  {!fut ? (
-                    <Pressable onPress={() => setInfo(true)} accessibilityRole="button" accessibilityLabel="About this budget" hitSlop={12} style={s.info}>
-                      <Text style={{ color: '#d3efe6', fontFamily: fonts.bodyBold, fontSize: 12 }}>i</Text>
+                {!fut ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <PressScale onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Choose budget" style={{ flexShrink: 1 }} innerStyle={s.pill}>
+                      <Text style={{ color: '#bfe9dc', fontFamily: fonts.body, fontSize: 11, letterSpacing: 0.6 }}>BUDGET</Text>
+                      <Text style={{ color: '#fff', fontFamily: fonts.bodyBold, fontSize: 14, flexShrink: 1 }} numberOfLines={1}>{selectedPlan?.name ?? 'Normal budget'}</Text>
+                      <Ionicons name="chevron-down" size={14} color="#d3efe6" />
+                    </PressScale>
+                    <Pressable onPress={() => setInfo(true)} accessibilityRole="button" accessibilityLabel="About this budget" hitSlop={12}>
+                      <Ionicons name="information-circle-outline" size={24} color="#bfe9dc" />
                     </Pressable>
-                  ) : null}
-                </View>
+                  </View>
+                ) : null}
+                <Text style={[s.heroLabel, { fontFamily: fonts.bodyBold }]}>
+                  LEFT OF TAKE-HOME, {monthLabel(screen.shown.month).toUpperCase()}
+                  {screen.shown.assumed ? ' (ASSUMED RAISE)' : ''}
+                </Text>
                 <Text style={{ color: '#fff', fontFamily: fonts.display, fontSize: 30, lineHeight: 36 }}>
                   {peso(screen.unassigned, hide)}
                   <Text style={{ color: '#d3efe6', fontFamily: fonts.bodyBold, fontSize: 18 }}> / {peso(take, hide)}</Text>
                 </Text>
-                {!fut ? (
-                  <Pressable onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Choose budget" style={s.pill}>
-                    <Text style={{ color: '#bfe9dc', fontFamily: fonts.body, fontSize: 11 }}>BUDGET</Text>
-                    <Text style={{ color: '#fff', fontFamily: fonts.bodyBold, fontSize: 14, flexShrink: 1 }} numberOfLines={1}>{selectedPlan?.name ?? 'Normal budget'}</Text>
-                    <Text style={{ color: '#d3efe6', fontSize: 12 }}>▾</Text>
-                  </Pressable>
-                ) : null}
-                <Text style={{ color: '#d3efe6', fontFamily: fonts.body, fontSize: 12 }}>
-                  {screen.flag === 'over' ? (
-                    <Text style={{ color: c.err, fontFamily: fonts.bodyBold }}>Lines are over take-home</Text>
-                  ) : screen.unassigned > 0 ? (
-                    'Not assigned to any line yet'
-                  ) : (
-                    'Every peso is assigned'
-                  )}
-                  {screen.payrollTotal > 0 ? ` · includes ${peso(screen.payrollTotal, hide)} from your payslip` : ''}
-                </Text>
+                <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.16)', marginVertical: 4 }} />
                 <View style={{ flexDirection: 'row', gap: 12 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={s.colSmall}>Fixed lines</Text>
@@ -313,7 +304,7 @@ export default function Budget() {
                   onClose={() => setMenu(false)}
                 />
               ) : null}
-              {info ? <BudgetInfoSheet plan={selectedPlan} onClose={() => setInfo(false)} /> : null}
+              {info ? <BudgetInfoSheet plan={selectedPlan} state={screen.flag === 'over' ? 'over' : screen.unassigned > 0 ? 'open' : 'assigned'} payrollTotal={screen.payrollTotal} onClose={() => setInfo(false)} /> : null}
               {planEdit ? (
                 <PlanSheet
                   plan={planEdit === 'new' ? null : planEdit}
@@ -327,10 +318,19 @@ export default function Budget() {
                   }}
                 />
               ) : null}
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                <Chip label="Whole month" on={cut === null} onPress={() => setCut(null)} />
-                <Chip label="1st cutoff" on={cut === 'first'} onPress={() => setCut('first')} />
-                <Chip label="2nd cutoff" on={cut === 'second'} onPress={() => setCut('second')} />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {([[null, 'Both'], ['first', '1st cutoff'], ['second', '2nd cutoff']] as const).map(([v, label]) => (
+                  <PressScale
+                    key={label}
+                    onPress={() => setCut(v)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: cut === v }}
+                    style={{ flex: 1 }}
+                    innerStyle={{ minHeight: 40, borderRadius: 999, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: cut === v ? c.accent : c.soft }}
+                  >
+                    <Text numberOfLines={1} style={{ color: cut === v ? c.onAccent : c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{label}</Text>
+                  </PressScale>
+                ))}
               </View>
               <Board
                 moved={applyMoves(cut ? groupsForCutoff(screen.groups, cut, screen.shown.pay[cut].takeHome) : screen.groups, screen.moves, cut)}
@@ -397,8 +397,7 @@ export default function Budget() {
 
 const s = StyleSheet.create({
   hero: { borderRadius: 14, padding: 18, gap: 8 },
-  info: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: '#bfe9dc', alignItems: 'center', justifyContent: 'center' },
-  pill: { alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)' },
   colSmall: { color: '#bfe9dc', fontFamily: fonts.body, fontSize: 12 },
   colBig: { color: '#fff', fontFamily: fonts.bodyBold, fontSize: 16 },
   alloc: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', gap: 2 },

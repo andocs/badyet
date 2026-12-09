@@ -1,7 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DragHandle } from '~/components/DragHandle';
+import { PressScale } from '~/components/PressScale';
 import { useReduceMotion } from '~/lib/motion';
 import { fedBy } from '@/lib/budget/fund-link';
 import { formatPesos, money } from '@/lib/domain/money';
@@ -11,7 +11,7 @@ import type { Fund } from '@/lib/engine/types';
 import { loadFunds } from '@/lib/funds/load';
 import { FundSheet } from '~/components/FundSheets';
 import { SectionTabs } from '~/components/SectionTabs';
-import { Amount, Card, Notice, Screen } from '~/components/ui';
+import { Amount, Card, Loading, Notice, Screen } from '~/components/ui';
 import { reorderFunds } from '~/lib/fundsWrite';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
@@ -97,7 +97,7 @@ export default function Funds() {
       <SectionTabs current={0} tabs={[{ label: 'Funds', href: '/plan/funds' }, { label: 'Forecast', href: '/plan/forecast' }]} />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {problem ? <Notice tone="error">{problem}</Notice> : null}
-      {!data && !error ? <Notice>Loading…</Notice> : null}
+      {!data && !error ? <Loading shape="forecast" /> : null}
       {data && data.funds.length === 0 ? <Notice>No funds yet. Add one with the button below.</Notice> : null}
 
       {data && shown.map((f, shownIdx) => {
@@ -117,7 +117,7 @@ export default function Funds() {
         ].filter(Boolean);
         return (
           <DragRow key={f.id} id={f.id} label={`Reorder ${f.name}, position ${shownIdx + 1} of ${shown.length}`} onStep={(d) => void move(i, d)} onLock={setDragging} heightOf={heightOf} setHeight={setHeight} reduce={reduce} nbH={nbH} swapBy={swapBy} onDrop={() => void drop()}>
-                  <Pressable onPress={() => setOpen({ fund: f })} style={{ flex: 1, gap: 8, justifyContent: 'center' }}>
+                  <Pressable onPress={() => setOpen({ fund: f })} accessibilityRole="button" accessibilityLabel={`Edit ${f.name}`} style={{ flex: 1, gap: 8, justifyContent: 'center' }}>
                     <View style={{ gap: 2 }}>
                       <View style={[s.row, { minWidth: 0 }]}>
                         <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 13 }}>{shownIdx + 1}</Text>
@@ -141,19 +141,14 @@ export default function Funds() {
                       {bits.length > 0 ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{bits.join(' · ')}</Text> : null}
                     </View>
                   </Pressable>
-                  <View style={{ justifyContent: 'center' }}>
-                    <Pressable onPress={() => setOpen({ fund: f })} accessibilityRole="button" accessibilityLabel={`Edit ${f.name}`} style={[s.ib, { backgroundColor: c.soft }]}>
-                      <Ionicons name="create-outline" size={20} color={c.ink} />
-                    </Pressable>
-                  </View>
           </DragRow>
         );
       })}
 
       {data ? (
-        <Pressable onPress={() => setOpen({ fund: null })} accessibilityRole="button" style={[s.add, { backgroundColor: c.accent }]}>
+        <PressScale onPress={() => setOpen({ fund: null })} accessibilityRole="button" style={[s.add, { backgroundColor: c.accent }]}>
           <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>+ New fund</Text>
-        </Pressable>
+        </PressScale>
       ) : null}
 
       {data && open ? <FundSheet fund={open.fund} fed={open.fund ? fedBy(open.fund.id, data.budget.lines, data.budget.plans, (x) => formatPesos(money(x))) : []} color={open.fund ? (data.colors.get(open.fund.id) ?? null) : null} accounts={accounts} planFund={(() => { const id = data.budget.salary.input.settings.savingsPlanFundId; const f = id ? data.funds.find((x) => x.id === id) : undefined; return f ? { id: f.id, name: f.name } : null; })()} onClose={() => setOpen(null)} onSaved={done} /> : null}
@@ -253,6 +248,5 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 12, height: 12, borderRadius: 6 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  ib: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   add: { minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
 });

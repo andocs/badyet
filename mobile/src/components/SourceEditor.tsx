@@ -2,7 +2,10 @@ import { Reading, Result, Step } from '~/components/RuleSteps';
 import type { TestData } from '~/components/RuleEditor';
 import { seenPackages } from '@modules/notification-listener';
 import { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
+import { useConfirm } from '~/components/Confirm';
+import { Dropdown } from '~/components/Dropdown';
 import { canParseEmail } from '@/lib/capture/email';
 import { canParse } from '@/lib/capture/parsers';
 import { setSourceRemoved } from '@/lib/capture/source-write';
@@ -39,6 +42,7 @@ export function SourceEditor({
   onSaved: () => void;
 }) {
   const c = useTheme();
+  const ask = useConfirm();
   const insets = useSafeAreaInsets();
   const { session } = useSession();
   const [name, setName] = useState(cfg.label);
@@ -74,19 +78,12 @@ export function SourceEditor({
     else onSaved();
   }
 
-  const remove = () =>
-    Alert.alert(`Remove ${info.label}?`, 'It stops listening and moves to Removed. Its reader and settings stay; Add back restores them.', [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          const r = await setSourceRemoved(supabase, cfg.source, true);
-          if ('error' in r) setProblem(r.error);
-          else onSaved();
-        },
-      },
-    ]);
+  const remove = async () => {
+    if (!(await ask({ title: `Remove ${info.label}?`, message: 'It stops listening and moves to Removed. Its reader and settings stay; Add back restores them.', confirmLabel: 'Remove', cancelLabel: 'Keep', danger: true }))) return;
+    const r = await setSourceRemoved(supabase, cfg.source, true);
+    if ('error' in r) setProblem(r.error);
+    else onSaved();
+  };
   const notif = canParse(cfg.source);
   const email = canParseEmail(cfg.source);
   const reader = notif && email ? 'Built-in reader for notifications and emails.' : notif ? 'Built-in reader for notifications. Add a pattern in step 2 to read its emails.' : email ? 'Built-in reader for emails. Add a pattern to read its notifications.' : 'No built-in reader: add a pattern in step 2, or nothing from it can be read.';
@@ -109,7 +106,7 @@ export function SourceEditor({
               <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 20 }}>Everything else from {info.label}</Text>
               <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>Anything from {info.label} no rule above caught. {reader}</Text>
             </View>
-            <Switch value={enabled} onValueChange={setEnabled} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel={`Capture ${info.label}`} />
+            <AppSwitch value={enabled} onValueChange={setEnabled} label={`Capture ${info.label}`} />
           </View>
 
           {isCustomSlot(cfg.source) ? (
@@ -149,21 +146,29 @@ export function SourceEditor({
 
           <Step n={4} title="What to do" summary={accountId ? `Goes to ${accounts.find((a) => a.id === accountId)?.name ?? 'an account'}` : 'Account read from the message'}>
           <Field label="Usual account">
-            <View style={s.chips}>
-              <Chip label="Decide in Inbox" on={accountId === null} onPress={() => setAccountId(null)} />
-              {accounts.map((a) => (
-                <Chip key={a.id} label={a.name} on={accountId === a.id} onPress={() => setAccountId(a.id)} />
-              ))}
-            </View>
+            {accounts.length + 1 > 6 ? (
+              <Dropdown showLabel={false} label="Usual account" value={accountId ?? ''} options={[{ value: '', label: 'Decide in Inbox' }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]} onChange={(v) => setAccountId(v || null)} />
+            ) : (
+              <View style={s.chips}>
+                <Chip label="Decide in Inbox" on={accountId === null} onPress={() => setAccountId(null)} />
+                {accounts.map((a) => (
+                  <Chip key={a.id} label={a.name} on={accountId === a.id} onPress={() => setAccountId(a.id)} />
+                ))}
+              </View>
+            )}
           </Field>
 
           <Field label="Usual category">
-            <View style={s.chips}>
-              <Chip label="Decide in Inbox" on={categoryId === null} onPress={() => setCategoryId(null)} />
-              {categories.map((x) => (
-                <Chip key={x.id} label={x.name} on={categoryId === x.id} onPress={() => setCategoryId(x.id)} />
-              ))}
-            </View>
+            {categories.length + 1 > 6 ? (
+              <Dropdown showLabel={false} label="Usual category" value={categoryId ?? ''} options={[{ value: '', label: 'Decide in Inbox' }, ...categories.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => setCategoryId(v || null)} />
+            ) : (
+              <View style={s.chips}>
+                <Chip label="Decide in Inbox" on={categoryId === null} onPress={() => setCategoryId(null)} />
+                {categories.map((x) => (
+                  <Chip key={x.id} label={x.name} on={categoryId === x.id} onPress={() => setCategoryId(x.id)} />
+                ))}
+              </View>
+            )}
           </Field>
 
           {accountId ? (
@@ -179,7 +184,7 @@ export function SourceEditor({
               <Body bold>Confirm without asking</Body>
               <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Only when the account is set, and a category for spending. Otherwise it waits in the Inbox.</Text>
             </View>
-            <Switch value={autoConfirm} onValueChange={setAutoConfirm} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel="Confirm without asking" />
+            <AppSwitch value={autoConfirm} onValueChange={setAutoConfirm} label="Confirm without asking" />
           </View>
 
           </Step>

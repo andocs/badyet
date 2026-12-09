@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { money, parsePesos, sum } from '@/lib/domain/money';
 import { loadLendingContext } from '@/lib/lending/context';
 import { dueBadge, historyRows, loanLine, pesoText } from '@/lib/lending/forms';
@@ -14,7 +14,8 @@ import { SectionTabs } from '~/components/SectionTabs';
 import { useToast } from '~/components/Toast';
 import { Choices, LendFields, LoanActions, lendingEnv, newDraft, type LendDraft } from '~/components/Lending';
 import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
-import { Amount, Body, Card, Chip, Notice, Screen } from '~/components/ui';
+import { useConfirm } from '~/components/Confirm';
+import { Amount, Body, Card, Chip, Loading, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { useStackAccounts } from '~/lib/stack';
@@ -51,7 +52,7 @@ function LendSheet({ data, onClose, onSaved }: { data: Data; onClose: () => void
   };
 
   return (
-    <Sheet title="Lend money" onClose={onClose}>
+    <Sheet title="Lend money" icon="people-outline" subtitle="Cash or money the app did not catch" onClose={onClose}>
       {data.outgoing.length > 0 ? (
         <Choices
           label="Is it already recorded?"
@@ -92,22 +93,16 @@ export default function Lending() {
   const { open, paid } = sortLoans(data?.loans ?? []);
   const due = data ? dueLoans(data.loans, data.lend.today).length : 0;
 
-  const remove = (l: Loan) =>
-    Alert.alert('Remove this loan?', 'Entries added here are deleted. Ones from your bank go back to the Inbox.', [
-      { text: 'Keep it', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          const r = await removeLoan(supabase, l.id);
-          if ('error' in r) setProblem(r.error);
-          else {
-            toast('Loan removed.');
-            void reload();
-          }
-        },
-      },
-    ]);
+  const ask = useConfirm();
+  const remove = async (l: Loan) => {
+    if (!(await ask({ title: 'Remove this loan?', goes: 'Entries added here are deleted.', stays: 'Ones from your bank go back to the Inbox.', confirmLabel: 'Remove', cancelLabel: 'Keep it', danger: true }))) return;
+    const r = await removeLoan(supabase, l.id);
+    if ('error' in r) setProblem(r.error);
+    else {
+      toast('Loan removed.');
+      void reload();
+    }
+  };
 
   const card = (l: Loan) => {
     const owed = outstandingOf(l);
@@ -151,7 +146,7 @@ export default function Lending() {
               </View>
             ))}
             <View style={{ flexDirection: 'row' }}>
-              <Chip label="Remove loan (entered by mistake)" on={false} onPress={() => remove(l)} />
+              <Chip label="Remove loan (entered by mistake)" on={false} onPress={() => void remove(l)} />
             </View>
           </View>
         ) : null}
@@ -164,7 +159,7 @@ export default function Lending() {
       <SectionTabs current={1} tabs={[{ label: 'Loans', href: '/plan/installments' }, { label: 'Lending', href: '/plan/lending' }]} />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {problem ? <Notice tone="error">{problem}</Notice> : null}
-      {!data && !error ? <Notice>Loading…</Notice> : null}
+      {!data && !error ? <Loading shape="loans" /> : null}
       {data && !data.ready ? <Notice>Lending needs the latest database update (the rev-60 migration).</Notice> : null}
       {data?.ready ? (
         <>

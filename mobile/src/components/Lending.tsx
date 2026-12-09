@@ -9,6 +9,7 @@ import { NO_SOURCE, type SourceGroup } from '@/lib/lending/sources';
 import { postponeLoan, recordPayback, writeOffLoan, type Env, type Result } from '@/lib/lending/write';
 import { todayManila } from '@/lib/plans/validate';
 import { DateInput } from '~/components/DateInput';
+import { Dropdown } from '~/components/Dropdown';
 import { Field, Input } from '~/components/Sheet';
 import { Body, Card, Chip } from '~/components/ui';
 import { supabase } from '~/lib/supabase';
@@ -41,11 +42,15 @@ export const newDraft = (ctx: LendContext): LendDraft => ({ borrower: '', dueOn:
 export function Choices({ label, options, value, onPick }: { label: string; options: { key: string; label: string }[]; value: string | null; onPick: (key: string) => void }) {
   return (
     <Field label={label}>
-      <View style={s.chips}>
-        {options.map((o) => (
-          <Chip key={o.key} label={o.label} on={value === o.key} onPress={() => onPick(o.key)} />
-        ))}
-      </View>
+      {options.length > 6 ? (
+        <Dropdown showLabel={false} label={label} value={value} options={options.map((o) => ({ value: o.key, label: o.label }))} onChange={onPick} />
+      ) : (
+        <View style={s.chips}>
+          {options.map((o) => (
+            <Chip key={o.key} label={o.label} on={value === o.key} onPress={() => onPick(o.key)} />
+          ))}
+        </View>
+      )}
     </Field>
   );
 }

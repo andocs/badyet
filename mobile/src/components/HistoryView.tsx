@@ -8,9 +8,8 @@ import { donutArcs, firstMonth, gridStep, historyView, loadHistory, monthName, m
 import { shortDate } from '@/lib/now/format';
 import { todayManila } from '@/lib/plans/validate';
 import { MonthStepper } from '~/components/MonthStepper';
-import { Skeleton } from '~/components/Skeleton';
 import { SlideSwitch } from '~/components/SlideSwitch';
-import { Amount, Body, Card, Notice, Screen } from '~/components/ui';
+import { Amount, Body, Card, Loading, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
@@ -38,12 +37,7 @@ export function HistoryScreen({ top }: { top?: ReactNode }) {
         {error ? (
           <Notice tone="error">{error}</Notice>
         ) : (
-          <View style={{ gap: 12 }} accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
-            <Skeleton height={48} radius={999} />
-            <Skeleton height={140} radius={14} />
-            <Skeleton height={220} />
-            <Skeleton height={220} />
-          </View>
+          <Loading shape="history" />
         )}
       </Screen>
     );

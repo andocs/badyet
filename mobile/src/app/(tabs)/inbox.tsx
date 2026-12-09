@@ -3,7 +3,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pager } from '~/components/Pager';
 import { canSplit, mergeTransfers } from '@/lib/inbox/transfer-rows';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
+import { PressScale } from '~/components/PressScale';
 import { isoDate } from '@/lib/domain/dates';
 import { money } from '@/lib/domain/money';
 import { relativeDay, timeLabel } from '@/lib/now/format';
@@ -276,13 +278,7 @@ function PendingCard({
               >
                 Always put {t.who} under {chosen}
               </Text>
-              <Switch
-                value={rule}
-                onValueChange={setRule}
-                trackColor={{ true: c.accent, false: c.line }}
-                thumbColor={c.ink}
-                accessibilityLabel={`Always put ${t.who} under ${chosen}`}
-              />
+              <AppSwitch value={rule} onValueChange={setRule} label={`Always put ${t.who} under ${chosen}`} />
             </View>
           ) : null}
         </>
@@ -309,13 +305,14 @@ function PendingCard({
         style={[s.input, { color: c.ink, backgroundColor: c.soft, fontFamily: fonts.body }]}
       />
 
-      <View style={{ gap: 10 }}>
-        <Pressable
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <PressScale
           onPress={confirm}
           disabled={!canConfirm}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canConfirm }}
-          style={[s.btn, s.working, { width: '100%', backgroundColor: canConfirm ? c.accent : c.soft }]}
+          style={{ flex: 1 }}
+          innerStyle={[s.btn, s.working, { backgroundColor: canConfirm ? c.accent : c.soft }]}
         >
           {pending === 'confirm' ? <ActivityIndicator size="small" color={c.onAccent} /> : null}
           <Text
@@ -328,11 +325,16 @@ function PendingCard({
           >
             {pending === 'confirm' ? 'Confirming…' : canConfirm ? confirmLabel : wrong ? 'Pick another type' : special ? 'Fill in the details' : holding && categoryId !== null ? 'Waiting for the other side' : 'Pick a category'}
           </Text>
-        </Pressable>
-        <Pressable onPress={() => onIgnore(t)} accessibilityRole="button" accessibilityState={{ busy: pending === 'ignore' }} style={[s.btn, s.working, { width: '100%', backgroundColor: c.soft }]}>
-          {pending === 'ignore' ? <ActivityIndicator size="small" color={c.ink} /> : null}
-          <Text numberOfLines={1} style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{pending === 'ignore' ? 'Removing…' : 'Not mine'}</Text>
-        </Pressable>
+        </PressScale>
+        <PressScale
+          onPress={() => onIgnore(t)}
+          accessibilityRole="button"
+          accessibilityLabel="Not mine"
+          accessibilityState={{ busy: pending === 'ignore' }}
+          innerStyle={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.errTint, alignItems: 'center', justifyContent: 'center' }}
+        >
+          {pending === 'ignore' ? <ActivityIndicator size="small" color={c.err} /> : <Ionicons name="close" size={22} color={c.err} />}
+        </PressScale>
       </View>
     </Card>
     </View>

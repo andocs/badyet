@@ -1,6 +1,9 @@
 import { SAVINGS_NAME } from '@/lib/bonuses/view';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useConfirm } from '~/components/Confirm';
+import { Dropdown } from '~/components/Dropdown';
+import { PressScale } from '~/components/PressScale';
 import type { BonusCard } from '@/lib/bonuses/view';
 import type { SplitInput } from '@/lib/bonuses/input';
 import { formatPesos, money, parsePesos } from '@/lib/domain/money';
@@ -75,7 +78,7 @@ export function EditBonusSheet({
     );
 
   return (
-    <Sheet title={`Edit ${card.name}`} onClose={onClose}>
+    <Sheet title={`Edit ${card.name}`} icon="gift-outline" subtitle="Where this bonus goes" onClose={onClose}>
       {card.kind === 'cip' ? (
         <Field label="Multiplier">
           <View style={s.chips}>
@@ -140,7 +143,7 @@ export function ReceivedSheet({ card, onClose, onSaved }: { card: BonusCard; onC
   const { problem, busy, run } = useRun(onSaved);
   const splits = card.dests.map((d) => ({ kind: d.kind, targetId: d.targetId, label: d.kind === 'fund' ? null : (d.label ?? d.name), amount: d.amount, done: d.done }));
   return (
-    <Sheet title={`${card.name} received`} onClose={onClose}>
+    <Sheet title={`${card.name} received`} icon="gift-outline" subtitle="What actually arrived" onClose={onClose}>
       <Field label="Gross (₱)">
         <Input value={gross} onChangeText={setGross} keyboardType="decimal-pad" />
       </Field>
@@ -187,6 +190,7 @@ export function RuleSheet({ rule, onClose, onSaved }: { rule: BonusRule | null; 
   const [component, setComponent] = useState(rule?.componentNum ? String(rule.componentNum / 1_000_000) : '');
   const [dm, setDm] = useState(rule?.deMinimis ? formatPesos(rule.deMinimis, { symbol: false }) : '');
   const { problem, busy, run } = useRun(onSaved);
+  const ask = useConfirm();
 
   const payload = () => ({
     id: rule?.id,
@@ -205,7 +209,7 @@ export function RuleSheet({ rule, onClose, onSaved }: { rule: BonusRule | null; 
   });
 
   return (
-    <Sheet title={rule ? 'Edit bonus' : 'Add a bonus'} onClose={onClose}>
+    <Sheet title={rule ? 'Edit bonus' : 'Add a bonus'} icon="gift-outline" subtitle="A yearly or one-off bonus on your pay" onClose={onClose}>
       <Field label="Name">
         <Input value={name} onChangeText={setName} maxLength={60} placeholder="13th month" />
       </Field>
@@ -228,11 +232,7 @@ export function RuleSheet({ rule, onClose, onSaved }: { rule: BonusRule | null; 
         </Field>
       ) : (
         <Field label="Month it lands">
-          <View style={s.chips}>
-            {MON.map((m, i) => (
-              <Chip key={m} label={m} on={payMonth === i + 1} onPress={() => setPayMonth(i + 1)} />
-            ))}
-          </View>
+          <Dropdown showLabel={false} label="Month it lands" value={String(payMonth)} options={MON.map((m, i) => ({ value: String(i + 1), label: m }))} onChange={(v) => setPayMonth(Number(v))} />
         </Field>
       )}
       <Field label="On the payslip of">
@@ -275,13 +275,15 @@ export function RuleSheet({ rule, onClose, onSaved }: { rule: BonusRule | null; 
       ) : null}
       <SheetActions onClose={onClose} onSave={() => run(() => saveRule(supabase, payload()))} busy={busy} problem={problem} />
       {rule ? (
-        <Pressable
-          onPress={() => Alert.alert('Remove this bonus?', 'It leaves every future plan. Years already received keep their history.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => void run(() => archiveRule(supabase, rule.id)) }])}
+        <PressScale
+          onPress={async () => {
+            if (await ask({ title: 'Remove this bonus?', goes: 'It leaves every future plan.', stays: 'Years already received keep their history.', confirmLabel: 'Remove', danger: true })) void run(() => archiveRule(supabase, rule.id));
+          }}
           accessibilityRole="button"
           style={[s.btn, { backgroundColor: c.errTint }]}
         >
           <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>Remove bonus</Text>
-        </Pressable>
+        </PressScale>
       ) : null}
     </Sheet>
   );

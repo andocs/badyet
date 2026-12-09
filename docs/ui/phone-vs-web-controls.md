@@ -52,3 +52,17 @@ Biggest visible gaps, in order of how often you will notice them:
 5. **Loading shapes** do not match their screens.
 
 Sheet headers (icon, subtitle, close button) and the on/off switch are smaller polish items.
+
+## Status after rev-90 (built on branch rev/90-phone-fold, 2026-12-10)
+
+Closed, and checked on the Fold-sized emulator unless marked:
+- **Delete and archive** now use one themed confirm sheet (`useConfirm`, shows what goes and what stays). Checked on top of another pop-up.
+- **Choice lists over 6 options** are a dropdown pill that opens upward (`Dropdown`), with the website's fade-in rows and turning chevron. Short lists stay chips.
+- **Amount fields** check as you type (tick, red border, shake, "Numbers only") and show dots when amounts are hidden. The tick is checked; the shake and dots are in the code, not photographed.
+- **Sheet header** has an icon, a one-line subtitle and a close button; **one full-width main button** with a spinner and "Saving…", "Try again" on failure. The sheets that have their own footer (loan detail and form) and the budget line sheet (its own header) were left as they were.
+- **Loading shapes** now match History, Savings, Debts and Now.
+- **On/off switches** use the website's sliding switch (`AppSwitch`).
+- **Toasts** can carry an action (Undo or Retry); the API is built, only a few places use it yet.
+- **Press animation** (shrinks to 96% like the website's buttons) on chips, buttons, pager and dropdown; reduced motion turns it off.
+
+Still different: the forecast's Budget chips on the hero, multi-select chips, the grouped "Take it from" picker, and the date wheel (the calendar grid stays, by choice).

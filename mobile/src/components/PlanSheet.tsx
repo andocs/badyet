@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { useConfirm } from '~/components/Confirm';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { monthLabel } from '@/lib/budget/screen';
 import { createPlan, deletePlan, updatePlan } from '@/lib/budget/plans-write';
 import type { PlanSpan } from '@/lib/budget/plans';
@@ -34,19 +35,13 @@ export function PlanSheet({ plan, thisMonth, onClose, onSaved }: { plan: PlanSpa
     if ('error' in r) return setProblem(r.error);
     onSaved(plan ? plan.id : (r.id ?? null));
   };
-  const remove = () =>
-    Alert.alert(`Delete ${plan!.name}?`, 'Its lines go with it. The normal budget applies to those cutoffs again.', [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          const r = await deletePlan(supabase, plan!.id);
-          if ('error' in r) setProblem(r.error);
-          else onSaved(null);
-        },
-      },
-    ]);
+  const ask = useConfirm();
+  const remove = async () => {
+    if (!(await ask({ title: `Delete “${plan!.name}”?`, message: 'Its lines go with it. The normal budget applies to those cutoffs again.', confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true }))) return;
+    const r = await deletePlan(supabase, plan!.id);
+    if ('error' in r) setProblem(r.error);
+    else onSaved(null);
+  };
 
   const monthRow = (value: YearMonth, set: (m: YearMonth) => void) => (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -63,7 +58,7 @@ export function PlanSheet({ plan, thisMonth, onClose, onSaved }: { plan: PlanSpa
   );
 
   return (
-    <Sheet title={plan ? 'Edit plan' : 'New budget plan'} onClose={onClose}>
+    <Sheet title={plan ? 'Edit plan' : 'New budget plan'} icon="calendar-outline" subtitle="A budget for a range of cutoffs" onClose={onClose}>
       <Field label="Name">
         <Input value={name} onChangeText={setName} maxLength={40} placeholder="e.g. Japan trip" />
       </Field>
@@ -77,7 +72,7 @@ export function PlanSheet({ plan, thisMonth, onClose, onSaved }: { plan: PlanSpa
       </Field>
       {!plan ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>Your current budget lines are copied into the plan. Change them after.</Text> : null}
       {plan ? (
-        <Pressable onPress={remove} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+        <Pressable onPress={() => void remove()} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>Delete this plan</Text>
         </Pressable>
       ) : null}

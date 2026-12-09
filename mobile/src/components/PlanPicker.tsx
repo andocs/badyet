@@ -1,18 +1,24 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { cutoffRefLabel, type PlanSpan } from '@/lib/budget/plans';
 import { deletePlan } from '@/lib/budget/plans-write';
+import { money } from '@/lib/domain/money';
+import { useConfirm } from '~/components/Confirm';
 import { Sheet } from '~/components/Sheet';
+import { useHide } from '~/lib/hide';
+import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 
 /** What the budget shown is: a plan, or the normal budget. */
-export function BudgetInfoSheet({ plan, onClose }: { plan: PlanSpan | null; onClose: () => void }) {
+export function BudgetInfoSheet({ plan, state, payrollTotal, onClose }: { plan: PlanSpan | null; state: 'assigned' | 'open' | 'over'; payrollTotal: number; onClose: () => void }) {
   const c = useTheme();
+  const { hide } = useHide();
   const bold = { fontFamily: fonts.bodyBold, color: c.ink };
+  const stateWords = state === 'over' ? 'Lines are over take-home.' : state === 'open' ? 'Not assigned to any line yet.' : 'Every peso is assigned.';
   return (
-    <Sheet title="About this budget" onClose={onClose}>
+    <Sheet title="About this budget" icon="pie-chart-outline" subtitle={plan ? 'A plan for a range of cutoffs' : 'Applies when no plan does'} onClose={onClose}>
       <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 15, lineHeight: 22 }}>
         {plan ? (
           <>
@@ -24,6 +30,10 @@ export function BudgetInfoSheet({ plan, onClose }: { plan: PlanSpan | null; onCl
           </>
         )}
       </Text>
+      <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13, lineHeight: 20 }}>
+        {stateWords}
+        {payrollTotal > 0 ? ` Includes ${peso(money(payrollTotal), hide)} from your payslip.` : ''}
+      </Text>
     </Sheet>
   );
 }
@@ -33,19 +43,13 @@ export function PlanMenuSheet({ plans, selected, activeNow, onChoose, onEdit, on
   const c = useTheme();
   const [problem, setProblem] = useState<string | null>(null);
 
-  const ask = (p: PlanSpan) =>
-    Alert.alert(`Delete ${p.name}?`, 'Its lines go with it. The normal budget applies to those cutoffs again.', [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          const r = await deletePlan(supabase, p.id);
-          if ('error' in r) setProblem(r.error);
-          else onDeleted(p.id);
-        },
-      },
-    ]);
+  const confirm = useConfirm();
+  const ask = async (p: PlanSpan) => {
+    if (!(await confirm({ title: `Delete “${p.name}”?`, message: 'Its lines go with it. The normal budget applies to those cutoffs again.', confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true }))) return;
+    const r = await deletePlan(supabase, p.id);
+    if ('error' in r) setProblem(r.error);
+    else onDeleted(p.id);
+  };
 
   const row = (id: string | null, name: string, dates: string, plan: PlanSpan | null) => {
     const on = selected === id;
@@ -75,7 +79,7 @@ export function PlanMenuSheet({ plans, selected, activeNow, onChoose, onEdit, on
   };
 
   return (
-    <Sheet title="Budgets" onClose={onClose}>
+    <Sheet title="Budgets" icon="pie-chart-outline" subtitle="Pick which budget to show" onClose={onClose}>
       {row(null, 'Normal budget', 'Every cutoff no plan covers', null)}
       {plans.map((p) => row(p.id, p.name, `${cutoffRefLabel(p.from)} to ${cutoffRefLabel(p.to)}`, p))}
       {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}

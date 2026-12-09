@@ -26,7 +26,8 @@ const NIGHT = process.env.THEME === "light" ? "no" : "yes";
 const SHEETS = [
   ["account", "/accounts", "Pocket"], ["budget-line", "/plan/budget", "Groceries"], ["budget-plans", "/plan/budget", "Choose budget"], ["budget-info", "/plan/budget", "About this budget"],
   ["inbox-all", "/inbox", "All activity"], ["inbox-page-2", "/inbox", ["All activity", "Next page"]], ["planned-page-2", "/", "Next page"], ["inbox-edit", "/inbox", "Edit Coffee shop"],
-  ["lend-money", "/plan/lending", "+ Lend money"], ["date-picker", "/plan/lending", ["+ Lend money", "Lent on: 9 Dec 2026. Change"]], ["loan", "/plan/installments", "Car"], ["new-fund", "/plan/funds", "+ New fund"],
+  ["lend-money", "/plan/lending", "+ Lend money"], ["confirm-delete-plan", "/plan/budget", ["Choose budget", "Delete Japan trip"]], ["confirm-delete-line", "/plan/budget", ["Edit Groceries", "Delete"]], ["dropdown-open", "/plan/funds", ["+ New fund", "Linked account"]],
+  ["amount-invalid", "/plan/budget", ["Edit Groceries", "1st cutoff", "type:x"]], ["date-picker", "/plan/lending", ["+ Lend money", "Lent on: 9 Dec 2026. Change"]], ["loan", "/plan/installments", "Car"], ["new-fund", "/plan/funds", "+ New fund"],
   ["forecast-years", "/plan/forecast", "Year by year"], ["new-rule", "/rules", "+ New rule"], ["paydays", "/settings", "10th and 25th"], ["bonus-edit", "/plan/bonuses", "Edit"],
 ];
 const PKG = "com.docoats.badyet";
@@ -41,12 +42,14 @@ const adb = (...args) => execFileSync(ADB, args, { encoding: "utf8", maxBuffer: 
 const screen = () => execFileSync(ADB, ["exec-out", "screencap", "-p"], { maxBuffer: 50e6 });
 const open = (url) => adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", `'${url}'`, PKG);
 /** Waits until the screen has stopped loading: the server quiet for 2 seconds and two pictures one second apart the same. */
-async function settled(max = 60_000) {
-  const until = Date.now() + max;
+async function settled(max = 60_000, needAsk = false) {
+  const started = Date.now();
+  const until = started + max;
   await sleep(1500);
   let before = null;
   while (Date.now() < until) {
-    const quiet = Date.now() - lastAsk > 2000;
+    // A page that has to fetch its data is not done until it has asked, and the server has then gone quiet.
+    const quiet = Date.now() - lastAsk > 2000 && (!needAsk || lastAsk >= started);
     const now = screen();
     if (quiet && before && now.equals(before)) return;
     before = now;
@@ -159,7 +162,8 @@ try {
       continue;
     }
     open(`badyet://${route === "/" ? "/" : route}`);
-    await settled();
+    await settled(60_000, true);
+    await sleep(3000); // some screens (Forecast) work for a while after their data arrives
     const name = route === "/" ? "now" : route.slice(1).replace(/\//g, "-");
     // A long screen is photographed in steps: scroll until nothing moves.
     let before = null;
@@ -176,11 +180,13 @@ try {
   if (process.argv.includes("--sheets")) {
     for (const [name, route, text] of SHEETS.filter(([n]) => !process.env.SHEET || process.env.SHEET.split(",").includes(n))) {
       open(`badyet://${route}`);
-      await settled();
+      await settled(60_000, true);
+    await sleep(3000); // some screens (Forecast) work for a while after their data arrives
       // One tap, or several in a row (a second view inside the first).
       const taps = [text].flat();
       let found = true;
       for (const t of taps) {
+        if (t.startsWith("type:")) { adb("shell", "input", "text", t.slice(5)); await sleep(1200); continue; }
         // A button below the fold: scroll down a little at a time until it shows.
         let hit = tap(t);
         for (let i = 0; i < 8 && !hit; i += 1) {
@@ -228,7 +234,8 @@ try {
     let hidden = false;
     for (const [route, name] of [["/plan/history", "plan-history-hidden"], ["/", "now-hidden"]]) {
       open(`badyet://${route}`);
-      await settled();
+      await settled(60_000, true);
+    await sleep(3000); // some screens (Forecast) work for a while after their data arrives
       await top();
       if (!hidden) eye();
       hidden = true;

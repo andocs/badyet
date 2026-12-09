@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
 import Svg, { Circle, G, Text as SvgText } from 'react-native-svg';
 import { cycleInfo, daysBetween, ordinal, payProgress, type BillingPeriod } from '@/lib/cards/billing';
 import type { Card } from '@/lib/cards/load';
@@ -241,12 +242,12 @@ export function CardSettingsSheet({ card, onClose, onSaved }: { card: Card; onCl
         <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{label}</Text>
         <Text style={hint}>{sub}</Text>
       </View>
-      <Switch value={on} onValueChange={onChange} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel={label} />
+      <AppSwitch value={on} onValueChange={onChange} label={label} />
     </View>
   );
 
   return (
-    <Sheet title="Card settings" onClose={onClose}>
+    <Sheet title="Card settings" icon="card-outline" subtitle="Limit, statement and due dates, alerts." onClose={onClose}>
       <Text style={hint}>{card.name}</Text>
       {editLimit ? (
         <Field label="Credit limit (₱)">

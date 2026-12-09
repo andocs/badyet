@@ -10,7 +10,7 @@ import { money } from '@/lib/domain/money';
 import type { BonusRule } from '@/lib/engine/types';
 import { EXEMPTION_CAP } from '@/lib/windfall/compute';
 import { EditBonusSheet, ReceivedSheet, RuleSheet } from '~/components/BonusSheets';
-import { Amount, Body, Card, Chip, Notice, Screen, Tick } from '~/components/ui';
+import { Amount, Body, Card, Chip, Loading, Notice, Screen, Tick } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
@@ -173,7 +173,7 @@ export default function Bonuses() {
   return (
     <Screen title="Bonuses" refreshing={refreshing} onRefresh={reload}>
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {!data && !error ? <Notice>Loading…</Notice> : null}
+      {!data && !error ? <Loading shape="forecast" /> : null}
 
       {data ? (
         <>

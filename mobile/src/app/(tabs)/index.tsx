@@ -5,6 +5,8 @@ import { HistoryScreen } from '~/components/HistoryView';
 import { Pager } from '~/components/Pager';
 import { SlideSwitch } from '~/components/SlideSwitch';
 import { useToast } from '~/components/Toast';
+import { useConfirm } from '~/components/Confirm';
+import { Ionicons } from '@expo/vector-icons';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { undoBillSent } from '@/lib/bills/send';
 import { isoDate } from '@/lib/domain/dates';
@@ -25,7 +27,7 @@ import { GmailBanner } from '~/components/GmailBanner';
 import { stableColor } from '@/lib/accounts/order';
 import { HeldNotice } from '~/components/HeldNotice';
 import { Runway } from '~/components/Runway';
-import { Amount, Body, Card, Notice, Screen, Tick } from '~/components/ui';
+import { Amount, Body, Card, Loading, Notice, Screen, Tick } from '~/components/ui';
 import { resolveColor } from '~/lib/color';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
@@ -60,7 +62,7 @@ function Today({ top }: { top: ReactNode }) {
     return (
       <Screen title="Now" refreshing={refreshing} onRefresh={reload}>
         {top}
-        {error ? <Notice tone="error">{error}</Notice> : <Notice>Loading…</Notice>}
+        {error ? <Notice tone="error">{error}</Notice> : <Loading shape="now" />}
       </Screen>
     );
   }
@@ -268,9 +270,9 @@ function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: nu
               </Text>
             </View>
           </View>
-          <View style={s.row}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Amount value={e.left} style={{ color: e.left < 0 ? c.err : c.ink }} />
-            <Text style={{ color: c.muted, fontSize: 14 }}>{open ? '▴' : '▾'}</Text>
+            <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={18} color={c.muted} />
           </View>
         </View>
         <View style={{ marginTop: 10 }}>
@@ -359,22 +361,17 @@ function Bills({ view, accounts, onChanged }: { view: NowView; accounts: Account
   const sent = view.bills.filter((b) => b.sent).length;
   const [paying, setPaying] = useState<Bill | null>(null);
   const toast = useToast();
-  const undo = (b: Bill) =>
-    Alert.alert(`Undo ${b.name}?`, 'A payment made with Mark sent is cancelled. A captured payment stays, it just no longer marks the bill.', [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Undo',
-        style: 'destructive',
-        onPress: async () => {
-          const r = await undoBillSent(supabase, b.txnId!);
-          if ('error' in r) Alert.alert('Could not undo', r.error);
-          else {
-            toast(`${b.name} is not marked sent any more.`);
-            onChanged();
-          }
-        },
-      },
-    ]);
+  const ask = useConfirm();
+  const undo =(b: Bill) =>
+    void (async () => {
+      if (!(await ask({ title: `Undo ${b.name}?`, message: 'A payment made with Mark sent is cancelled. A captured payment stays, it just no longer marks the bill.', confirmLabel: 'Undo', cancelLabel: 'Keep', danger: true }))) return;
+      const r = await undoBillSent(supabase, b.txnId!);
+      if ('error' in r) Alert.alert('Could not undo', r.error);
+      else {
+        toast(`${b.name} is not marked sent any more.`);
+        onChanged();
+      }
+    })();
   return (
     <Card>
       <View style={s.between}>

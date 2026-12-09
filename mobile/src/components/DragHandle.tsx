@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { PanResponder, View } from 'react-native';
 import { useTheme } from '~/lib/theme';
@@ -45,7 +44,15 @@ export function DragHandle({ label, onStart, onMove, onEnd, onStep }: Props) {
       hitSlop={{ top: 8, bottom: 8 }}
       style={{ width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' }}
     >
-      <Ionicons name="reorder-two-outline" size={24} color={c.muted} />
+      <View style={{ flexDirection: 'row', gap: 3 }}>
+        {[0, 1].map((col) => (
+          <View key={col} style={{ gap: 3 }}>
+            {[0, 1, 2].map((row) => (
+              <View key={row} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: c.muted }} />
+            ))}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

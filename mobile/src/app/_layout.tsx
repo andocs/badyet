@@ -5,6 +5,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ConfirmProvider } from '~/components/Confirm';
 import { ToastProvider } from '~/components/Toast';
 import { CaptureRunner } from '~/lib/CaptureRunner';
 import { HideProvider } from '~/lib/hide';
@@ -45,9 +46,11 @@ export default function RootLayout() {
         <HideProvider>
           <SyncProvider>
             <ToastProvider>
-              <StatusBar style="auto" />
-              <CaptureRunner />
-              <Gate />
+              <ConfirmProvider>
+                <StatusBar style="auto" />
+                <CaptureRunner />
+                <Gate />
+              </ConfirmProvider>
             </ToastProvider>
           </SyncProvider>
         </HideProvider>

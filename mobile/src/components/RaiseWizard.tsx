@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
+import { Dropdown } from '~/components/Dropdown';
 import { addMonths, type YearMonth } from '@/lib/domain/dates';
 import { money, mulBp, parsePesos, sub } from '@/lib/domain/money';
 import { monthRange } from '@/lib/engine/months';
@@ -155,7 +157,7 @@ export function RaiseWizard({
   const canNext = step === 1 ? numbersOk : true;
 
   return (
-    <Sheet title="Raise or promotion" onClose={onClose}>
+    <Sheet title="Raise or promotion" icon="cash-outline" subtitle="Add a raise, allowance or one-off to your pay." onClose={onClose}>
       <View style={s.steps}>
         {STEPS.map((x, i) => (
           <View key={x} style={[s.stepBar, { backgroundColor: i <= step ? c.accent : c.line }]} />
@@ -227,11 +229,7 @@ export function RaiseWizard({
               </Field>
               {alFreq === 'yearly' ? (
                 <Field label="Month it lands">
-                  <View style={s.chips}>
-                    {MON.map((m, i) => (
-                      <Chip key={m} label={m} on={alMonth === i + 1} onPress={() => setAlMonth(i + 1)} />
-                    ))}
-                  </View>
+                  <Dropdown showLabel={false} label="Month it lands" value={String(alMonth)} options={MON.map((m, i) => ({ value: String(i + 1), label: m }))} onChange={(v) => setAlMonth(Number(v))} />
                 </Field>
               ) : null}
               <Field label="Lands in the">
@@ -257,7 +255,7 @@ export function RaiseWizard({
           {kind === 'allowance' || kind === 'adjustment' ? (
             <View style={s.between}>
               <Text style={bold}>Payroll taxes it</Text>
-              <Switch value={taxable} onValueChange={setTaxable} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel="Payroll taxes it" />
+              <AppSwitch value={taxable} onValueChange={setTaxable} label="Payroll taxes it" />
             </View>
           ) : null}
         </>

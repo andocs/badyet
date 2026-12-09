@@ -43,7 +43,7 @@ export function ReconcileSheet({ a, onClose, onSaved }: { a: AccountCard; onClos
   const entered = text.trim() === '' ? undefined : parsePesos(text.trim());
   const diff = entered === undefined ? null : money(entered - shown);
   return (
-    <Sheet title={`Reconcile ${a.name}`} onClose={onClose}>
+    <Sheet title={`Reconcile ${a.name}`} icon="wallet-outline" subtitle="Match the app to what your bank shows." onClose={onClose}>
       <Field label={owed ? 'Amount you owe now (₱)' : 'Real balance (₱)'}>
         <Input value={text} onChangeText={setText} keyboardType="decimal-pad" placeholder="1,250.50" />
       </Field>
@@ -79,7 +79,7 @@ export function MoveSheet({ accounts, from, to, onClose, onSaved }: { accounts: 
     return x.kind === 'credit' ? peso(creditOwed(balance), hide) : peso(balance, hide);
   };
   return (
-    <Sheet title={to ? 'Record a payment' : 'Move money'} onClose={onClose}>
+    <Sheet title={to ? 'Record a payment' : 'Move money'} icon="swap-horizontal-outline" subtitle={to ? 'Pay the card from another account.' : 'Move money between your accounts.'} onClose={onClose}>
       <CardStack label="From" value={fromId} onChange={setFromId} accounts={accounts.map(stack)} />
       <CardStack label="To" noneLabel="Pick an account" value={target?.id ?? null} onChange={(v) => setToId(v || null)} accounts={accounts.filter((x) => x.id !== fromId).map(stack)} />
       <Field label="Amount (₱)">
@@ -135,7 +135,7 @@ export function AddAccountSheet({ onClose, onSaved }: { onClose: () => void; onS
   const [dueDay, setDueDay] = useState('');
   const { problem, busy, run } = useSave(onSaved);
   return (
-    <Sheet title="Add account" onClose={onClose}>
+    <Sheet title="Add account" icon="wallet-outline" subtitle="A bank, wallet, card or cash on hand." onClose={onClose}>
       <Preview name={name} kind={kind} last4={last4} color={color} balanceText={`${peso(money(parsePesos(opening.trim()) ?? 0), hide)}${kind === 'credit' ? ' owed' : ''}`} sub={kind === 'credit' ? 'owed' : 'Starting balance'} />
       <Field label="Name">
         <Input value={name} onChangeText={setName} maxLength={30} placeholder="Bank" />
@@ -189,7 +189,7 @@ export function EditAccountSheet({ a, onClose, onSaved }: { a: AccountCard; onCl
   const { problem, busy, run } = useSave(onSaved);
   const owed = a.kind === 'credit';
   return (
-    <Sheet title={`Edit ${a.name}`} onClose={onClose}>
+    <Sheet title={`Edit ${a.name}`} icon="wallet-outline" subtitle="Name, bank, last digits and colour." onClose={onClose}>
       <Preview name={name} kind={a.kind as AccountKind} last4={last4} color={color} balanceText={`${peso(owed ? creditOwed(a.balance) : a.balance, hide)}${owed ? ' owed' : ''}`} sub={institution.trim() || 'Balance now'} />
       <Field label="Name">
         <Input value={name} onChangeText={setName} maxLength={30} />

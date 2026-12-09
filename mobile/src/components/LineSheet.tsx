@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppSwitch } from '~/components/AppSwitch';
+import { useConfirm } from '~/components/Confirm';
+import { Dropdown } from '~/components/Dropdown';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FUND_NEW, FUND_NONE, choiceFrom, type FundChoice } from '@/lib/budget/fund-link';
 import { SHEET, goalMonths, lineSummary, monthlyOf, type SheetKind } from '@/lib/budget/line-sheet';
@@ -121,6 +124,7 @@ export function LineSheet({
   onSaved: (message: string) => void;
 }) {
   const c = useTheme();
+  const ask = useConfirm();
   const insets = useSafeAreaInsets();
   const { hide } = useHide();
   const [d, setD] = useState<Draft>(start);
@@ -168,19 +172,12 @@ export function LineSheet({
     else onSaved(`${d.name.trim() || 'The line'} saved.`);
   }
 
-  function remove() {
-    Alert.alert('Delete this line?', `${d.name || 'This line'} will leave the budget. Transactions stay; they just lose the link.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          const r = await deleteLine(supabase, d.id!);
-          if ('error' in r) setProblem(r.error);
-          else onSaved(`${d.name.trim() || 'The line'} deleted.`);
-        },
-      },
-    ]);
+  async function remove() {
+    const ok = await ask({ title: `Delete “${d.name.trim() || 'this line'}”?`, message: 'It will leave the budget. Transactions stay; they just lose the link.', confirmLabel: 'Delete', danger: true });
+    if (!ok) return;
+    const r = await deleteLine(supabase, d.id!);
+    if ('error' in r) setProblem(r.error);
+    else onSaved(`${d.name.trim() || 'The line'} deleted.`);
   }
 
   const hint = (text: string) => <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{text}</Text>;
@@ -224,9 +221,13 @@ export function LineSheet({
   );
   const category = (
     <Field label="Category">
-      <View style={s.chips}>
-        {categories.map((x) => <Chip key={x.id} label={x.name} on={d.categoryId === x.id} onPress={() => set('categoryId', x.id)} />)}
-      </View>
+      {categories.length > 6 ? (
+        <Dropdown showLabel={false} label="Category" value={d.categoryId} options={categories.map((x) => ({ value: x.id, label: x.name }))} onChange={(v) => set('categoryId', v as string)} />
+      ) : (
+        <View style={s.chips}>
+          {categories.map((x) => <Chip key={x.id} label={x.name} on={d.categoryId === x.id} onPress={() => set('categoryId', x.id)} />)}
+        </View>
+      )}
     </Field>
   );
   const account = (label: string) => (
@@ -238,7 +239,7 @@ export function LineSheet({
         <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{label}</Text>
         {hint(note)}
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.ink} accessibilityLabel={label} />
+      <AppSwitch value={value} onValueChange={onChange} label={label} />
     </View>
   );
   const daily = toggle('Counts toward daily spend', 'Safe-to-spend on Now includes it.', d.countsToDaily, (v) => set('countsToDaily', v));
@@ -370,7 +371,7 @@ export function LineSheet({
               <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>{busy ? 'Saving…' : d.id ? 'Save line' : 'Add line'}</Text>
             </Pressable>
             {d.id ? (
-              <Pressable onPress={remove} accessibilityRole="button" style={[s.btn, { backgroundColor: c.errTint }]}>
+              <Pressable onPress={() => void remove()} accessibilityRole="button" style={[s.btn, { backgroundColor: c.errTint }]}>
                 <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>Delete</Text>
               </Pressable>
             ) : null}
