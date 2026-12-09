@@ -9,9 +9,33 @@ import { fonts, useTheme } from '~/lib/theme';
 import { PressScale } from './PressScale';
 
 /** The bottom sheet every add or edit opens in: scrim, grab bar, title, scrolling body. */
-export function Sheet({ title, onClose, children, footer, icon = 'create-outline', iconColor, subtitle }: { title: string; onClose: () => void; children: ReactNode; /** Stays put under the scrolling body. */ footer?: ReactNode; icon?: keyof typeof Ionicons.glyphMap; iconColor?: string; subtitle?: string }) {
+export function Sheet({ title, onClose, children, footer, icon = 'create-outline', iconColor, subtitle, full = false }: { title: string; onClose: () => void; children: ReactNode; /** Stays put under the scrolling body. */ footer?: ReactNode; icon?: keyof typeof Ionicons.glyphMap; iconColor?: string; subtitle?: string; /** Fill the whole screen (a wizard) instead of rising from the bottom. */ full?: boolean }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  if (full) {
+    return (
+      <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+        <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12, paddingHorizontal: 16, gap: 12 }}>
+          <View style={s.head}>
+            <View style={[s.round, { backgroundColor: iconColor ?? c.accent }]}>
+              <Ionicons name={icon} size={20} color={c.onAccent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 20 }}>{title}</Text>
+              {subtitle ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>{subtitle}</Text> : null}
+            </View>
+            <PressScale onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" innerStyle={[s.round, { backgroundColor: c.soft }]}>
+              <Ionicons name="close" size={20} color={c.ink} />
+            </PressScale>
+          </View>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 12 }} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+          {footer}
+        </View>
+      </Modal>
+    );
+  }
   return (
     <Modal visible animationType="slide" transparent onRequestClose={onClose}>
       <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close" />

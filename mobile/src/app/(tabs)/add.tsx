@@ -10,7 +10,7 @@ import { todayManila } from '@/lib/plans/validate';
 import { checkDraft, newDraft, type BillDraft } from '@/lib/split/draft';
 import { AmountHero } from '~/components/AmountHero';
 import { SwitchRow, TypeSwitch, type TxType } from '~/components/Entry';
-import { PaidFromPicker } from '~/components/PaidFromPicker';
+import { CardStack } from '~/components/CardStack';
 import { lendingEnv } from '~/components/Lending';
 import { PaybackPanel, RefundPanel, TransferPanel } from '~/components/QuickMoves';
 import { Field, Input } from '~/components/Sheet';
@@ -142,7 +142,7 @@ export default function QuickAdd() {
               <Field label="Where">
                 <Input value={merchant} onChangeText={setMerchant} placeholder="Shop or note" maxLength={80} />
               </Field>
-              <PaidFromPicker label="Paid from" accounts={cards} value={account} onChange={setAccountId} />
+              <CardStack label="Paid from" accounts={cards} value={account} onChange={setAccountId} />
               <Dropdown
                 label="Category"
                 value={categoryId}

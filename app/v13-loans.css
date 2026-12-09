@@ -41,3 +41,10 @@
 .v13 .v-loancalc dd{margin:0}
 /* the card stack takes its balances as plain text, so hide-amounts is applied here */
 html[data-hide="1"] .v13 .v-loandlg .v-csbox button>span:last-child{visibility:hidden}
+
+/* Lending, laid out like Loans: a person's initial instead of a ring, lent and still owed side by side with a hairline between */
+.v13 .v-lavatar{display:grid;place-items:center;flex:none;border-radius:50%;color:#04281C;font:800 18px var(--font-display),system-ui,sans-serif}
+.v13 .v-lendfig{display:grid;grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr);gap:14px;align-items:stretch}
+.v13 .v-lendfig>i{background:var(--line);width:1px}
+.v13 .v-lendfig>span{display:flex;flex-direction:column;gap:2px}
+.v13 .v-lendfig b{font:800 18px var(--font-display),system-ui,sans-serif}

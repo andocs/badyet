@@ -54,9 +54,8 @@ export function CardBilling({ card, onEdit, onPay }: { card: Card; onEdit: () =>
       <View style={{ gap: 4 }}>
         <Bar fraction={used / 100} color={c.accent} />
         <Text style={text}>
-          {used}% of {peso(money(card.limit!), hide)} · {peso(money(Math.max(0, card.limit! - card.owed)), hide)} available
-          {card.warnOn ? ` · warns at ${card.warnPct ?? DEFAULT_WARN_PCT}%` : ''}
-          {dueIn === null ? '' : dueIn < 0 ? ' · overdue' : dueIn === 0 ? ' · due today' : ` · due in ${dueIn} ${dueIn === 1 ? 'day' : 'days'}`}
+          {used}% of {peso(money(card.limit!), hide)} · {peso(money(Math.max(0, card.limit! - card.owed)), hide)} left
+          {dueIn !== null && dueIn < 0 ? ' · overdue' : ''}
         </Text>
       </View>
     );
@@ -75,7 +74,7 @@ export function CardBilling({ card, onEdit, onPay }: { card: Card; onEdit: () =>
   const stat = (label: string, value: number, color: string) => (
     <View style={[s.stat, { backgroundColor: c.soft }]}>
       <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 11 }}>{label.toUpperCase()}</Text>
-      <Amount value={money(value)} style={{ fontFamily: fonts.display, fontSize: 15, color }} />
+      <Amount value={money(value)} fit style={{ fontFamily: fonts.display, fontSize: 15, color }} />
     </View>
   );
   const step = (key: string, title: string, sub: string, dot: string, amount?: number) => (
@@ -100,17 +99,16 @@ export function CardBilling({ card, onEdit, onPay }: { card: Card; onEdit: () =>
         <View style={s.two}>
           {stat(p.open ? 'Charged' : 'Statement', p.open ? p.spent : p.statement, c.ink)}
           {stat(`Paid (${p.payments.length})`, p.paid, c.accentText)}
-          {stat(p.open ? 'Owed now' : 'Still to pay', p.remaining, p.remaining > 0 ? c.gold : c.ink)}
+          {stat(p.open ? 'Owed now' : 'To pay', p.remaining, p.remaining > 0 ? c.gold : c.ink)}
         </View>
         <View style={[s.paybar, { backgroundColor: c.soft }]} accessible accessibilityLabel={`${percent} percent paid in ${p.payments.length} payments`}>
           {segments.map((w, i) => (
             <View key={i} style={{ width: `${w}%`, height: 12, backgroundColor: c.accent, borderRightWidth: 2, borderRightColor: c.surface }} />
           ))}
         </View>
-        <View style={[s.two, { justifyContent: 'space-between' }]}>
-          <Text style={text}>{percent}% paid</Text>
-          <Text style={text}>{p.dueOn ? `due ${shortDate(p.dueOn)}` : ''}</Text>
-        </View>
+        <Text style={text}>
+          {percent}% paid{p.dueOn ? ` · due ${shortDate(p.dueOn)}` : ''}
+        </Text>
       </View>
       <View style={box}>
         <Text style={heading}>{p.open ? 'Payments this period' : 'Payments on this statement'}</Text>
@@ -131,6 +129,7 @@ function Charged({ p }: { p: BillingPeriod }) {
   const total = slices.reduce((sum, x) => sum + x.amount, 0);
   const round = 2 * Math.PI * 56;
   const words = `${count} ${count === 1 ? 'charge' : 'charges'}`;
+  const centre = peso(money(total), hide).replace(/\.00$/, '');
   return (
     <View style={[s.box, { borderColor: c.line }]}>
       <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>What was charged</Text>
@@ -138,17 +137,17 @@ function Charged({ p }: { p: BillingPeriod }) {
         <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>Nothing charged in this period.</Text>
       ) : (
         <View style={s.donut}>
-          <Svg width={130} height={130} viewBox="0 0 150 150" accessibilityLabel={words}>
+          <Svg width={210} height={210} viewBox="0 0 150 150" accessibilityLabel={words}>
             <G transform="rotate(-90 75 75)">
               {slices.map((x, i) => {
                 const before = slices.slice(0, i).reduce((sum, y) => sum + y.amount, 0);
                 return <Circle key={x.name} r={56} cx={75} cy={75} fill="none" stroke={SLICE_COLORS[i]} strokeWidth={22} strokeDasharray={[Math.max(0, (round * x.amount) / total - 2), round]} strokeDashoffset={(-round * before) / total} />;
               })}
             </G>
-            <SvgText x={75} y={73} textAnchor="middle" fill={c.ink} fontFamily={fonts.display} fontSize={18}>{peso(money(total), hide).replace(/\.00$/, '')}</SvgText>
-            <SvgText x={75} y={91} textAnchor="middle" fill={c.muted} fontSize={11}>{words}</SvgText>
+            <SvgText x={75} y={75} textAnchor="middle" fill={c.ink} fontFamily={fonts.display} fontSize={centre.length > 7 ? 15 : 17}>{centre}</SvgText>
+            <SvgText x={75} y={92} textAnchor="middle" fill={c.muted} fontSize={10}>{words}</SvgText>
           </Svg>
-          <View style={{ flex: 1, minWidth: 150, gap: 6 }}>
+          <View style={{ alignSelf: 'stretch', gap: 6 }}>
             {slices.map((x, i) => (
               <View key={x.name} style={s.legend}>
                 <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: SLICE_COLORS[i] }} />
@@ -317,7 +316,7 @@ const s = StyleSheet.create({
   paybar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden' },
   step: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  donut: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 18 },
+  donut: { alignItems: 'center', gap: 14 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flab: { fontSize: 11, lineHeight: 14, letterSpacing: 0.7, textTransform: 'uppercase' },
   pill: { minHeight: 44, borderRadius: 999, borderWidth: 2, paddingHorizontal: 16, alignSelf: 'flex-start', justifyContent: 'center' },

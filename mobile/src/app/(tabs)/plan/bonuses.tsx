@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { destColors, destKey } from '@/lib/bonuses/colors';
 import { loadBonuses } from '@/lib/bonuses/load';
 import { bonusCards, yearSummary, type BonusCard } from '@/lib/bonuses/view';
@@ -13,7 +13,8 @@ import { EXEMPTION_CAP } from '@/lib/windfall/compute';
 import { BonusLineSheet, DestSheet, KIND_PILL, saveSplits, splitsOf, UnplacedSheet } from '~/components/BonusEditSheets';
 import { ReceivedSheet, RuleSheet } from '~/components/BonusSheets';
 import { HeroEye } from '~/components/HeroEye';
-import { Amount, Body, Card, Chip, Loading, Notice, Screen, Tick } from '~/components/ui';
+import { MonthStepper } from '~/components/MonthStepper';
+import { Amount, Body, Card, Loading, Notice, Screen, Tick } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
@@ -229,11 +230,15 @@ export default function Bonuses() {
 
       {data ? (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {years.map((y) => (
-              <Chip key={y} label={String(y)} on={y === shownYear} onPress={() => setYear(y)} />
-            ))}
-          </ScrollView>
+          <MonthStepper
+            label={String(shownYear)}
+            prevLabel="Previous year"
+            nextLabel="Next year"
+            prevDisabled={shownYear <= years[0]!}
+            nextDisabled={shownYear >= years[years.length - 1]!}
+            onPrev={() => setYear(shownYear - 1)}
+            onNext={() => setYear(shownYear + 1)}
+          />
 
           {!hasStart ? (
             <Notice>No salary on file yet. Bonuses follow your pay, so add your salary under Salary first.</Notice>
@@ -336,7 +341,7 @@ export default function Bonuses() {
         </>
       ) : null}
       {data && line ? <BonusLineSheet rule={line.rule} card={line.card} baseMultiplier={input!.assumptions.cipMultiplierNum} onClose={() => setLine(null)} onSaved={done} /> : null}
-      {dest ? <DestSheet card={dest.card} index={dest.index} funds={fundList} onClose={() => setDest(null)} onSaved={done} /> : null}
+      {dest ? <DestSheet card={dest.card} index={dest.index} onClose={() => setDest(null)} onSaved={done} /> : null}
       {unplaced ? <UnplacedSheet card={unplaced.card} left={unplaced.left} funds={fundList} onClose={() => setUnplaced(null)} onSaved={done} /> : null}
       {received ? <ReceivedSheet card={received} onClose={() => setReceived(null)} onSaved={done} /> : null}
       {newRule ? <RuleSheet rule={null} kind={newRule === 'any' ? undefined : newRule} onClose={() => setNewRule(null)} onSaved={done} /> : null}

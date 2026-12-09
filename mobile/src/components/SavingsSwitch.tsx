@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
-import { SlideSwitch } from '~/components/SlideSwitch';
+import { TabsBar } from '~/components/TabsBar';
 
 /** Funds / Forecast under the Savings title. Each is its own page, so choosing the other one opens it. */
 export function SavingsSwitch({ current }: { current: 'funds' | 'forecast' }) {
   return (
-    <SlideSwitch
+    <TabsBar
       label="Savings view"
       value={current}
       options={[{ value: 'funds', label: 'Funds' }, { value: 'forecast', label: 'Forecast' }]}

@@ -116,22 +116,19 @@ export function BonusLineSheet({ rule, card, baseMultiplier, onClose, onSaved }:
   );
 }
 
-const PICK_KINDS: Record<string, DestKind> = { Travel: 'purchase', 'Gadget swap': 'purchase', 'Big purchase': 'purchase', 'Extra on a loan': 'debt', 'Treat myself': 'wants' };
-const PICKS = Object.keys(PICK_KINDS).map((k) => ({ value: k, label: k }));
-
-/** Add or edit one destination of a bonus: a fund (general savings) or a custom line, with its amount and share. */
-export function DestSheet({ card, index, funds, onClose, onSaved }: { card: BonusCard; index: number | null; funds: { id: string; name: string }[]; onClose: () => void; onSaved: Save }) {
+/** Add or edit one destination of a bonus, as on the web: General savings, or something else you name, with its amount and share. */
+export function DestSheet({ card, index, onClose, onSaved }: { card: BonusCard; index: number | null; onClose: () => void; onSaved: Save }) {
   const c = useTheme();
   const ask = useConfirm();
   const d = index === null ? null : (card.dests[index] ?? null);
   const hasFund = card.dests.some((x, i) => x.kind === 'fund' && i !== index);
   const [mode, setMode] = useState<'fund' | 'custom'>(d ? (d.kind === 'fund' ? 'fund' : 'custom') : hasFund ? 'custom' : 'fund');
   const [name, setName] = useState(d && d.kind !== 'fund' ? (d.label ?? d.name) : '');
-  const [kind, setKind] = useState<DestKind>(d && d.kind !== 'fund' ? d.kind : 'purchase');
-  const [linked, setLinked] = useState<string | null>(d && d.kind !== 'fund' ? d.targetId : null);
+  // A new custom line counts as wants, like the web's; one you are editing keeps the kind and link it already has.
+  const kind: DestKind = d && d.kind !== 'fund' ? d.kind : 'wants';
+  const linked: string | null = d && d.kind !== 'fund' ? d.targetId : null;
   const [amount, setAmount] = useState(d ? formatPesos(d.amount, { symbol: false }) : '');
   const [pct, setPct] = useState(d && card.net > 0 ? String(+((d.amount / card.net) * 100).toFixed(2)) : '');
-  const [pick, setPick] = useState<string | null>(null);
   const { problem, setProblem, busy, run } = useSheetRun(onSaved);
 
   const changeAmount = (t: string) => {
@@ -159,16 +156,13 @@ export function DestSheet({ card, index, funds, onClose, onSaved }: { card: Bonu
 
   return (
     <Sheet title={d ? `Edit ${d.name}` : 'Add destination'} icon="gift-outline" onClose={onClose}>
-      <SlideSwitch label="Destination type" value={mode} options={[{ value: 'fund', label: 'Fund' }, { value: 'custom', label: 'Custom' }]} onChange={(v) => setMode(v as 'fund' | 'custom')} />
-      <Field label="Name">
-        {mode === 'fund' ? <Input value={SAVINGS_NAME} editable={false} /> : <Input value={name} onChangeText={setName} maxLength={60} placeholder="Gift, trip, loan…" />}
-      </Field>
+      <SlideSwitch label="Destination type" value={mode} options={[{ value: 'fund', label: 'General savings' }, { value: 'custom', label: 'Something else' }]} onChange={(v) => setMode(v as 'fund' | 'custom')} />
       {mode === 'custom' ? (
-        <Field label="Linked fund (optional)">
-          <Dropdown showLabel={false} label="Linked fund" value={linked ?? ''} options={[{ value: '', label: 'None' }, ...funds.map((f) => ({ value: f.id, label: f.name }))]} onChange={(v) => setLinked(v || null)} />
+        <Field label="Name">
+          <Input value={name} onChangeText={setName} maxLength={60} placeholder="Name it, e.g. Mom's birthday gift" />
         </Field>
       ) : (
-        <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Fills your funds in priority order; each takes up to its cap.</Text>
+        <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{SAVINGS_NAME} fills your funds in priority order; each takes up to its cap.</Text>
       )}
       <View style={s.row}>
         <View style={{ flex: 1 }}>
@@ -182,21 +176,6 @@ export function DestSheet({ card, index, funds, onClose, onSaved }: { card: Bonu
           </Field>
         </View>
       </View>
-      <Field label="Or pick one">
-        <Dropdown<string>
-          showLabel={false}
-          label="Or pick one"
-          value={pick}
-          placeholder="Pick one"
-          options={PICKS}
-          onChange={(v) => {
-            setPick(v);
-            setName(v);
-            setKind(PICK_KINDS[v]!);
-            setMode('custom');
-          }}
-        />
-      </Field>
       <SaveDeleteRow
         onSave={save}
         busy={busy}

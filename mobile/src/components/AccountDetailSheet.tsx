@@ -39,14 +39,14 @@ function Shell({ a, subtitle, onClose, onReconcile, onEditAccount, children, foo
               <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>{subtitle}</Text>
             </View>
             {onEditAccount ? (
-              <PressScale onPress={onEditAccount} accessibilityRole="button" accessibilityLabel={`Edit ${a.name}`} innerStyle={[s.round, { backgroundColor: c.soft }]}>
+              <PressScale onPress={onEditAccount} accessibilityRole="button" accessibilityLabel={`Edit ${a.name}`} innerStyle={[s.round, s.tiny, { backgroundColor: c.soft }]}>
                 <Ionicons name="pencil-outline" size={20} color={c.ink} />
               </PressScale>
             ) : null}
-            <PressScale onPress={onReconcile} accessibilityRole="button" accessibilityLabel={`Reconcile ${a.name}`} innerStyle={[s.round, { backgroundColor: c.soft }]}>
+            <PressScale onPress={onReconcile} accessibilityRole="button" accessibilityLabel={`Reconcile ${a.name}`} innerStyle={[s.round, s.tiny, { backgroundColor: c.soft }]}>
               <Ionicons name="scale-outline" size={20} color={c.ink} />
             </PressScale>
-            <PressScale onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" innerStyle={[s.round, { backgroundColor: c.soft }]}>
+            <PressScale onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" innerStyle={[s.round, s.tiny, { backgroundColor: c.soft }]}>
               <Ionicons name="close" size={20} color={c.ink} />
             </PressScale>
           </View>
@@ -156,7 +156,7 @@ export function AccountDetailSheet({ a, onClose, onReconcile, onEditAccount, onS
 /** A credit card: what is owed, the statements, payments, then Card settings. */
 export function CardAccountSheet({ a, card, onClose, onReconcile, onEditAccount, onEdit, onPay }: { a: AccountCard; card: CreditCard; onClose: () => void; onReconcile: () => void; onEditAccount?: () => void; onEdit: () => void; onPay: () => void }) {
   const c = useTheme();
-  const days = [card.statementDay === null ? null : `statement day ${card.statementDay}`, card.dueDay === null ? null : `due day ${card.dueDay}`].filter(Boolean).join(' · ');
+  const days = [card.statementDay === null ? null : `stmt ${card.statementDay}`, card.dueDay === null ? null : `due ${card.dueDay}`].filter(Boolean).join(' · ');
   return (
     <Shell a={a} subtitle={days || 'Credit card'} onClose={onClose} onReconcile={onReconcile} onEditAccount={onEditAccount}>
       <View style={s.owedRow}>
@@ -179,6 +179,7 @@ const s = StyleSheet.create({
   grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  tiny: { width: 36, height: 36, borderRadius: 18 },
   band: { borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, gap: 2 },
   actions: { flexDirection: 'row', gap: 10 },
   btn: { minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },

@@ -10,7 +10,7 @@ import { PayslipBuilder } from '~/components/PayslipBuilder';
 import { Dropdown } from '~/components/Dropdown';
 import { SaveRow } from '~/components/SaveRow';
 import { Field, Input } from '~/components/Sheet';
-import { SlideSwitch } from '~/components/SlideSwitch';
+import { TabsBar } from '~/components/TabsBar';
 import { SalaryChart } from '~/components/SalaryChart';
 import { AppSwitch } from '~/components/AppSwitch';
 import { Amount, Card, Notice, Screen } from '~/components/ui';
@@ -68,7 +68,7 @@ export default function Salary() {
       {data && input && !hasStart ? <Notice>No salary on file yet. Run the setup wizard on the web to set your starting pay.</Notice> : null}
 
       {data && input && hasStart ? (
-        <SlideSwitch
+        <TabsBar
           label="Salary view"
           options={[
             { value: 'timeline', label: 'Timeline' },

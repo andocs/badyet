@@ -1026,7 +1026,7 @@ html:has(.v13),.v13,.v13 *{scrollbar-width:thin;scrollbar-color:rgba(127,140,165
 @media(max-width:759px){.v13 .v-addl2{grid-template-columns:1fr 1fr}}
 .v13 .v-kv4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .v13 .v-kv4>div{background:var(--soft);border-radius:8px;padding:10px 12px;font-weight:700}
-.v13 .v-kv4>div{font-size:15px}.v13 .v-kv4>div>.v-kvl{display:block;font:700 11px var(--font-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.v13 .v-kv4>div{font-size:15px}.v13 .v-kv4>div>.v-kvk{display:block;font:700 11px var(--font-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .v13 .v-spedit{display:flex;gap:16px;align-items:flex-end}
 .v13 .v-spedit .v-spamt{flex:none;width:150px}
 .v13 .v-spedit .v-spfund{flex:1;min-width:0}

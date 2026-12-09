@@ -1,6 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
+import { Animated, RefreshControl, ScrollView, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Money } from '@/lib/domain/money';
 import { PressScale } from '~/components/PressScale';
@@ -29,14 +28,13 @@ export function Screen(props: {
   action?: ReactNode;
   /** Stops scrolling and pull-to-refresh, e.g. while a row is being dragged. */
   locked?: boolean;
-  /** True when the screen shows its own eye beside the hero amount, so the header has none. */
+  /** Kept for old callers: the header has no eye any more; hide-amounts is the eye beside a hero amount, or Settings. */
   heroEye?: boolean;
   /** Pinned under the scrolling content, above the tab bar. */
   footer?: ReactNode;
   children: ReactNode;
 }) {
   const c = useTheme();
-  const { hide, toggle } = useHide();
   const insets = useSafeAreaInsets();
   const body = (
     <ScrollView
@@ -55,18 +53,6 @@ export function Screen(props: {
           {props.subtitle ? <Text style={[s.sub, { color: c.muted, fontFamily: fonts.body }]}>{props.subtitle}</Text> : null}
         </View>
         {props.action}
-        {props.heroEye ? null : (
-          <Pressable
-            onPress={toggle}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: hide }}
-            accessibilityLabel="Hide amounts"
-            hitSlop={8}
-            style={[s.eye, { backgroundColor: hide ? c.accent : c.soft }]}
-          >
-            <Ionicons name={hide ? 'eye-off-outline' : 'eye-outline'} size={18} color={hide ? c.onAccent : c.ink} />
-          </Pressable>
-        )}
       </View>
       <Rise>{props.children}</Rise>
     </ScrollView>

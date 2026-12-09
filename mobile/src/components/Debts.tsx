@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 import { money } from '@/lib/domain/money';
 import { PressScale } from '~/components/PressScale';
-import { SlideSwitch } from '~/components/SlideSwitch';
+import { TabsBar } from '~/components/TabsBar';
 import { Amount, Bar, Card, Chip } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { fonts, useTheme } from '~/lib/theme';
@@ -25,7 +25,7 @@ export function HeaderAdd({ label, onPress }: { label: string; onPress: () => vo
 /** Loans / Lending: each is its own page, so a pick opens that page. */
 export function DebtTabs({ current }: { current: 'loans' | 'lending' }) {
   return (
-    <SlideSwitch
+    <TabsBar
       label="Debts"
       value={current}
       onChange={(v) => v !== current && router.navigate(v === 'loans' ? '/plan/installments' : '/plan/lending')}

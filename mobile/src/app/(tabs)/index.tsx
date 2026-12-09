@@ -1,9 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { HistoryScreen } from '~/components/HistoryView';
+import { useState } from 'react';
 import { Pager } from '~/components/Pager';
-import { SlideSwitch } from '~/components/SlideSwitch';
 import { useToast } from '~/components/Toast';
 import { useConfirm } from '~/components/Confirm';
 import { Ionicons } from '@expo/vector-icons';
@@ -36,15 +34,12 @@ import { useLoad } from '~/lib/useLoad';
 const CARD_COLORS = ['#2F5BD7', '#087A5A', '#B03030', '#7A3FB8', '#0F7A95', '#B83A86'];
 const KIND: Record<string, string> = { ewallet: 'E-wallet', debit: 'Debit', savings: 'Savings', credit: 'Credit', cash: 'Cash' };
 
-const TABS = [{ value: 'today', label: 'Today' }, { value: 'history', label: 'History' }];
-
+// History is its own page now (More menu), so Now no longer carries a Today / History switch.
 export default function Now() {
-  const [tab, setTab] = useState('today');
-  const top = <SlideSwitch label="Now or history" options={TABS} value={tab} onChange={setTab} />;
-  return tab === 'history' ? <HistoryScreen top={top} /> : <Today top={top} />;
+  return <Today />;
 }
 
-function Today({ top }: { top: ReactNode }) {
+function Today() {
   const c = useTheme();
   const router = useRouter();
   const { data, error, refreshing, reload } = useLoad(async () => {
@@ -57,7 +52,6 @@ function Today({ top }: { top: ReactNode }) {
   if (!data) {
     return (
       <Screen title="Now" refreshing={refreshing} onRefresh={reload}>
-        {top}
         {error ? <Notice tone="error">{error}</Notice> : <Loading shape="now" />}
       </Screen>
     );
@@ -65,7 +59,6 @@ function Today({ top }: { top: ReactNode }) {
   if (data.kind === 'setup') {
     return (
       <Screen title="Let’s get Now going" refreshing={refreshing} onRefresh={reload}>
-        {top}
         <Card>
           <Body>
             {data.reason === 'no-salary'
@@ -100,7 +93,6 @@ function Today({ top }: { top: ReactNode }) {
         </View>
       }
     >
-      {top}
       <PaydayBanner date={data.nextPay.date} amount={data.nextPay.amount} today={today} next={data.nextPay.cutoff} />
       <GmailBanner />
       <HeldNotice />
@@ -372,8 +364,6 @@ function Envelopes({ envelopes: all, shown, dayNumber, daysTotal, onChanged }: {
 
 function Bills({ view, accounts, onChanged }: { view: NowView; accounts: AccountCard[]; onChanged: () => void }) {
   const c = useTheme();
-  const router = useRouter();
-  const sent = view.bills.filter((b) => b.sent).length;
   const [paying, setPaying] = useState<Bill | null>(null);
   const toast = useToast();
   const ask = useConfirm();
@@ -391,16 +381,6 @@ function Bills({ view, accounts, onChanged }: { view: NowView; accounts: Account
     <Card>
       <View style={s.between}>
         <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Bills and transfers</Text>
-        <Pressable onPress={() => router.navigate('/plan/checklist')} accessibilityRole="link" style={{ minHeight: 36, justifyContent: 'center' }}>
-          <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 13 }}>Pay checklist ›</Text>
-        </Pressable>
-        {view.bills.length > 0 ? (
-          <View style={[s.pill, { backgroundColor: sent === view.bills.length ? c.tint : c.soft }]}>
-            <Text style={{ color: sent === view.bills.length ? c.accentText : c.muted, fontFamily: fonts.bodyBold, fontSize: 12 }}>
-              {sent} of {view.bills.length} sent
-            </Text>
-          </View>
-        ) : null}
       </View>
       {view.bills.length === 0 ? (
         <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>None this cutoff.</Text>
