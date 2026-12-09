@@ -57,7 +57,7 @@ export default function Salary() {
   const cardW = width - 32 - 28; // screen padding and card padding
 
   return (
-    <Screen title="Salary and tax" refreshing={refreshing} onRefresh={reload}>
+    <Screen title="Salary" refreshing={refreshing} onRefresh={reload}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!data && !error ? <Notice>Loading…</Notice> : null}
       {data && input && !hasStart ? <Notice>No salary on file yet. Run the setup wizard on the web to set your starting pay.</Notice> : null}

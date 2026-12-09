@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { HistoryScreen } from '~/components/HistoryView';
+import { Pager } from '~/components/Pager';
 import { SlideSwitch } from '~/components/SlideSwitch';
 import { useToast } from '~/components/Toast';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -135,9 +136,9 @@ function Hero({ view, today }: { view: NowView; today: ReturnType<typeof isoDate
   return (
     <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
       <View style={s.heroTop}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
           <Text style={[s.heroLabel, { fontFamily: fonts.bodyBold }]}>SAFE TO SPEND TODAY</Text>
-          <Amount value={view.today} style={s.heroAmount} />
+          <Amount value={view.today} style={s.heroAmount} fit />
         </View>
         <Pressable onPress={() => router.push('/add')} accessibilityRole="button" accessibilityLabel="Add expense" style={[s.addBtn, { backgroundColor: c.accent }]}>
           <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>+ Expense</Text>
@@ -246,6 +247,8 @@ function AccountsRow({ accounts, total }: { accounts: AccountCard[]; total: Retu
 function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: number; open: boolean }) {
   const c = useTheme();
   const [open, setOpen] = useState(initiallyOpen);
+  const [page, setPage] = useState(1);
+  const cur = Math.min(page, Math.max(1, Math.ceil(e.txns.length / 5)));
   const color = resolveColor(e.color, c);
   const pct = e.plan > 0 ? Math.max(0, Math.min(100, (e.spent / e.plan) * 100)) : 0;
   const tolerance = 2500; // ₱25 either way is "on pace"
@@ -254,7 +257,7 @@ function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: nu
   const { hide } = useHide();
   return (
     <View style={[s.env, { backgroundColor: c.surface, borderColor: c.line }]}>
-      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${e.name}, ${Math.round(pct)} percent used`}>
+      <Pressable onPress={() => { if (open) setPage(1); setOpen((o) => !o); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${e.name}, ${Math.round(pct)} percent used`}>
         <View style={s.between}>
           <View style={[s.row, { flex: 1, flexWrap: 'wrap' }]}>
             <View style={[s.dot, { backgroundColor: color }]} />
@@ -296,7 +299,7 @@ function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: nu
           {e.txns.length === 0 ? (
             <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>Nothing yet.</Text>
           ) : (
-            e.txns.map((t) => (
+            e.txns.slice((cur - 1) * 5, cur * 5).map((t) => (
               <View key={t.id} style={s.between}>
                 <View style={{ flex: 1 }}>
                   <Body bold>{t.merchant ?? 'Expense'}</Body>
@@ -309,6 +312,7 @@ function EnvelopeRow({ e, ratio, open: initiallyOpen }: { e: Envelope; ratio: nu
               </View>
             ))
           )}
+          <Pager page={cur} size={5} total={e.txns.length} onPage={setPage} />
         </View>
       ) : null}
     </View>

@@ -10,6 +10,7 @@ import { forecastInput, forecastRows, savedThisMonth, totalBalance, yearEnds, ty
 import { loadFunds, type FundsData } from '@/lib/funds/load';
 import { ForecastChart, type FundMeta } from '~/components/ForecastChart';
 import { BulkSheet, OverrideSheet } from '~/components/FundSheets';
+import { SectionTabs } from '~/components/SectionTabs';
 import { Amount, Body, Card, Chip, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
@@ -148,10 +149,11 @@ export default function Forecast() {
   };
 
   return (
-    <Screen title="Forecast" refreshing={refreshing} onRefresh={reload}>
+    <Screen title="Savings" refreshing={refreshing} onRefresh={reload}>
+      <SectionTabs current={1} tabs={[{ label: 'Funds', href: '/plan/funds' }, { label: 'Forecast', href: '/plan/forecast' }]} />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!data && !error ? <Notice>Loading…</Notice> : null}
-      {data && !hasStart ? <Notice>The forecast needs your salary. Add it under Salary and tax.</Notice> : null}
+      {data && !hasStart ? <Notice>The forecast needs your salary. Add it under Salary.</Notice> : null}
       {data && hasStart && data.funds.length === 0 ? <Notice>The forecast needs at least one fund to fill from your savings pool. Add one on the web.</Notice> : null}
 
       {ready && last ? (
@@ -205,12 +207,12 @@ export default function Forecast() {
                   <Chip label="Lines" on={!stacked} onPress={() => setStacked(false)} />
                 </View>
               </View>
-              <View style={s.chips}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 <Chip label="All funds" on={shownIds.size === funds.length} onPress={() => setVis(null)} />
                 {funds.map((f) => (
                   <Chip key={f.id} label={f.name} on={shownIds.has(f.id)} onPress={() => toggle(f.id)} />
                 ))}
-              </View>
+              </ScrollView>
               <ForecastChart rows={rows} funds={shown} stacked={stacked} onPick={setSel} sel={sel} />
               <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>▼ marks a month with an override.</Text>
               

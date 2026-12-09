@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-88: merged, website published, phone update sent
+- **Active slice / milestone:** rev-90 phone changes (Fold 3) + sheets/loaders/inputs inventory
 - **Gate:** none
-- **Next action:** Phone mockups for bringing the rev-86 designs into the Android app (from docs/ui/inventory/android), then approval
+- **Next action:** Build approved phone changes, mockup for loans layout and funds drag, inventory report
 - **User to-do now:** Close the phone app fully and reopen it twice; check amounts hide as bullets
 
 ## 3. Execution log
@@ -63,6 +63,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-09 09:37 | rev-86/87 | Merged to main and pushed on the user's yes; Vercel deployment succeeded; revision branches deleted (local and remote) | a77d934
 - 2026-12-09 11:10 | rev-88 | Android app screenshotted in an emulator on made-up data (scripts/mobile-inventory.mjs, docs/ui/inventory/android). Hidden amounts now bullets (web and phone); web History pie total, bar totals and Now chart scale were readable while hidden, fixed. docs/mockups ignored. tsc, lint, 864 + 206 tests, build pass | -
 - 2026-12-09 11:13 | rev-88 | Merged to main on the user's yes; Vercel succeeded; phone OTA sent to preview, update group f531b38a (bundle checked: real server, nothing from the made-up setup) | 8c630b2
+- 2026-12-09 12:43 | rev-90 | Phone picks: 1 A (list from bottom); 2 ok, keep app colours; 3 ok, keep colours, amounts green income / white transfer / red expense / yellow pending; 4 ok, keep icons; 5 keep loan pie rings, improve layout and SHOW; tabs handled by 12; 6 savings tabs ok, funds: web-style drag handle at left + edit button; 7 B swipeable chips; 8 keep History hero but same gradient as other pages, proposed chart+breakdown layout, short range labels (1M 3M 6M 1Y); 9 keep original Now layout, keep bell and eye, fix figure wrap; 10 B icons; 11 = 8; 12 B swipeable; 13 A with only Confirm and Not mine, editable on tap or detail view Edit. Also: inventory sheets, loaders, inputs vs web | -
 
 ## 4. Open questions
 

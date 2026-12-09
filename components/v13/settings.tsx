@@ -110,7 +110,7 @@ export function NotificationsCard({ enabled, rules: rulesIn }: { enabled: boolea
     <section className="v-card v-stack" aria-labelledby="nt">
       <h2 id="nt">Phone notifications</h2>
       <div className="v-row v-sp">
-        <div><b>Read bank and wallet notifications</b><div className="v-xs v-muted">GCash, Maya, BPI. Only amount, merchant and time leave the phone. The phone app is a later part of the rehaul; this switch is saved for when it arrives.</div></div>
+        <div><b>Read bank and wallet notifications</b><div className="v-xs v-muted">GCash, Maya, BPI. Only amount, merchant and time leave the phone. The phone app does the reading: this switch turns it on or off.</div></div>
         <button type="button" className="v-sw" role="switch" aria-checked={on} aria-label="Read notifications" disabled={n.busy} onClick={() => { const next = !on; setOn(next); n.act(() => setNotifCapture(next), "Saved."); }} />
       </div>
       <div>

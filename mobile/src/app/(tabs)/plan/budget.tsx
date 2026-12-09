@@ -7,8 +7,10 @@ import { payrollOnLines, withPayroll, type PayrollRow } from '@/lib/budget/payro
 import { loadBudget, type BudgetData } from '@/lib/budget/load';
 import { buildBudgetScreen, monthLabel } from '@/lib/budget/screen';
 import { addMonths, type YearMonth } from '@/lib/domain/dates';
-import { cutoffRefLabel, type PlanSpan } from '@/lib/budget/plans';
+import type { PlanSpan } from '@/lib/budget/plans';
+import { rangeLabel } from '@/lib/now/format';
 import { PlanSheet } from '~/components/PlanSheet';
+import { BudgetInfoSheet, PlanMenuSheet } from '~/components/PlanPicker';
 import { cutoffText, groupsForCutoff, ruleText, type GroupView, type LineView } from '@/lib/budget/view';
 import { sheetKind } from '@/lib/budget/line-sheet';
 import { loadFundCards, type FundOption } from '@/lib/funds/cards';
@@ -16,12 +18,15 @@ import { LineSheet, blankDraft, draftOf, type Draft } from '~/components/LineShe
 import { money } from '@/lib/domain/money';
 import { BudgetSide } from '~/components/BudgetSide';
 import { useToast } from '~/components/Toast';
-import { Amount, Body, Card, Chip, Label, Notice, Screen } from '~/components/ui';
+import { Amount, Body, Card, Chip, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
+
+// One colour per budget group in the hero's split bar (bright, since the hero is always dark).
+const GROUP_COLORS = ['#34D399', '#7FA8FF', '#F6C453', '#C4A0FF', '#5CD0E6', '#F28BC8'];
 
 function LineRow({ l, fundName, moves, status, onMark, onPress }: { l: LineView; fundName?: string; moves: MoveNote[]; status?: ReimbursementStatus; onMark: (input: MarkInput) => void; onPress: () => void }) {
   const c = useTheme();
@@ -168,6 +173,21 @@ export default function Budget() {
   // Making or changing a plan: 'new', the plan being edited, or nothing.
   const [planEdit, setPlanEdit] = useState<'new' | PlanSpan | null>(null);
   const screen = data ? buildBudgetScreen(data, { fut, month, plan }) : null;
+  const [menu, setMenu] = useState(false);
+  const [info, setInfo] = useState(false);
+  const selectedPlan = screen?.plan.list.find((p) => p.id === screen.plan.selected) ?? null;
+  // The hero counts what the payslip takes in both the total and the fixed amount.
+  const take = money((screen?.takeHome ?? 0) + (screen?.payrollTotal ?? 0));
+  const fixed = money((screen?.fixed ?? 0) + (screen?.payrollTotal ?? 0));
+  const share = (v: number) => (take > 0 ? Math.round((v / take) * 100) : 0);
+  // The same group totals as the board below (whole month), as shares of the whole pay.
+  const heroGroups = screen?.shown ? withPayroll(applyMoves(screen.groups, screen.moves, null).groups, payrollOnLines(screen.shown.pay, screen.groups), screen.takeHome, null) : [];
+  const parts = screen
+    ? [
+        ...heroGroups.map((g, i) => ({ key: g.id, name: g.name, amount: g.total as number, color: GROUP_COLORS[i % GROUP_COLORS.length]! as string | null })),
+        { key: 'free', name: 'Not assigned', amount: screen.unassigned as number, color: null as string | null },
+      ].filter((p) => p.amount > 0)
+    : [];
 
   return (
     <Screen
@@ -196,61 +216,111 @@ export default function Budget() {
           </Card>
 
           {!screen.hasStart || !screen.shown ? (
-            <Notice>No salary on file yet. The budget needs your take-home. Add your salary under Salary and tax first.</Notice>
+            <Notice>No salary on file yet. The budget needs your take-home. Add your salary under Salary first.</Notice>
           ) : (
             <>
               <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-                <Text style={[s.heroLabel, { fontFamily: fonts.bodyBold }]}>
-                  LEFT OF TAKE-HOME, {monthLabel(screen.shown.month).toUpperCase()}
-                  {screen.shown.assumed ? ' (ASSUMED RAISE)' : ''}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={[s.heroLabel, { fontFamily: fonts.bodyBold, flexShrink: 1 }]}>
+                    LEFT OF TAKE-HOME, {monthLabel(screen.shown.month).toUpperCase()}
+                    {screen.shown.assumed ? ' (ASSUMED RAISE)' : ''}
+                  </Text>
+                  {!fut ? (
+                    <Pressable onPress={() => setInfo(true)} accessibilityRole="button" accessibilityLabel="About this budget" hitSlop={12} style={s.info}>
+                      <Text style={{ color: '#d3efe6', fontFamily: fonts.bodyBold, fontSize: 12 }}>i</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
                 <Text style={{ color: '#fff', fontFamily: fonts.display, fontSize: 30, lineHeight: 36 }}>
-                  {peso(money(Math.max(0, screen.rest)), hide)}
-                  <Text style={{ color: '#d3efe6', fontFamily: fonts.bodyBold, fontSize: 18 }}> / {peso(money(screen.takeHome + screen.payrollTotal), hide)}</Text>
+                  {peso(screen.unassigned, hide)}
+                  <Text style={{ color: '#d3efe6', fontFamily: fonts.bodyBold, fontSize: 18 }}> / {peso(take, hide)}</Text>
                 </Text>
-                {screen.payrollTotal > 0 ? (
-                  <Text style={{ color: '#d3efe6', fontFamily: fonts.body, fontSize: 12 }}>Includes {peso(screen.payrollTotal, hide)} from your payslip</Text>
+                {!fut ? (
+                  <Pressable onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Choose budget" style={s.pill}>
+                    <Text style={{ color: '#bfe9dc', fontFamily: fonts.body, fontSize: 11 }}>BUDGET</Text>
+                    <Text style={{ color: '#fff', fontFamily: fonts.bodyBold, fontSize: 14, flexShrink: 1 }} numberOfLines={1}>{selectedPlan?.name ?? 'Normal budget'}</Text>
+                    <Text style={{ color: '#d3efe6', fontSize: 12 }}>▾</Text>
+                  </Pressable>
                 ) : null}
-                            </LinearGradient>
+                <Text style={{ color: '#d3efe6', fontFamily: fonts.body, fontSize: 12 }}>
+                  {screen.flag === 'over' ? (
+                    <Text style={{ color: c.err, fontFamily: fonts.bodyBold }}>Lines are over take-home</Text>
+                  ) : screen.unassigned > 0 ? (
+                    'Not assigned to any line yet'
+                  ) : (
+                    'Every peso is assigned'
+                  )}
+                  {screen.payrollTotal > 0 ? ` · includes ${peso(screen.payrollTotal, hide)} from your payslip` : ''}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.colSmall}>Fixed lines</Text>
+                    <Text style={s.colBig}>{peso(fixed, hide)}</Text>
+                    <Text style={s.colSmall}>{share(fixed)}% of take-home</Text>
+                  </View>
+                  {!fut ? (
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.colSmall}>Daily pool this cutoff{screen.wantsAdj !== 0 ? ' (incl. pools)' : ''}</Text>
+                      <Text style={s.colBig}>{peso(money(screen.shown.budget.dailyPool[data.period.which === 1 ? 'first' : 'second'] + screen.wantsAdj), hide)}</Text>
+                      <Text style={s.colSmall}>{rangeLabel(data.period.start, data.period.end)}</Text>
+                    </View>
+                  ) : null}
+                </View>
+                {parts.length > 0 ? (
+                  <>
+                    <View style={s.alloc}>
+                      {parts.map((p) => (
+                        <View key={p.key} style={{ flex: p.amount, backgroundColor: p.color ?? 'rgba(255,255,255,0.22)', borderWidth: p.color ? 0 : 1, borderColor: 'rgba(255,255,255,0.5)', borderStyle: 'dashed' }} />
+                      ))}
+                    </View>
+                    {parts.map((p) => (
+                      <View key={p.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.color ?? 'rgba(255,255,255,0.3)' }} />
+                        <Text style={{ flex: 1, color: '#d3efe6', fontFamily: fonts.body, fontSize: 12 }}>
+                          {p.name} <Text style={{ fontFamily: fonts.bodyBold }}>{share(p.amount)}%</Text>
+                        </Text>
+                        <Text style={{ color: '#fff', fontFamily: fonts.bodyBold, fontSize: 12 }}>{peso(money(p.amount), hide)}</Text>
+                      </View>
+                    ))}
+                  </>
+                ) : null}
+              </LinearGradient>
 
               {screen.flag === 'over' ? (
                 <Notice tone="error">Fixed and percent lines are over take-home in {monthLabel(screen.shown.month)}. Trim a line or move a start date.</Notice>
               ) : screen.flag === 'tight' ? (
                 <Notice>
-                  Tight month: only {peso(screen.rest, hide)} left after every line.
+                  Tight month: only {peso(screen.rest, hide)} is left over after your fixed and percent lines.
                 </Notice>
               ) : null}
 
-              {!fut ? (
-                <Card>
-                  <View style={s.between}>
-                    <Label>Budget plans</Label>
-                    <Pressable onPress={() => setPlanEdit('new')} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center' }}>
-                      <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 13 }}>+ New plan</Text>
-                    </Pressable>
-                  </View>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    <Chip label={`Normal${screen.plan.activeNow === null ? ' · in force' : ''}`} on={screen.plan.selected === null} onPress={() => setPlan(null)} />
-                    {screen.plan.list.map((p) => (
-                      <Chip key={p.id} label={`${p.name}${screen.plan.activeNow === p.id ? ' · in force' : ''}`} on={screen.plan.selected === p.id} onPress={() => setPlan(p.id)} />
-                    ))}
-                  </View>
-                  <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
-                    {(() => {
-                      const sel = screen.plan.list.find((p) => p.id === screen.plan.selected);
-                      return sel ? `${cutoffRefLabel(sel.from)} to ${cutoffRefLabel(sel.to)}. Changes here only change this plan.` : screen.plan.list.length > 0 ? 'Applies to every cutoff no plan covers.' : 'A plan is a whole budget for a range of cutoffs, such as a trip. It starts as a copy of this one.';
-                    })()}
-                  </Text>
-                  {(() => {
-                    const sel = screen.plan.list.find((p) => p.id === screen.plan.selected);
-                    return sel ? (
-                      <Pressable onPress={() => setPlanEdit(sel)} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center' }}>
-                        <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 13 }}>Edit or delete this plan</Text>
-                      </Pressable>
-                    ) : null;
-                  })()}
-                </Card>
+              {menu ? (
+                <PlanMenuSheet
+                  plans={screen.plan.list}
+                  selected={screen.plan.selected}
+                  activeNow={screen.plan.activeNow}
+                  onChoose={(id) => {
+                    setPlan(id);
+                    setMenu(false);
+                  }}
+                  onEdit={(p) => {
+                    setMenu(false);
+                    setPlanEdit(p);
+                  }}
+                  onNew={() => {
+                    setMenu(false);
+                    setPlanEdit('new');
+                  }}
+                  onDeleted={(id) => {
+                    setMenu(false);
+                    toast('Plan deleted.');
+                    if (screen.plan.selected === id) setPlan(null);
+                    void reload();
+                  }}
+                  onClose={() => setMenu(false)}
+                />
               ) : null}
+              {info ? <BudgetInfoSheet plan={selectedPlan} onClose={() => setInfo(false)} /> : null}
               {planEdit ? (
                 <PlanSheet
                   plan={planEdit === 'new' ? null : planEdit}
@@ -334,6 +404,11 @@ export default function Budget() {
 
 const s = StyleSheet.create({
   hero: { borderRadius: 14, padding: 18, gap: 8 },
+  info: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: '#bfe9dc', alignItems: 'center', justifyContent: 'center' },
+  pill: { alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)' },
+  colSmall: { color: '#bfe9dc', fontFamily: fonts.body, fontSize: 12 },
+  colBig: { color: '#fff', fontFamily: fonts.bodyBold, fontSize: 16 },
+  alloc: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', gap: 2 },
   heroLabel: { color: '#bfe9dc', fontSize: 12, letterSpacing: 0.8 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   yearBtn: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },

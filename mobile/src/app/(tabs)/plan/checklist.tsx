@@ -44,7 +44,7 @@ export default function Checklist() {
       {error ? <Notice tone="error">{error}</Notice> : null}
       {problem ? <Notice tone="error">{problem}</Notice> : null}
       {!data && !error ? <Notice>Loading…</Notice> : null}
-      {data?.kind === 'setup' ? <Notice>No salary on file yet. Add your salary under Salary and tax first.</Notice> : null}
+      {data?.kind === 'setup' ? <Notice>No salary on file yet. Add your salary under Salary first.</Notice> : null}
       {data?.kind === 'ready' ? (
         <Body2 data={data} cutoff={cutoff ?? data.cutoff} setCutoff={setCutoff} busy={busy} run={run} hide={hide} c={c} />
       ) : null}

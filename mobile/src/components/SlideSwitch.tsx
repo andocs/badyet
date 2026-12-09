@@ -10,7 +10,7 @@ export interface SlideOption {
 }
 
 /** Two to four choices with a sliding highlight. */
-export function SlideSwitch({ options, value, onChange, label }: { options: SlideOption[]; value: string; onChange: (value: string) => void; label: string }) {
+export function SlideSwitch({ options, value, onChange, label, compact }: { options: SlideOption[]; value: string; onChange: (value: string) => void; label: string; /** Icons only, with the name shown just for the chosen one (needs an icon on every option). */ compact?: boolean }) {
   const c = useTheme();
   const reduce = useReduceMotion();
   const [width, setWidth] = useState(0);
@@ -25,9 +25,9 @@ export function SlideSwitch({ options, value, onChange, label }: { options: Slid
       <View style={s.row} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {at >= 0 && width > 0 ? <Animated.View style={[s.thumb, { width: each, backgroundColor: c.accent, transform: [{ translateX: x }] }]} /> : null}
         {options.map((o, i) => (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: i === at }} accessibilityLabel={o.label} style={s.option}>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: i === at }} accessibilityLabel={o.label} style={[s.option, compact && { flex: i === at ? 2.4 : 1 }]}>
             {o.icon}
-            <Text numberOfLines={1} style={{ color: i === at ? c.onAccent : c.muted, fontFamily: fonts.bodyBold, fontSize: 14 }}>{o.label}</Text>
+            {compact && i !== at ? null : <Text numberOfLines={1} style={{ color: i === at ? c.onAccent : c.muted, fontFamily: fonts.bodyBold, fontSize: 14 }}>{o.label}</Text>}
           </Pressable>
         ))}
       </View>

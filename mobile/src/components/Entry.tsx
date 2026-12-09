@@ -19,6 +19,7 @@ export function TypeSwitch({ value, onChange }: { value: TxType; onChange: (valu
   return (
     <SlideSwitch
       label="Type"
+      compact
       value={value}
       onChange={(v) => onChange(v as TxType)}
       options={TYPES.map((t) => ({ value: t.value, label: t.label, icon: <Ionicons name={t.icon} size={15} color={value === t.value ? c.onAccent : c.muted} /> }))}

@@ -184,7 +184,7 @@ export default function Bonuses() {
           </ScrollView>
 
           {!hasStart ? (
-            <Notice>No salary on file yet. Bonuses follow your pay, so add your salary under Salary and tax first.</Notice>
+            <Notice>No salary on file yet. Bonuses follow your pay, so add your salary under Salary first.</Notice>
           ) : (
             <>
               <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>

@@ -1,4 +1,6 @@
 import * as Crypto from 'expo-crypto';
+import { Ionicons } from '@expo/vector-icons';
+import { Pager } from '~/components/Pager';
 import { canSplit, mergeTransfers } from '@/lib/inbox/transfer-rows';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -30,7 +32,9 @@ import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
 
-const when = (iso: string, today: ReturnType<typeof isoDate>) => `${relativeDay(manilaDate(iso), today)} ${timeLabel(iso)}`;
+const PAGE = 10;
+
+const when =(iso: string, today: ReturnType<typeof isoDate>) => `${relativeDay(manilaDate(iso), today)} ${timeLabel(iso)}`;
 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const c = useTheme();
@@ -170,7 +174,7 @@ function PendingCard({
   return (
     <View pointerEvents={pending ? 'none' : 'auto'} style={pending ? { opacity: 0.6 } : undefined}>
     <Card>
-      <View style={s.row}>
+      <Pressable onPress={() => onEdit(t)} accessibilityRole="button" accessibilityLabel={`Edit ${t.who}`} style={s.row}>
         <View style={{ flex: 1 }}>
           <Body bold>{paired ? `${t.account} → ${paired.account}` : t.who}</Body>
           <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>
@@ -178,8 +182,11 @@ function PendingCard({
           </Text>
         </View>
         {/* Money between your own accounts is neither in nor out. */}
-        <Amount value={money(paired ? Math.abs(t.amount) : t.amount)} signed={!paired} style={{ color: t.amount > 0 && !paired ? c.accentText : c.ink, fontSize: 17 }} />
-      </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Amount value={money(paired ? Math.abs(t.amount) : t.amount)} signed={!paired} style={{ color: t.amount > 0 && !paired ? c.accentText : c.ink, fontSize: 17 }} />
+          <Ionicons name="create-outline" size={16} color={c.muted} />
+        </View>
+      </Pressable>
 
       {isTransfer ? (
         <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>A move between your accounts. It needs no category.</Text>
@@ -302,16 +309,17 @@ function PendingCard({
         style={[s.input, { color: c.ink, backgroundColor: c.soft, fontFamily: fonts.body }]}
       />
 
-      <View style={s.row}>
+      <View style={{ gap: 10 }}>
         <Pressable
           onPress={confirm}
           disabled={!canConfirm}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canConfirm }}
-          style={[s.btn, s.working, { flex: 1, backgroundColor: canConfirm ? c.accent : c.soft }]}
+          style={[s.btn, s.working, { width: '100%', backgroundColor: canConfirm ? c.accent : c.soft }]}
         >
           {pending === 'confirm' ? <ActivityIndicator size="small" color={c.onAccent} /> : null}
           <Text
+            numberOfLines={1}
             style={{
               color: canConfirm ? c.onAccent : c.muted,
               fontFamily: fonts.bodyBold,
@@ -321,12 +329,9 @@ function PendingCard({
             {pending === 'confirm' ? 'Confirming…' : canConfirm ? confirmLabel : wrong ? 'Pick another type' : special ? 'Fill in the details' : holding && categoryId !== null ? 'Waiting for the other side' : 'Pick a category'}
           </Text>
         </Pressable>
-        <Pressable onPress={() => onIgnore(t)} accessibilityRole="button" accessibilityState={{ busy: pending === 'ignore' }} style={[s.btn, s.working, { backgroundColor: c.soft }]}>
+        <Pressable onPress={() => onIgnore(t)} accessibilityRole="button" accessibilityState={{ busy: pending === 'ignore' }} style={[s.btn, s.working, { width: '100%', backgroundColor: c.soft }]}>
           {pending === 'ignore' ? <ActivityIndicator size="small" color={c.ink} /> : null}
-          <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{pending === 'ignore' ? 'Removing…' : 'Not mine'}</Text>
-        </Pressable>
-        <Pressable onPress={() => onEdit(t)} accessibilityRole="button" accessibilityLabel={`Edit ${t.who}`} style={[s.btn, { backgroundColor: c.soft }]}>
-          <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Edit</Text>
+          <Text numberOfLines={1} style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{pending === 'ignore' ? 'Removing…' : 'Not mine'}</Text>
         </Pressable>
       </View>
     </Card>
@@ -347,10 +352,13 @@ export default function Inbox() {
   const cards = useStackAccounts(data?.accounts ?? []);
   const [editing, setEditing] = useState<InboxTxn | null>(null);
   const today = useMemo(() => isoDate(todayManila()), []);
+  const [page, setPage] = useState(1);
 
   const txns = (data?.txns ?? [])
     .filter((t) => !ignored.has(t.id))
     .map((t) => (confirmed.has(t.id) ? { ...t, status: 'confirmed' as const } : t));
+  const rows = mergeTransfers(txns);
+  const safePage = Math.min(page, Math.max(1, Math.ceil(rows.length / PAGE)));
   // The two sides of a transfer are one card, as they are one row in All activity.
   const pending = mergeTransfers(txns.filter((t) => t.status === 'pending')).map((r) => ({ ...r.t, paired: r.into }));
   // Captures no account has claimed sit in the same list, among the others by time, and ask which account they belong to.
@@ -392,7 +400,10 @@ export default function Inbox() {
         {(['check', 'all'] as const).map((v) => (
           <Pressable
             key={v}
-            onPress={() => setView(v)}
+            onPress={() => {
+              setView(v);
+              setPage(1);
+            }}
             accessibilityRole="tab"
             accessibilityState={{ selected: view === v }}
             style={[s.segBtn, view === v && { backgroundColor: c.surface }]}
@@ -464,7 +475,7 @@ export default function Inbox() {
         ) : (
           <Card>
             <Label>Recent</Label>
-            {mergeTransfers(txns).map(({ t, into }) => (
+            {rows.slice((safePage - 1) * PAGE, safePage * PAGE).map(({ t, into }) => (
               <Pressable key={t.id} onPress={() => setEditing(t)} accessibilityRole="button" accessibilityLabel={into ? `Edit the transfer from ${t.account} to ${into.account}` : `Edit ${t.who}`} style={[s.row, { minHeight: 52 }]}>
                 <View style={{ flex: 1 }}>
                   <Body>{into ? `${t.account} → ${into.account}` : t.who}</Body>
@@ -486,11 +497,12 @@ export default function Inbox() {
                   value={money(into ? Math.abs(t.amount) : t.amount)}
                   signed={!into}
                   style={{
-                    color: t.status === 'pending' ? c.gold : !into && t.amount > 0 ? c.accentText : c.ink,
+                    color: t.status === 'pending' ? c.gold : into ? c.ink : t.amount > 0 ? c.accentText : t.amount < 0 ? c.err : c.ink,
                   }}
                 />
               </Pressable>
             ))}
+            <Pager page={safePage} size={PAGE} total={rows.length} onPage={setPage} />
           </Card>
         )
       ) : null}

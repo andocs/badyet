@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
@@ -17,7 +18,7 @@ import { useLoad } from '~/lib/useLoad';
 
 type Data = ReturnType<typeof historyView>;
 
-const RANGES = [{ value: '1', label: 'Month' }, { value: '3', label: '3 months' }, { value: '6', label: '6 months' }, { value: '12', label: 'Year' }];
+const RANGES = [{ value: '1', label: '1M' }, { value: '3', label: '3M' }, { value: '6', label: '6M' }, { value: '12', label: '1Y' }];
 
 /** Past spending in charts. `top` sits above everything (the Today / History switch on Now). */
 export function HistoryScreen({ top }: { top?: ReactNode }) {
@@ -68,8 +69,8 @@ export function HistoryScreen({ top }: { top?: ReactNode }) {
         <Step label="Later month" sign="›" disabled={month >= now} onPress={() => step(1)} />
       </View>
       <SlideSwitch label="Range" options={RANGES} value={String(range)} onChange={(x) => { setRange(Number(x) as Range); setPicked(null); }} />
-      <View style={[s.hero, { backgroundColor: c.heroA }]}>
-        <Text style={{ color: '#b9c9dd', fontFamily: fonts.bodyBold, fontSize: 13 }}>{v.heading}</Text>
+      <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+        <Text style={{ color: '#bfe9dc', fontFamily: fonts.bodyBold, fontSize: 13 }}>{v.heading}</Text>
         <Amount value={money(v.total)} style={{ color: '#ffffff', fontFamily: fonts.display, fontSize: 32, lineHeight: 40 }} />
         <View style={s.pills}>
           {[change, `${peso(money(v.perDay), hide)} a day`, `${v.count} ${v.count === 1 ? 'purchase' : 'purchases'}`].map((text) =>
@@ -80,7 +81,7 @@ export function HistoryScreen({ top }: { top?: ReactNode }) {
             ) : null,
           )}
         </View>
-      </View>
+      </LinearGradient>
       <Card>
         <Heading>By category</Heading>
         <Donut slices={v.categories} total={v.total} count={`${v.categoryCount} ${v.categoryCount === 1 ? 'category' : 'categories'}`} picked={picked} onPick={toggle} />
@@ -163,7 +164,7 @@ function Donut({ slices, total, count, picked, onPick }: { slices: Slice[]; tota
       <Svg width={150} height={150} viewBox="0 0 150 150" accessibilityLabel={`${count}. ${arcs.map((a) => `${a.name} ${a.percent}%`).join(', ')}`}>
         <G transform="rotate(-90 75 75)">
           {arcs.map((a) => (
-            <Circle key={a.key} r={56} cx={75} cy={75} fill="none" stroke={a.color} strokeWidth={22} strokeDasharray={`${a.length} ${a.rest}`} strokeDashoffset={-a.offset} />
+            <Circle key={a.key} r={56} cx={75} cy={75} fill="none" stroke={a.color} strokeWidth={picked === a.key ? 30 : 22} strokeDasharray={`${a.length} ${a.rest}`} strokeDashoffset={-a.offset} />
           ))}
         </G>
         <SvgText x={75} y={73} textAnchor="middle" fill={c.ink} fontFamily={fonts.display} fontSize={19}>
@@ -270,7 +271,7 @@ function Pace({ pace }: { pace: Data['pace'] }) {
 const s = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   step: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  hero: { borderRadius: 14, padding: 16, gap: 4 },
+  hero: { borderRadius: 14, padding: 16, gap: 4, overflow: 'hidden' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: 'rgba(255,255,255,0.14)' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },

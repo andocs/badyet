@@ -14,14 +14,12 @@ const icon = (name: IconName, focused: IconName) =>
 
 /** The pages behind the More tab, in the same order as the web's Plan section. */
 const MORE: { title: string; icon: IconName; href: Href }[] = [
-  { title: 'Salary and tax', icon: 'cash-outline', href: '/plan/salary' },
+  { title: 'Salary', icon: 'cash-outline', href: '/plan/salary' },
   { title: 'Budget', icon: 'pie-chart-outline', href: '/plan/budget' },
-  { title: 'Bonuses', icon: 'gift-outline', href: '/plan/bonuses' },
   { title: 'Pay checklist', icon: 'checkmark-done-outline', href: '/plan/checklist' },
-  { title: 'Loans', icon: 'card-outline', href: '/plan/installments' },
-  { title: 'Funds', icon: 'flag-outline', href: '/plan/funds' },
-  { title: 'Forecast', icon: 'trending-up-outline', href: '/plan/forecast' },
-  { title: 'Lending', icon: 'people-outline', href: '/plan/lending' },
+  { title: 'Debts', icon: 'card-outline', href: '/plan/installments' },
+  { title: 'Bonuses', icon: 'gift-outline', href: '/plan/bonuses' },
+  { title: 'Savings', icon: 'flag-outline', href: '/plan/funds' },
   { title: 'Rules', icon: 'git-branch-outline', href: '/rules' },
   { title: 'Settings', icon: 'settings-outline', href: '/settings' },
 ];

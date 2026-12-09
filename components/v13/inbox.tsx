@@ -521,7 +521,7 @@ export function InboxView({ txns, activity, categories, held, accounts, cards, t
         </div>
 
         <div className="v-note">
-          <b>How it gets here (phone app):</b> the Bad(yet) phone app will read GCash, Maya and BPI notifications, turn them into pending rows and send only the amount, merchant and time. Nothing posts to your balances until you confirm.
+          <b>How it gets here (phone app):</b> the Bad(yet) phone app reads GCash, Maya and BPI notifications, turns them into pending rows and sends only the amount, merchant and time. Nothing posts to your balances until you confirm.
         </div>
       </div>
 

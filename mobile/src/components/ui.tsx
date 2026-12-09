@@ -68,11 +68,14 @@ export function Body({ children, style, bold }: { children: ReactNode; style?: T
 }
 
 /** A peso figure that respects hide-amounts. */
-export function Amount({ value, style, symbol, signed }: { value: Money; style?: TextStyle; symbol?: boolean; signed?: boolean }) {
+export function Amount({ value, style, symbol, signed, fit }: { value: Money; style?: TextStyle; symbol?: boolean; signed?: boolean; /** Shrink the figure to stay on one line when the space is narrow. */ fit?: boolean }) {
   const c = useTheme();
   const { hide } = useHide();
   return (
-    <Text style={[{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15, fontVariant: ['tabular-nums'] }, style]}>
+    <Text
+      style={[{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15, fontVariant: ['tabular-nums'] }, style]}
+      {...(fit ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 } : {})}
+    >
       {signed && !hide && value > 0 ? '+' : ''}
       {peso(value, hide, { symbol })}
     </Text>

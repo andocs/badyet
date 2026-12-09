@@ -10,6 +10,7 @@ import { relativeDay } from '@/lib/now/format';
 import { manilaDate } from '@/lib/now/summary';
 import { CardStack } from '~/components/CardStack';
 import { DateInput } from '~/components/DateInput';
+import { SectionTabs } from '~/components/SectionTabs';
 import { useToast } from '~/components/Toast';
 import { Choices, LendFields, LoanActions, lendingEnv, newDraft, type LendDraft } from '~/components/Lending';
 import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
@@ -159,7 +160,8 @@ export default function Lending() {
   };
 
   return (
-    <Screen title="Lending" subtitle="Who owes you, and when it is due" refreshing={refreshing} onRefresh={reload}>
+    <Screen title="Debts" subtitle="Who owes you, and when it is due" refreshing={refreshing} onRefresh={reload}>
+      <SectionTabs current={1} tabs={[{ label: 'Loans', href: '/plan/installments' }, { label: 'Lending', href: '/plan/lending' }]} />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {problem ? <Notice tone="error">{problem}</Notice> : null}
       {!data && !error ? <Notice>Loading…</Notice> : null}

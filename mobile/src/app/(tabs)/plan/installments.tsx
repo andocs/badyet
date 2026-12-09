@@ -13,7 +13,8 @@ import { Field, Input, Sheet } from '~/components/Sheet';
 import { SlideSwitch } from '~/components/SlideSwitch';
 import { Stepper } from '~/components/Stepper';
 import { useToast } from '~/components/Toast';
-import { Body, Card, Notice, Screen } from '~/components/ui';
+import { SectionTabs } from '~/components/SectionTabs';
+import { Body, Card, Chip, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
@@ -223,7 +224,8 @@ export default function Loans() {
   };
 
   return (
-    <Screen title="Loans" refreshing={refreshing} onRefresh={reload}>
+    <Screen title="Debts" refreshing={refreshing} onRefresh={reload}>
+      <SectionTabs current={0} tabs={[{ label: 'Loans', href: '/plan/installments' }, { label: 'Lending', href: '/plan/lending' }]} />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!data && !error ? <Notice>Loading…</Notice> : null}
       {data?.missing ? <Notice>Loans need a database update first: apply supabase/migrations/20261210000000_installment_plans.sql, then pull down to refresh.</Notice> : null}
@@ -239,11 +241,10 @@ export default function Loans() {
             </View>
           </LinearGradient>
 
-          {/* Wide enough for four labels; on a narrow phone it scrolls sideways instead of cutting them off. */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
-            <View style={{ flexGrow: 1, minWidth: 420 }}>
-              <SlideSwitch label="Show" value={filter} onChange={(v) => setFilter(v as LoanFilter)} options={filterOptions(list)} />
-            </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {filterOptions(list).map((o) => (
+              <Chip key={o.value} label={o.label} on={filter === o.value} onPress={() => setFilter(o.value as LoanFilter)} />
+            ))}
           </ScrollView>
 
           {data.plans.length === 0 ? <Notice>No loans yet. Add a card plan or a loan and it appears in your budget as its own line.</Notice> : shown.length === 0 ? <Notice>Nothing here.</Notice> : null}

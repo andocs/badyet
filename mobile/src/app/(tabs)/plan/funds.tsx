@@ -7,6 +7,7 @@ import { salaryAt } from '@/lib/salary/view';
 import type { Fund } from '@/lib/engine/types';
 import { loadFunds } from '@/lib/funds/load';
 import { FundSheet } from '~/components/FundSheets';
+import { SectionTabs } from '~/components/SectionTabs';
 import { Amount, Card, Notice, Screen } from '~/components/ui';
 import { reorderFunds } from '~/lib/fundsWrite';
 import { useHide } from '~/lib/hide';
@@ -47,7 +48,8 @@ export default function Funds() {
   };
 
   return (
-    <Screen title="Funds" refreshing={refreshing} onRefresh={reload}>
+    <Screen title="Savings" refreshing={refreshing} onRefresh={reload}>
+      <SectionTabs current={0} tabs={[{ label: 'Funds', href: '/plan/funds' }, { label: 'Forecast', href: '/plan/forecast' }]} />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {problem ? <Notice tone="error">{problem}</Notice> : null}
       {!data && !error ? <Notice>Loading…</Notice> : null}
