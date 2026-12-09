@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DragHandle } from '~/components/DragHandle';
-import { PressScale } from '~/components/PressScale';
 import { useReduceMotion } from '~/lib/motion';
 import { fedBy } from '@/lib/budget/fund-link';
 import { formatPesos, money } from '@/lib/domain/money';
@@ -9,9 +8,9 @@ import { savingsPlanPerCutoff } from '@/lib/engine/payslip';
 import { salaryAt } from '@/lib/salary/view';
 import type { Fund } from '@/lib/engine/types';
 import { loadFunds } from '@/lib/funds/load';
-import { FundSheet } from '~/components/FundSheets';
-import { SectionTabs } from '~/components/SectionTabs';
-import { Amount, Card, Loading, Notice, Screen } from '~/components/ui';
+import { FundEditorSheet } from '~/components/FundEditorSheet';
+import { SavingsSwitch } from '~/components/SavingsSwitch';
+import { Amount, Bar, Card, Loading, Notice, Screen } from '~/components/ui';
 import { reorderFunds } from '~/lib/fundsWrite';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
@@ -21,7 +20,7 @@ import { useLoad } from '~/lib/useLoad';
 import { useToast } from '~/components/Toast';
 
 const FUND_COLORS = ['#34D399', '#7FA8FF', '#F6C453', '#C4A0FF', '#5CD0E6', '#F28BC8'];
-const RULE: Record<Fund['rule'], string> = { steps: 'In steps', cap: 'Fills to a target', reset: 'Resets every year', fixed: 'Fixed a month' };
+const RULE: Record<Fund['rule'], string> = { steps: 'Fill in steps', cap: 'Fill to cap', reset: 'Reset each year', fixed: 'Fixed monthly' };
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default function Funds() {
@@ -86,19 +85,32 @@ export default function Funds() {
     await reload();
     setOrder(null);
   }
-  const done = () => {
+  const done = (message?: string) => {
     setOpen(null);
-    toast('Fund saved.');
+    toast(message ?? 'Fund saved.');
     void reload();
   };
 
   return (
-    <Screen title="Savings" refreshing={refreshing} onRefresh={reload} locked={dragging}>
-      <SectionTabs current={0} tabs={[{ label: 'Funds', href: '/plan/funds' }, { label: 'Forecast', href: '/plan/forecast' }]} />
+    <Screen
+      title="Savings"
+      refreshing={refreshing}
+      onRefresh={reload}
+      locked={dragging}
+      action={
+        data ? (
+          <Pressable onPress={() => setOpen({ fund: null })} accessibilityRole="button" accessibilityLabel="Add a fund" style={[s.add, { backgroundColor: c.accent }]}>
+            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 13 }}>+ Fund</Text>
+          </Pressable>
+        ) : undefined
+      }
+    >
+      <SavingsSwitch current="funds" />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {problem ? <Notice tone="error">{problem}</Notice> : null}
       {!data && !error ? <Loading shape="forecast" /> : null}
-      {data && data.funds.length === 0 ? <Notice>No funds yet. Add one with the button below.</Notice> : null}
+      {data && data.funds.length === 0 ? <Notice>No funds yet. Add one with + Fund.</Notice> : null}
+      {data && data.funds.length > 0 ? <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 18 }}>Default priority</Text> : null}
 
       {data && shown.map((f, shownIdx) => {
         const i = data.funds.findIndex((x) => x.id === f.id);
@@ -110,7 +122,8 @@ export default function Funds() {
         const settings = data.budget.salary.input.settings;
         const planMonthly = f.id === settings.savingsPlanFundId ? savingsPlanPerCutoff(settings, salaryAt(data.budget.salary.input, data.budget.salary.thisMonth).base) * 2 : 0;
         const bits = [
-          planMonthly > 0 ? `+${peso(money(planMonthly), hide)} a month from your payroll savings plan` : null,
+          RULE[f.rule],
+          planMonthly > 0 ? `+${peso(money(planMonthly), hide)} a month` : null,
           f.maxPerMonth ? `up to ${peso(f.maxPerMonth, hide)} a month` : null,
           f.fixedAmount ? `${peso(f.fixedAmount, hide)} a month` : null,
           f.rule === 'reset' && f.resetMonth ? `resets in ${MON[f.resetMonth - 1]}` : null,
@@ -126,32 +139,17 @@ export default function Funds() {
                       </View>
                       <Amount value={balance} fit style={{ fontSize: 17 }} />
                     </View>
-                    {pct !== null ? (
-                      <View style={{ gap: 4 }}>
-                        <View style={[s.track, { backgroundColor: c.soft }]}>
-                          <View style={{ width: `${pct}%`, height: 8, borderRadius: 4, backgroundColor: color }} />
-                        </View>
-                        <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
-                          {Math.round(pct)}% of {peso(target!, hide)}
-                        </Text>
-                      </View>
-                    ) : null}
-                    <View>
-                      <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{RULE[f.rule]}</Text>
-                      {bits.length > 0 ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{bits.join(' · ')}</Text> : null}
-                    </View>
+                    {pct !== null ? <Bar fraction={pct / 100} color={color} /> : null}
+                    <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
+                      {pct !== null ? `${Math.round(pct)}% of ${peso(target!, hide)} · ` : ''}
+                      {bits.join(' · ')}
+                    </Text>
                   </Pressable>
           </DragRow>
         );
       })}
 
-      {data ? (
-        <PressScale onPress={() => setOpen({ fund: null })} accessibilityRole="button" style={[s.add, { backgroundColor: c.accent }]}>
-          <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>+ New fund</Text>
-        </PressScale>
-      ) : null}
-
-      {data && open ? <FundSheet fund={open.fund} fed={open.fund ? fedBy(open.fund.id, data.budget.lines, data.budget.plans, (x) => formatPesos(money(x))) : []} color={open.fund ? (data.colors.get(open.fund.id) ?? null) : null} accounts={accounts} planFund={(() => { const id = data.budget.salary.input.settings.savingsPlanFundId; const f = id ? data.funds.find((x) => x.id === id) : undefined; return f ? { id: f.id, name: f.name } : null; })()} onClose={() => setOpen(null)} onSaved={done} /> : null}
+      {data && open ? <FundEditorSheet fund={open.fund} fed={open.fund ? fedBy(open.fund.id, data.budget.lines, data.budget.plans, (x) => formatPesos(money(x))) : []} color={open.fund ? (data.colors.get(open.fund.id) ?? null) : null} accounts={accounts} planFund={(() => { const id = data.budget.salary.input.settings.savingsPlanFundId; const f = id ? data.funds.find((x) => x.id === id) : undefined; return f ? { id: f.id, name: f.name } : null; })()} onClose={() => setOpen(null)} onSaved={done} /> : null}
     </Screen>
   );
 }
@@ -247,6 +245,5 @@ const s = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 12, height: 12, borderRadius: 6 },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  add: { minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  add: { minHeight: 36, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
 });

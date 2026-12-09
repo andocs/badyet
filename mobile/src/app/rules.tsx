@@ -4,15 +4,18 @@ import { formatPesos, money } from '@/lib/domain/money';
 import { setSourceRemoved } from '@/lib/capture/source-write';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppSwitch } from '~/components/AppSwitch';
+import { Dropdown } from '~/components/Dropdown';
+import { Field, Input } from '~/components/Sheet';
+import { SlideSwitch } from '~/components/SlideSwitch';
 import { SOURCE_INFO, type CaptureRule, type SourceConfig, type SourceKey, isUnusedSlot } from '@/lib/capture/sources';
-import { Body, Card, Chip, Label, Notice, Screen } from '~/components/ui';
+import { Body, Card, Label, Notice, Screen } from '~/components/ui';
 import { RuleEditor } from '~/components/RuleEditor';
 import { SourceEditor } from '~/components/SourceEditor';
 import { applyAllowlist } from '~/lib/allowlist';
 import { useHeldCount } from '~/lib/CaptureRunner';
-import { loadCapture, moveRule, saveDedupeRule, saveGmailAlert, saveSource, setRuleEnabled } from '~/lib/capture';
+import { loadCapture, moveRule, saveDedupeRule, saveSource, setRuleEnabled } from '~/lib/capture';
 import { loadSeenSenders, readPhoneApps, syncDeviceApps, type AppInfo } from '~/lib/deviceApps';
 import { loadPickers } from '~/lib/pickers';
 import { useSession } from '~/lib/session';
@@ -76,13 +79,6 @@ export default function Rules() {
     await reload();
     refreshAllowlist();
   }
-  async function toggleGmailAlert(on: boolean) {
-    if (!session) return;
-    const res = await saveGmailAlert(supabase, session.user.id, on);
-    if ('error' in res) setProblem(res.error);
-    await reload();
-    void loadCapture(supabase).then((d) => applyAllowlist(d.configs, d.gmailAlert, d.rules)).catch(() => {});
-  }
   async function move(r: CaptureRule, dir: -1 | 1) {
     if (!data) return;
     const res = await moveRule(supabase, data.rules, r.id, dir);
@@ -99,14 +95,30 @@ export default function Rules() {
   const order = editingNow ? { number: editingAt + 1, first: editingAt === 0, last: editingAt === data!.rules.length - 1, enabled: editingNow.enabled !== false, onToggle: (v: boolean) => void toggleRule(editingNow, v), onMove: (dir: -1 | 1) => void move(editingNow, dir) } : null;
 
   return (
-    <Screen title="Rules" refreshing={refreshing} onRefresh={reload}>
+    <Screen
+      title="Rules"
+      refreshing={refreshing}
+      onRefresh={reload}
+      action={
+        data && !data.missing ? (
+          <Pressable onPress={() => setEditing('new')} accessibilityRole="button" accessibilityLabel="New rule" style={[s.add, { backgroundColor: c.accent }]}>
+            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 14 }}>+ Rule</Text>
+          </Pressable>
+        ) : null
+      }
+    >
       <Pressable onPress={() => router.back()} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 14 }}>‹ Back</Text>
       </Pressable>
-      <View style={s.chips}>
-        <Chip label="Capture rules" on={tab === 'rules'} onPress={() => setTab('rules')} />
-        <Chip label="Duplicate rule" on={tab === 'dedupe'} onPress={() => setTab('dedupe')} />
-      </View>
+      <SlideSwitch
+        label="Rules"
+        value={tab}
+        onChange={(v) => setTab(v as Tab)}
+        options={[
+          { value: 'rules', label: 'Capture rules' },
+          { value: 'dedupe', label: 'Duplicate rules' },
+        ]}
+      />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {problem ? <Notice tone="error">{problem}</Notice> : null}
       {!data && !error ? <Notice>Loading…</Notice> : null}
@@ -120,10 +132,6 @@ export default function Rules() {
             </Notice>
           ) : null}
           <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>Numbers are the order rules are tried, across every source. The first match decides. Ignore rules always win. If none matches, &quot;Everything else&quot; applies.</Text>
-          <Pressable onPress={() => setEditing('new')} accessibilityRole="button" style={[s.btn, { backgroundColor: c.accent }]}>
-            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>+ New rule</Text>
-          </Pressable>
-
           {(() => {
             const live = data.configs.filter((x) => !x.removed);
             const grouped = groupRules(data.rules, live.map((x) => x.source));
@@ -154,8 +162,11 @@ export default function Rules() {
                   return (
                     <Card key={source}>
                       <View style={s.row}>
-                        <View style={{ flex: 1 }}>
+                        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                           <Body bold>{cfg.label}</Body>
+                          <View style={[s.pill, { backgroundColor: c.soft }]}>
+                            <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 11 }}>Built-in reader</Text>
+                          </View>
                         </View>
                         <AppSwitch value={cfg.enabled} onValueChange={(on) => void toggleSource(cfg, on)} label={`${cfg.label} on or off`} />
                       </View>
@@ -222,17 +233,6 @@ export default function Rules() {
             </Card>
           ) : null}
 
-          <Card>
-            <Label>Gmail</Label>
-            <View style={s.row}>
-              <View style={{ flex: 1 }}>
-                <Body bold>Check Gmail when Gmail notifies</Body>
-                <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>When the Gmail app shows a notification, read your new bank emails right away. The notification itself is never read.</Text>
-              </View>
-              <AppSwitch value={data.gmailAlert} onValueChange={(on) => void toggleGmailAlert(on)} label="Check Gmail when Gmail notifies" />
-            </View>
-          </Card>
-
         </>
       ) : null}
 
@@ -241,6 +241,7 @@ export default function Rules() {
       ) : null}
 
       {editing && data ? (
+        // The sheet below is the app's real rule editor (all its fields); the prototype's simpler layout is not applied to it yet.
         <RuleEditor
           rule={editing === 'new' ? null : editing}
           test={test!}
@@ -284,19 +285,18 @@ function DedupeCard({ userId, windowMin, matchSource, onSaved }: { userId: strin
   const [amount, setAmount] = useState(String(hours ? windowMin / 60 : windowMin));
   const [same, setSame] = useState(matchSource);
   const [problem, setProblem] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const toast = useToast();
 
   async function save() {
     setBusy(true);
     setProblem(null);
-    setSaved(false);
     const n = Number(amount.trim());
     const r = await saveDedupeRule(supabase, userId, { windowMin: Math.round(n * (unit === 'hours' ? 60 : 1)), matchSource: same });
     setBusy(false);
     if ('error' in r) setProblem(r.error);
     else {
-      setSaved(true);
+      toast('Duplicate rule saved.');
       onSaved();
     }
   }
@@ -305,21 +305,40 @@ function DedupeCard({ userId, windowMin, matchSource, onSaved }: { userId: strin
     <Card>
       <Label>Duplicate rule</Label>
       <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>
-        A phone alert and an email for the same money count once when they arrive within this time of each other, with the same amount and direction.
+        A bank and a wallet can both report the same payment. When two arrive within the window, the second is held back. Without a saved rule it uses 30 minutes, across any source.
       </Text>
       <Label>Within</Label>
-      <View style={s.row}>
-        <TextInput value={amount} onChangeText={setAmount} keyboardType="number-pad" accessibilityLabel="Window" style={[s.input, { flex: 1, color: c.ink, backgroundColor: c.soft, fontFamily: fonts.body }]} />
-        <Chip label="min" on={unit === 'min'} onPress={() => setUnit('min')} />
-        <Chip label="hours" on={unit === 'hours'} onPress={() => setUnit('hours')} />
+      <View style={[s.row, { alignItems: 'flex-end' }]}>
+        <View style={{ flex: 1 }}>
+          <Field label="Amount of time">
+            <Input value={amount} onChangeText={setAmount} keyboardType="number-pad" plain />
+          </Field>
+        </View>
+        <View style={{ width: 120 }}>
+          <Dropdown
+            label="Unit"
+            value={unit}
+            options={[
+              { value: 'min', label: 'min' },
+              { value: 'hours', label: 'hours' },
+            ]}
+            onChange={setUnit}
+          />
+        </View>
       </View>
-      <Label>Match</Label>
-      <View style={s.chips}>
-        <Chip label="Same source" on={same} onPress={() => setSame(true)} />
-        <Chip label="Any sources" on={!same} onPress={() => setSame(false)} />
-      </View>
+      <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>From 1 minute to 4 hours.</Text>
+      <Label>Between</Label>
+      <SlideSwitch
+        label="Between"
+        value={same ? 'same' : 'any'}
+        onChange={(v) => setSame(v === 'same')}
+        options={[
+          { value: 'same', label: 'Same source' },
+          { value: 'any', label: 'Any sources' },
+        ]}
+      />
+      <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Whichever app or email reported it.</Text>
       {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
-      {saved ? <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 14 }}>Saved.</Text> : null}
       <Pressable onPress={save} disabled={busy} accessibilityRole="button" style={[s.btn, { backgroundColor: c.accent, opacity: busy ? 0.6 : 1 }]}>
         <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>{busy ? 'Saving…' : 'Save'}</Text>
       </Pressable>
@@ -333,9 +352,8 @@ const s = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 10, padding: 10, minHeight: 56 },
   no: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  add: { minHeight: 40, borderRadius: 999, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  input: { minHeight: 48, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, fontSize: 15 },
   btn: { minHeight: 48, borderRadius: 999, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
   small: { minHeight: 40, borderRadius: 999, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
 });

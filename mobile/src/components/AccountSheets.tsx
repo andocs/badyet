@@ -5,9 +5,11 @@ import { money, parsePesos } from '@/lib/domain/money';
 import { AccountTile } from '~/components/AccountTile';
 import { CardStack, type StackAccount } from '~/components/CardStack';
 import { Chip } from '~/components/ui';
+import { useConfirm } from '~/components/Confirm';
+import { SaveDeleteRow } from '~/components/SaveDeleteRow';
 import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
 import type { AccountCard } from '~/lib/accounts';
-import { addAccount, editAccount, moveMoney, reconcileAccount } from '~/lib/accountsWrite';
+import { addAccount, archiveAccount, editAccount, moveMoney, reconcileAccount } from '~/lib/accountsWrite';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
@@ -187,6 +189,7 @@ export function EditAccountSheet({ a, onClose, onSaved }: { a: AccountCard; onCl
   const [last4, setLast4] = useState(a.last4 ?? '');
   const [color, setColor] = useState(a.color);
   const { problem, busy, run } = useSave(onSaved);
+  const ask = useConfirm();
   const owed = a.kind === 'credit';
   return (
     <Sheet title={`Edit ${a.name}`} icon="wallet-outline" subtitle="Name, bank, last digits and colour." onClose={onClose}>
@@ -203,7 +206,18 @@ export function EditAccountSheet({ a, onClose, onSaved }: { a: AccountCard; onCl
       <Field label="Colour">
         <Swatches value={color} onPick={setColor} />
       </Field>
-      <SheetActions onClose={onClose} onSave={() => run(() => editAccount(supabase, { id: a.id, name, institution, last4, color }), `${name.trim()} saved.`)} busy={busy} problem={problem} />
+      <SaveDeleteRow
+        onSave={() => run(() => editAccount(supabase, { id: a.id, name, institution, last4, color }), `${name.trim()} saved.`)}
+        busy={busy}
+        problem={problem}
+        side={{
+          label: 'Archive',
+          danger: true,
+          onPress: async () => {
+            if (await ask({ title: `Archive ${a.name}?`, goes: 'It leaves your accounts and the pickers.', stays: 'Its transactions are kept.', confirmLabel: 'Archive', danger: true })) void run(() => archiveAccount(supabase, a.id), `${a.name} archived.`);
+          },
+        }}
+      />
     </Sheet>
   );
 }

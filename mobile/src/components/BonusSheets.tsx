@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useConfirm } from '~/components/Confirm';
 import { Dropdown } from '~/components/Dropdown';
-import { PressScale } from '~/components/PressScale';
+import { SaveDeleteRow } from '~/components/SaveDeleteRow';
+import { SlideSwitch } from '~/components/SlideSwitch';
 import type { BonusCard } from '@/lib/bonuses/view';
 import type { SplitInput } from '@/lib/bonuses/input';
 import { formatPesos, money, parsePesos } from '@/lib/domain/money';
@@ -153,8 +154,7 @@ export function ReceivedSheet({ card, onClose, onSaved }: { card: BonusCard; onC
       <Field label="Net you got (₱)">
         <Input value={net} onChangeText={setNet} keyboardType="decimal-pad" />
       </Field>
-      <SheetActions
-        onClose={onClose}
+      <SaveDeleteRow
         onSave={() =>
           run(() =>
             saveInstance(supabase, {
@@ -175,11 +175,11 @@ export function ReceivedSheet({ card, onClose, onSaved }: { card: BonusCard; onC
 }
 
 /** Add or edit a bonus rule (yearly, or a one-off), and archive it. */
-export function RuleSheet({ rule, onClose, onSaved }: { rule: BonusRule | null; onClose: () => void; onSaved: () => void }) {
-  const c = useTheme();
+export function RuleSheet({ rule, kind: preset, onClose, onSaved }: { rule: BonusRule | null; kind?: 'yearly' | 'one-off'; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(rule?.name ?? '');
-  const [recurrence, setRecurrence] = useState<'yearly' | 'once'>(rule?.recurrence ?? 'yearly');
-  const [kind, setKind] = useState<BonusRule['kind']>(rule?.kind ?? 'custom');
+  const [recurrence, setRecurrence] = useState<'yearly' | 'once'>(rule?.recurrence ?? (preset === 'one-off' ? 'once' : 'yearly'));
+  const [kind, setKind] = useState<BonusRule['kind']>(rule?.kind ?? (preset === 'one-off' ? 'oneoff' : 'custom'));
+  const fixedKind = !rule && !!preset;
   const [payMonth, setPayMonth] = useState(rule?.payMonth ?? 12);
   const [onceOn, setOnceOn] = useState(rule?.onceOn ?? '');
   const [cutoff, setCutoff] = useState<'first' | 'second'>(rule?.payslipCutoff ?? 'second');
@@ -209,22 +209,32 @@ export function RuleSheet({ rule, onClose, onSaved }: { rule: BonusRule | null; 
   });
 
   return (
-    <Sheet title={rule ? 'Edit bonus' : 'Add a bonus'} icon="gift-outline" subtitle="A yearly or one-off bonus on your pay" onClose={onClose}>
+    <Sheet title={rule ? 'Edit bonus' : preset === 'one-off' ? 'One-off bonus' : preset === 'yearly' ? 'Yearly rule' : 'Add a bonus'} icon="gift-outline" subtitle="A yearly or one-off bonus on your pay" onClose={onClose}>
       <Field label="Name">
         <Input value={name} onChangeText={setName} maxLength={60} placeholder="13th month" />
       </Field>
-      <Field label="How often">
-        <View style={s.chips}>
-          <Chip label="Yearly" on={recurrence === 'yearly'} onPress={() => setRecurrence('yearly')} />
-          <Chip label="One-off" on={recurrence === 'once'} onPress={() => { setRecurrence('once'); if (kind === 'thirteenth') setKind('oneoff'); }} />
-        </View>
-      </Field>
+      {fixedKind ? null : (
+        <Field label="How often">
+          <SlideSwitch
+            label="How often"
+            value={recurrence}
+            onChange={(v) => {
+              setRecurrence(v as 'yearly' | 'once');
+              if (v === 'once' && kind === 'thirteenth') setKind('oneoff');
+            }}
+            options={[{ value: 'yearly', label: 'Yearly' }, { value: 'once', label: 'One-off' }]}
+          />
+        </Field>
+      )}
       <Field label="Kind">
-        <View style={s.chips}>
-          {(['thirteenth', 'cip', 'custom', 'oneoff'] as const).map((k) => (
-            <Chip key={k} label={{ thirteenth: '13th month', cip: 'CIP', custom: 'Custom', oneoff: 'One-off' }[k]} on={kind === k} onPress={() => setKind(k)} />
-          ))}
-        </View>
+        <SlideSwitch
+          label="Kind"
+          value={kind}
+          onChange={(v) => setKind(v as BonusRule['kind'])}
+          options={(['thirteenth', 'cip', 'custom', 'oneoff'] as const)
+            .filter((k) => !(recurrence === 'once' && k === 'thirteenth'))
+            .map((k) => ({ value: k, label: { thirteenth: '13th month', cip: 'CIP', custom: 'Custom', oneoff: 'One-off' }[k] }))}
+        />
       </Field>
       {recurrence === 'once' ? (
         <Field label="Month it lands">
@@ -236,17 +246,15 @@ export function RuleSheet({ rule, onClose, onSaved }: { rule: BonusRule | null; 
         </Field>
       )}
       <Field label="On the payslip of">
-        <View style={s.chips}>
-          <Chip label="1st" on={cutoff === 'first'} onPress={() => setCutoff('first')} />
-          <Chip label="2nd" on={cutoff === 'second'} onPress={() => setCutoff('second')} />
-        </View>
+        <SlideSwitch label="On the payslip of" value={cutoff} onChange={(v) => setCutoff(v as 'first' | 'second')} options={[{ value: 'first', label: '1st' }, { value: 'second', label: '2nd' }]} />
       </Field>
       <Field label="Worked out as">
-        <View style={s.chips}>
-          <Chip label="Months of base" on={formula === 'base_multiple'} onPress={() => setFormula('base_multiple')} />
-          <Chip label="Fixed amount" on={formula === 'fixed'} onPress={() => setFormula('fixed')} />
-          <Chip label="Eligible × component" on={formula === 'eligible_x_component_x_multiplier'} onPress={() => setFormula('eligible_x_component_x_multiplier')} />
-        </View>
+        <SlideSwitch
+          label="Worked out as"
+          value={formula}
+          onChange={(v) => setFormula(v as BonusRule['formula'])}
+          options={[{ value: 'base_multiple', label: 'Base months' }, { value: 'fixed', label: 'Fixed' }, { value: 'eligible_x_component_x_multiplier', label: 'Eligible ×' }]}
+        />
       </Field>
       {formula === 'base_multiple' ? (
         <Field label="Months of base pay">
@@ -273,18 +281,22 @@ export function RuleSheet({ rule, onClose, onSaved }: { rule: BonusRule | null; 
           <Input value={dm} onChangeText={setDm} keyboardType="decimal-pad" placeholder="0" />
         </Field>
       ) : null}
-      <SheetActions onClose={onClose} onSave={() => run(() => saveRule(supabase, payload()))} busy={busy} problem={problem} />
-      {rule ? (
-        <PressScale
-          onPress={async () => {
-            if (await ask({ title: 'Remove this bonus?', goes: 'It leaves every future plan.', stays: 'Years already received keep their history.', confirmLabel: 'Remove', danger: true })) void run(() => archiveRule(supabase, rule.id));
-          }}
-          accessibilityRole="button"
-          style={[s.btn, { backgroundColor: c.errTint }]}
-        >
-          <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>Remove bonus</Text>
-        </PressScale>
-      ) : null}
+      <SaveDeleteRow
+        onSave={() => run(() => saveRule(supabase, payload()))}
+        busy={busy}
+        problem={problem}
+        side={
+          rule
+            ? {
+                label: 'Remove',
+                danger: true,
+                onPress: async () => {
+                  if (await ask({ title: 'Remove this bonus?', goes: 'It leaves every future plan.', stays: 'Years already received keep their history.', confirmLabel: 'Remove', danger: true })) void run(() => archiveRule(supabase, rule.id));
+                },
+              }
+            : undefined
+        }
+      />
     </Sheet>
   );
 }
@@ -293,5 +305,4 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   line: { gap: 6, marginBottom: 8 },
-  btn: { minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
 });

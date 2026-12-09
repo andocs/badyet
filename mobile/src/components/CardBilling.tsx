@@ -55,6 +55,7 @@ export function CardBilling({ card, onEdit, onPay }: { card: Card; onEdit: () =>
         <Bar fraction={used / 100} color={c.accent} />
         <Text style={text}>
           {used}% of {peso(money(card.limit!), hide)} · {peso(money(Math.max(0, card.limit! - card.owed)), hide)} available
+          {card.warnOn ? ` · warns at ${card.warnPct ?? DEFAULT_WARN_PCT}%` : ''}
           {dueIn === null ? '' : dueIn < 0 ? ' · overdue' : dueIn === 0 ? ' · due today' : ` · due in ${dueIn} ${dueIn === 1 ? 'day' : 'days'}`}
         </Text>
       </View>

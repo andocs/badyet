@@ -3,180 +3,62 @@ import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PressScale } from '~/components/PressScale';
-import { applyMoves, type MovedBudget, type MoveNote } from '@/lib/budget/moves';
-import { setReimbursementMark, type ReimbursementStatus } from '@/lib/budget/reimburse';
-import { payrollOnLines, withPayroll, type PayrollRow } from '@/lib/budget/payroll';
-import { loadBudget, type BudgetData } from '@/lib/budget/load';
+import { applyMoves } from '@/lib/budget/moves';
+import { setReimbursementMark } from '@/lib/budget/reimburse';
+import { payrollOnLines, withPayroll } from '@/lib/budget/payroll';
+import { loadBudget } from '@/lib/budget/load';
 import { buildBudgetScreen, monthLabel } from '@/lib/budget/screen';
 import { addMonths, type YearMonth } from '@/lib/domain/dates';
 import type { PlanSpan } from '@/lib/budget/plans';
-import { rangeLabel } from '@/lib/now/format';
 import { monthTitle } from '@/lib/history/months';
-import { MonthStepper } from '~/components/MonthStepper';
 import { PlanSheet } from '~/components/PlanSheet';
 import { BudgetInfoSheet, PlanMenuSheet } from '~/components/PlanPicker';
-import { cutoffText, groupsForCutoff, ruleText, type GroupView, type LineView } from '@/lib/budget/view';
+import { groupsForCutoff } from '@/lib/budget/view';
 import { sheetKind } from '@/lib/budget/line-sheet';
-import { loadFundCards, type FundOption } from '@/lib/funds/cards';
+import { loadFundCards } from '@/lib/funds/cards';
 import { LineSheet, blankDraft, draftOf, type Draft } from '~/components/LineSheet';
 import { money } from '@/lib/domain/money';
+import { BudgetBoard } from '~/components/BudgetBoard';
+import { BudgetCompareCard, BudgetYearCard } from '~/components/BudgetFuture';
+import { BudgetMonthBar, BudgetMonthSheet } from '~/components/BudgetMonthSheet';
 import { BudgetSide } from '~/components/BudgetSide';
+import { MonthStepper } from '~/components/MonthStepper';
+import { SlideSwitch } from '~/components/SlideSwitch';
 import { useToast } from '~/components/Toast';
-import { Amount, Body, Card, Notice, Screen } from '~/components/ui';
+import { Amount, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
-import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
 
-// One colour per budget group in the hero's split bar (bright, since the hero is always dark).
+// One colour per budget group (bright, since the hero is always dark).
 const GROUP_COLORS = ['#34D399', '#7FA8FF', '#F6C453', '#C4A0FF', '#5CD0E6', '#F28BC8'];
-
-function LineRow({ l, fundName, moves, status, onMark, onPress }: { l: LineView; fundName?: string; moves: MoveNote[]; status?: ReimbursementStatus; onMark: (input: MarkInput) => void; onPress: () => void }) {
-  const c = useTheme();
-  const { hide } = useHide();
-  const sub = [ruleText(l), cutoffText(l.cutoff), l.accountName ? `to ${l.accountName}` : null, fundName ? `into ${fundName} fund` : null, l.isDraft ? 'draft' : null].filter(Boolean).join(' · ');
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Edit ${l.name}`} style={s.line}>
-      <View style={{ flex: 1 }}>
-        <Body bold>{l.name}</Body>
-        <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{sub}</Text>
-        {moves.map((n) => (
-          <Text key={`${n.text}${n.counted}`} style={{ color: n.amount < 0 ? c.err : c.accentText, fontFamily: fonts.bodyBold, fontSize: 12 }}>
-            {n.amount < 0 ? '−' : '+'}
-            {peso(money(Math.abs(n.amount)), hide)} {n.text}
-            {n.counted ? '' : ' (saved balance)'}
-          </Text>
-        ))}
-        {l.spent ? (
-          <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
-            {peso(l.spent.amount, hide)} {l.spent.word}
-          </Text>
-        ) : null}
-        {l.perCutoff && l.cutoff === 'both' && l.perCutoff.first !== l.perCutoff.second ? (
-          <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
-            1st {peso(l.perCutoff.first, hide)} · 2nd {peso(l.perCutoff.second, hide)}
-          </Text>
-        ) : null}
-        {status && status.state !== 'expected' ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Text style={{ color: status.state === 'received' ? c.accentText : c.gold, fontFamily: fonts.bodyBold, fontSize: 12 }}>
-              {status.state === 'received' ? 'Received' : status.state === 'postponed' ? 'Postponed' : 'Waiting for'} {peso(money(status.amount), hide)}
-              {status.state === 'postponed' ? ' to next month' : status.carried > 0 ? ' (incl. postponed)' : ''}
-            </Text>
-            {(status.state === 'waiting'
-              ? [['Mark received', true, false], ['Postponed?', false, true]] as const
-              : [[status.state === 'received' ? 'Not yet' : 'Undo', false, false]] as const
-            ).map(([text, received, postponed]) => (
-              <Pressable
-                key={text}
-                onPress={() => onMark({ lineId: status.lineId, month: status.month, cutoff: status.cutoff, received, postponed })}
-                accessibilityRole="button"
-                style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 999, backgroundColor: c.soft }}
-              >
-                <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 12 }}>{text}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : l.reimburse ? (
-          <Text style={{ color: c.accentText, fontFamily: fonts.body, fontSize: 12 }}>
-            paid back {peso(l.reimburse.amount, hide)}
-            {l.reimburse.day ? ` on the ${l.reimburse.day}` : ` in the ${l.reimburse.cutoff === 'first' ? '1st' : '2nd'} cutoff`}
-          </Text>
-        ) : null}
-        {l.topUps.length > 0 ? <Text style={{ color: c.accentText, fontFamily: fonts.body, fontSize: 12 }}>includes a raise top-up</Text> : null}
-      </View>
-      {l.amount !== null ? <Amount value={l.amount} /> : <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>off this month</Text>}
-    </Pressable>
-  );
-}
-
-type MarkInput = { lineId: string; month: string; cutoff: 'first' | 'second'; received: boolean; postponed: boolean };
-
-function Board({ reimbursements, onMark, moved, groups, data, payroll, cut, onEdit, onAdd }: { reimbursements: ReimbursementStatus[]; onMark: (input: MarkInput) => void; moved: MovedBudget; cut: 'first' | 'second' | null; payroll: Record<string, PayrollRow[]>; groups: GroupView[]; data: BudgetData & { fundCards: FundOption[] }; onEdit: (l: LineView) => void; onAdd: (group: GroupView, categoryId: string) => void }) {
-  const c = useTheme();
-  const { hide } = useHide();
-  return (
-    <>
-      {groups.map((g) => {
-        const firstCategory = data.categories.find((x) => x.groupId === g.id)?.id;
-        return (
-          <Card key={g.id}>
-            <View style={s.between}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 18 }}>{g.name}</Text>
-                <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
-                  {g.feedsSavings ? 'feeds savings · ' : ''}
-                  {Math.round(g.share)}% of take-home
-                </Text>
-              </View>
-              <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 16 }}>{peso(g.total, hide)}</Text>
-            </View>
-            <View style={[s.track, { backgroundColor: c.soft }]}>
-              <View style={{ width: `${g.share}%`, height: 6, borderRadius: 3, backgroundColor: c.accent }} />
-            </View>
-            {g.lines.map((l) => (
-              <LineRow key={l.id} l={l} fundName={g.feedsSavings ? data.fundCards.find((f) => f.id === l.fundId)?.name : undefined} moves={moved.notes[l.id] ?? []} status={reimbursements.find((x) => x.lineId === l.id)} onMark={onMark} onPress={() => onEdit(l)} />
-            ))}
-            {(moved.rows[g.id] ?? []).map((r) => (
-              <View key={r.key} style={[s.between, { minHeight: 44 }]}>
-                <View style={{ flex: 1 }}>
-                  <Body bold>{r.label}</Body>
-                  <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
-                    {[r.counted ? 'office-day money you moved' : "from a pool's saved balance, not in the total", cutoffText(r.cutoff)].join(' · ')}
-                  </Text>
-                </View>
-                <Text style={{ color: r.amount < 0 ? c.err : c.accentText, fontFamily: fonts.bodyBold, fontSize: 15 }}>
-                  {r.amount < 0 ? '−' : '+'}
-                  {peso(money(Math.abs(r.amount)), hide)}
-                </Text>
-              </View>
-            ))}
-            {(payroll[g.id] ?? []).filter((d) => !cut || d[cut] > 0).map((d) => (
-              <View key={`${d.kind}-${d.label}`} style={[s.between, { minHeight: 44 }]}>
-                <View style={{ flex: 1 }}>
-                  <Body bold>{d.label}</Body>
-                  <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{['from your payslip', cutoffText(d.cutoff)].join(' · ')}</Text>
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 15 }}>{peso(money(cut ? d[cut] : d.amount), hide)}</Text>
-                  {!cut && d.cutoff === 'both' && d.first !== d.second ? (
-                    <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>1st {peso(money(d.first), hide)} · 2nd {peso(money(d.second), hide)}</Text>
-                  ) : null}
-                </View>
-              </View>
-            ))}
-            {firstCategory ? (
-              <Pressable onPress={() => onAdd(g, firstCategory)} accessibilityRole="button" style={[s.add, { backgroundColor: c.soft }]}>
-                <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>+ Add a line to {g.name}</Text>
-              </Pressable>
-            ) : null}
-          </Card>
-        );
-      })}
-    </>
-  );
-}
 
 export default function Budget() {
   const c = useTheme();
-  const { hide } = useHide();
+  const { hide, toggle } = useHide();
   const toast = useToast();
   const { data, error, refreshing, reload } = useLoad(async () => {
     const [budget, fundCards] = await Promise.all([loadBudget(supabase), loadFundCards(supabase)]);
     return { ...budget, fundCards };
   });
+  // This month (with the month stepper) or Future years (with the year stepper).
+  const [view, setView] = useState<'month' | 'years'>('month');
   const [month, setMonth] = useState<string | null>(null);
+  const [fyMonth, setFyMonth] = useState<string | null>(null);
+  const [cmp, setCmp] = useState(false);
+  const [picker, setPicker] = useState(false);
   const [editing, setEditing] = useState<Draft | null>(null);
   // The whole month, or one cutoff of it.
   const [cut, setCut] = useState<'first' | 'second' | null>(null);
 
-  const fut = !!data && month !== null && month !== data.period.month;
+  const years = view === 'years';
+  const fut = !!data && (years || (month !== null && month !== data.period.month));
   // Which budget the board shows: undefined = the one in force this cutoff, null = the normal one, else a plan's id.
   const [plan, setPlan] = useState<string | null | undefined>(undefined);
   // Making or changing a plan: 'new', the plan being edited, or nothing.
   const [planEdit, setPlanEdit] = useState<'new' | PlanSpan | null>(null);
-  const screen = data ? buildBudgetScreen(data, { fut, month, plan }) : null;
+  const screen = data ? buildBudgetScreen(data, { fut, month: years ? fyMonth : month, compare: years && cmp, plan }) : null;
   const [menu, setMenu] = useState(false);
   const [info, setInfo] = useState(false);
   const selectedPlan = screen?.plan.list.find((p) => p.id === screen.plan.selected) ?? null;
@@ -184,6 +66,7 @@ export default function Budget() {
   const take = money((screen?.takeHome ?? 0) + (screen?.payrollTotal ?? 0));
   const fixed = money((screen?.fixed ?? 0) + (screen?.payrollTotal ?? 0));
   const share = (v: number) => (take > 0 ? Math.round((v / take) * 100) : 0);
+  const showCut = years ? null : cut;
   // The same group totals as the board below (whole month), as shares of the whole pay.
   const heroGroups = screen?.shown ? withPayroll(applyMoves(screen.groups, screen.moves, null).groups, payrollOnLines(screen.shown.pay, screen.groups), screen.takeHome, null) : [];
   const parts = screen
@@ -192,36 +75,89 @@ export default function Budget() {
         { key: 'free', name: 'Not assigned', amount: screen.unassigned as number, color: null as string | null },
       ].filter((p) => p.amount > 0)
     : [];
+  const hasHero = !!screen && screen.hasStart && !!screen.shown;
+  const now = data?.period.which === 1 ? 'first' : 'second';
+  const cutLabel = (v: 'first' | 'second') => `${v === 'first' ? '1st' : '2nd'} ${!fut && now === v ? '(now)' : 'cutoff'}`;
+
+  const eye = (
+    <Pressable onPress={toggle} accessibilityRole="switch" accessibilityState={{ checked: hide }} accessibilityLabel="Hide amounts" hitSlop={8} style={[s.eye, { backgroundColor: hide ? c.accent : 'rgba(255,255,255,0.18)' }]}>
+      <Ionicons name={hide ? 'eye-off-outline' : 'eye-outline'} size={18} color={hide ? c.onAccent : '#fff'} />
+    </Pressable>
+  );
 
   return (
     <Screen
       title="Budget"
+      heroEye={hasHero}
       refreshing={refreshing}
       onRefresh={reload}
     >
+      <View style={{ width: '100%' }}>
+        <SlideSwitch label="Budget view" value={view} onChange={(v) => setView(v as 'month' | 'years')} options={[{ value: 'month', label: 'This month' }, { value: 'years', label: 'Future years' }]} />
+      </View>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!data && !error ? <Notice>Loading…</Notice> : null}
 
       {data && screen ? (
         <>
-          <MonthStepper
-            label={monthTitle(screen.month as YearMonth)}
-            onPrev={() => setMonth(addMonths(screen.month as YearMonth, -1))}
-            onNext={() => setMonth(addMonths(screen.month as YearMonth, 1))}
-          />
+          {years ? (
+            <MonthStepper
+              label={String(screen.year)}
+              prevLabel="Previous year"
+              nextLabel="Next year"
+              prevDisabled={screen.year <= Number(data.salary.thisMonth.slice(0, 4))}
+              nextDisabled={screen.year >= Number(data.salary.thisMonth.slice(0, 4)) + 5}
+              onPrev={() => setFyMonth(`${screen.year - 1}-${screen.month.slice(5)}`)}
+              onNext={() => setFyMonth(`${screen.year + 1}-${screen.month.slice(5)}`)}
+            />
+          ) : (
+            <BudgetMonthBar
+              label={monthTitle(screen.month as YearMonth)}
+              onPrev={() => setMonth(addMonths(screen.month as YearMonth, -1))}
+              onNext={() => setMonth(addMonths(screen.month as YearMonth, 1))}
+              onOpen={() => setPicker(true)}
+            />
+          )}
+          {picker ? (
+            <BudgetMonthSheet
+              value={screen.month}
+              onPick={(v) => {
+                setMonth(v);
+                setPicker(false);
+              }}
+              onClose={() => setPicker(false)}
+            />
+          ) : null}
+
+          {years && screen.yearRun ? (
+            <BudgetYearCard
+              year={screen.year}
+              run={cmp && screen.yearWithout ? screen.yearWithout : screen.yearRun}
+              selected={screen.month}
+              onPick={setFyMonth}
+              data={data}
+              colors={GROUP_COLORS}
+              cmp={cmp}
+              onCmp={setCmp}
+            />
+          ) : null}
 
           {!screen.hasStart || !screen.shown ? (
             <Notice>No salary on file yet. The budget needs your take-home. Add your salary under Salary first.</Notice>
           ) : (
             <>
               <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-                {!fut ? (
+                {!years ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <PressScale onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Choose budget" style={{ flexShrink: 1 }} innerStyle={s.pill}>
-                      <Text style={{ color: '#bfe9dc', fontFamily: fonts.body, fontSize: 11, letterSpacing: 0.6 }}>BUDGET</Text>
-                      <Text style={{ color: '#fff', fontFamily: fonts.bodyBold, fontSize: 14, flexShrink: 1 }} numberOfLines={1}>{selectedPlan?.name ?? 'Normal budget'}</Text>
-                      <Ionicons name="chevron-down" size={14} color="#d3efe6" />
-                    </PressScale>
+                    {!fut ? (
+                      <PressScale onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Choose budget" style={{ flexShrink: 1 }} innerStyle={s.pill}>
+                        <Text style={{ color: '#bfe9dc', fontFamily: fonts.body, fontSize: 11, letterSpacing: 0.6 }}>BUDGET</Text>
+                        <Text style={{ color: '#fff', fontFamily: fonts.bodyBold, fontSize: 14, flexShrink: 1 }} numberOfLines={1}>{selectedPlan?.name ?? 'Normal budget'}</Text>
+                        <Ionicons name="chevron-down" size={14} color="#d3efe6" />
+                      </PressScale>
+                    ) : (
+                      <View />
+                    )}
                     <Pressable onPress={() => setInfo(true)} accessibilityRole="button" accessibilityLabel="About this budget" hitSlop={12}>
                       <Ionicons name="information-circle-outline" size={24} color="#bfe9dc" />
                     </Pressable>
@@ -231,50 +167,60 @@ export default function Budget() {
                   LEFT OF TAKE-HOME, {monthLabel(screen.shown.month).toUpperCase()}
                   {screen.shown.assumed ? ' (ASSUMED RAISE)' : ''}
                 </Text>
-                <Text style={{ color: '#fff', fontFamily: fonts.display, fontSize: 30, lineHeight: 36 }}>
-                  {peso(screen.unassigned, hide)}
-                  <Text style={{ color: '#d3efe6', fontFamily: fonts.bodyBold, fontSize: 18 }}> / {peso(take, hide)}</Text>
-                </Text>
-                <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.16)', marginVertical: 4 }} />
-                <View style={{ flexDirection: 'row', gap: 12 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.colSmall}>Fixed lines</Text>
-                    <Text style={s.colBig}>{peso(fixed, hide)}</Text>
-                    <Text style={s.colSmall}>{share(fixed)}% of take-home</Text>
-                  </View>
-                  {!fut ? (
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.colSmall}>Daily pool this cutoff{screen.wantsAdj !== 0 ? ' (incl. pools)' : ''}</Text>
-                      <Text style={s.colBig}>{peso(money(screen.shown.budget.dailyPool[data.period.which === 1 ? 'first' : 'second'] + screen.wantsAdj), hide)}</Text>
-                      <Text style={s.colSmall}>{rangeLabel(data.period.start, data.period.end)}</Text>
-                    </View>
-                  ) : null}
+                <View style={s.between}>
+                  <Text style={{ flex: 1 }}>
+                    <Amount value={screen.unassigned} style={{ color: '#fff', fontFamily: fonts.display, fontSize: years ? 24 : 27, lineHeight: 34 }} />
+                    <Text style={{ color: '#d3efe6', fontFamily: fonts.bodyBold, fontSize: years ? 20 : 21 }}> / </Text>
+                    <Amount value={take} style={{ color: '#d3efe6', fontFamily: fonts.bodyBold, fontSize: years ? 20 : 21 }} />
+                  </Text>
+                  {eye}
                 </View>
-                {parts.length > 0 ? (
+                {!years ? (
                   <>
-                    <View style={s.alloc}>
-                      {parts.map((p) => (
-                        <View key={p.key} style={{ flex: p.amount, backgroundColor: p.color ?? 'rgba(255,255,255,0.22)', borderWidth: p.color ? 0 : 1, borderColor: 'rgba(255,255,255,0.5)', borderStyle: 'dashed' }} />
-                      ))}
-                    </View>
-                    {parts.map((p) => (
-                      <View key={p.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.color ?? 'rgba(255,255,255,0.3)' }} />
-                        <Text style={{ flex: 1, color: '#d3efe6', fontFamily: fonts.body, fontSize: 12 }}>
-                          {p.name} <Text style={{ fontFamily: fonts.bodyBold }}>{share(p.amount)}%</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      <View style={s.chip}>
+                        <Text style={s.chipText}>
+                          Fixed lines <Amount value={fixed} style={s.chipText} /> · {share(fixed)}%
                         </Text>
-                        <Text style={{ color: '#fff', fontFamily: fonts.bodyBold, fontSize: 12 }}>{peso(money(p.amount), hide)}</Text>
                       </View>
-                    ))}
+                      {!fut ? (
+                        <View style={s.chip}>
+                          <Text style={s.chipText}>
+                            Daily pool <Amount value={money(screen.shown.budget.dailyPool[now] + screen.wantsAdj)} style={s.chipText} />
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    {parts.length > 0 ? (
+                      <>
+                        <View style={s.alloc}>
+                          {parts.map((p) => (
+                            <View key={p.key} style={{ flex: p.amount, backgroundColor: p.color ?? 'rgba(255,255,255,0.22)', borderWidth: p.color ? 0 : 1, borderColor: 'rgba(255,255,255,0.5)', borderStyle: 'dashed' }} />
+                          ))}
+                        </View>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+                          {parts.map((p) => (
+                            <View key={p.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                              <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: p.color ?? 'rgba(255,255,255,0.3)' }} />
+                              <Text style={{ color: '#e8f4ee', fontFamily: fonts.body, fontSize: 12 }}>
+                                {p.name} {share(p.amount)}%
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      </>
+                    ) : null}
                   </>
                 ) : null}
               </LinearGradient>
+
+              {years && cmp ? <BudgetCompareCard shown={screen.shown} without={screen.yearWithout?.find((m) => m.month === screen.month) ?? null} /> : null}
 
               {screen.flag === 'over' ? (
                 <Notice tone="error">Fixed and percent lines are over take-home in {monthLabel(screen.shown.month)}. Trim a line or move a start date.</Notice>
               ) : screen.flag === 'tight' ? (
                 <Notice>
-                  Tight month: only {peso(screen.rest, hide)} is left over after your fixed and percent lines.
+                  Tight month: only <Amount value={screen.rest} style={{ fontSize: 15 }} /> is left over after your fixed and percent lines.
                 </Notice>
               ) : null}
 
@@ -318,29 +264,27 @@ export default function Budget() {
                   }}
                 />
               ) : null}
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {([[null, 'Both'], ['first', '1st cutoff'], ['second', '2nd cutoff']] as const).map(([v, label]) => (
-                  <PressScale
-                    key={label}
-                    onPress={() => setCut(v)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: cut === v }}
-                    style={{ flex: 1 }}
-                    innerStyle={{ minHeight: 40, borderRadius: 999, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: cut === v ? c.accent : c.soft }}
-                  >
-                    <Text numberOfLines={1} style={{ color: cut === v ? c.onAccent : c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{label}</Text>
-                  </PressScale>
-                ))}
-              </View>
-              <Board
-                moved={applyMoves(cut ? groupsForCutoff(screen.groups, cut, screen.shown.pay[cut].takeHome) : screen.groups, screen.moves, cut)}
+
+              {!years ? (
+                <SlideSwitch
+                  label="Cutoff"
+                  value={cut ?? 'both'}
+                  onChange={(v) => setCut(v === 'both' ? null : (v as 'first' | 'second'))}
+                  options={[{ value: 'both', label: 'Both' }, { value: 'first', label: cutLabel('first') }, { value: 'second', label: cutLabel('second') }]}
+                />
+              ) : null}
+              <BudgetBoard
+                moved={applyMoves(showCut ? groupsForCutoff(screen.groups, showCut, screen.shown.pay[showCut].takeHome) : screen.groups, screen.moves, showCut)}
                 groups={withPayroll(
-                  applyMoves(cut ? groupsForCutoff(screen.groups, cut, screen.shown.pay[cut].takeHome) : screen.groups, screen.moves, cut).groups,
+                  applyMoves(showCut ? groupsForCutoff(screen.groups, showCut, screen.shown.pay[showCut].takeHome) : screen.groups, screen.moves, showCut).groups,
                   payrollOnLines(screen.shown.pay, screen.groups),
-                  cut ? screen.shown.pay[cut].takeHome : screen.takeHome,
-                  cut,
+                  showCut ? screen.shown.pay[showCut].takeHome : screen.takeHome,
+                  showCut,
                 )}
-                cut={cut}
+                cut={showCut}
+                month={screen.shown.month}
+                fut={fut}
+                colors={GROUP_COLORS}
                 reimbursements={screen.reimbursements}
                 onMark={async (input) => {
                   const r = await setReimbursementMark(supabase, input);
@@ -353,7 +297,7 @@ export default function Budget() {
                 onAdd={(g, cat) => setEditing(blankDraft(sheetKind(g), cat))}
               />
 
-              {screen.nowRun ? <BudgetSide data={data} nowRun={screen.nowRun} onChanged={() => void reload()} /> : null}
+              {screen.nowRun && !years ? <BudgetSide data={data} nowRun={screen.nowRun} onChanged={() => void reload()} /> : null}
 
               {screen.topUpRaises.length > 0 ? (
                 <Notice>
@@ -396,15 +340,12 @@ export default function Budget() {
 }
 
 const s = StyleSheet.create({
-  hero: { borderRadius: 14, padding: 18, gap: 8 },
+  hero: { borderRadius: 14, padding: 18, gap: 10 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)' },
-  colSmall: { color: '#bfe9dc', fontFamily: fonts.body, fontSize: 12 },
-  colBig: { color: '#fff', fontFamily: fonts.bodyBold, fontSize: 16 },
-  alloc: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', gap: 2 },
+  chip: { minHeight: 32, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  chipText: { color: '#fff', fontFamily: fonts.bodyBold, fontSize: 13 },
+  alloc: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2 },
   heroLabel: { color: '#bfe9dc', fontSize: 12, letterSpacing: 0.8 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  yearBtn: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 6, borderRadius: 3, overflow: 'hidden' },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 4 },
-  add: { minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  eye: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

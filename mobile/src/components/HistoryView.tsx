@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -11,7 +12,7 @@ import { MonthStepper } from '~/components/MonthStepper';
 import { SlideSwitch } from '~/components/SlideSwitch';
 import { Amount, Body, Card, Loading, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
-import { peso } from '~/lib/money';
+import { MASK, peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 import { useLoad } from '~/lib/useLoad';
@@ -23,7 +24,7 @@ const RANGES = [{ value: '1', label: '1M' }, { value: '3', label: '3M' }, { valu
 /** Past spending in charts. `top` sits above everything (the Today / History switch on Now). */
 export function HistoryScreen({ top }: { top?: ReactNode }) {
   const c = useTheme();
-  const { hide } = useHide();
+  const { hide, toggle: toggleHide } = useHide();
   const { data, error, refreshing, reload } = useLoad(() => loadHistory(supabase, isoDate(todayManila())));
   // null = this month.
   const [chosen, setMonth] = useState<YearMonth | null>(null);
@@ -55,14 +56,21 @@ export function HistoryScreen({ top }: { top?: ReactNode }) {
   const change = v.change === null ? null : v.change === 0 ? `Same as ${v.versus}` : `${peso(money(Math.abs(v.change)), hide)} ${v.change < 0 ? 'less' : 'more'} than ${v.versus}`;
 
   return (
-    <Screen title="History" refreshing={refreshing} onRefresh={reload}>
+    <Screen title="History" heroEye refreshing={refreshing} onRefresh={reload}>
       {top}
       {error ? <Notice tone="error">{error}</Notice> : null}
       <MonthStepper label={v.label} prevLabel="Earlier month" nextLabel="Later month" prevDisabled={month <= firstMonth(data)} nextDisabled={month >= now} onPrev={() => step(-1)} onNext={() => step(1)} />
       <SlideSwitch label="Range" options={RANGES} value={String(range)} onChange={(x) => { setRange(Number(x) as Range); setPicked(null); }} />
       <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
         <Text style={{ color: '#bfe9dc', fontFamily: fonts.bodyBold, fontSize: 13 }}>{v.heading}</Text>
-        <Amount value={money(v.total)} style={{ color: '#ffffff', fontFamily: fonts.display, fontSize: 32, lineHeight: 40 }} />
+        <View style={s.heroTop}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Amount value={money(v.total)} fit style={{ color: '#ffffff', fontFamily: fonts.display, fontSize: 32, lineHeight: 40 }} />
+          </View>
+          <Pressable onPress={toggleHide} accessibilityRole="switch" accessibilityState={{ checked: hide }} accessibilityLabel="Hide amounts" hitSlop={8} style={[s.eye, { backgroundColor: hide ? c.accent : 'rgba(255,255,255,0.18)' }]}>
+            <Ionicons name={hide ? 'eye-off-outline' : 'eye-outline'} size={18} color={hide ? c.onAccent : '#fff'} />
+          </Pressable>
+        </View>
         <View style={s.pills}>
           {[change, `${peso(money(v.perDay), hide)} a day`, `${v.count} ${v.count === 1 ? 'purchase' : 'purchases'}`].map((text) =>
             text ? (
@@ -126,7 +134,7 @@ export function HistoryScreen({ top }: { top?: ReactNode }) {
           </View>
         ))}
       </Card>
-      <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>Confirmed spending, less refunds. Transfers and lending are not counted.</Text>
+      <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>Confirmed spending, less refunds. Transfers, card payments and lending are not counted.</Text>
     </Screen>
   );
 }
@@ -150,7 +158,7 @@ function Donut({ slices, total, count, picked, onPick }: { slices: Slice[]; tota
           ))}
         </G>
         <SvgText x={75} y={73} textAnchor="middle" fill={c.ink} fontFamily={fonts.display} fontSize={19}>
-          {hide ? '•••' : `₱${shortAmount(total)}`}
+          {hide ? MASK : `₱${shortAmount(total)}`}
         </SvgText>
         <SvgText x={75} y={91} textAnchor="middle" fill={c.muted} fontFamily={fonts.bodyBold} fontSize={11}>
           {count}
@@ -181,7 +189,7 @@ function Bars({ bars }: { bars: Data['bars'] }) {
   const { hide } = useHide();
   const step = gridStep(Math.max(...bars.map((b) => b.total)));
   const y = (value: number) => 150 - (Math.max(0, value) / (step * 3)) * 134;
-  const short = (value: number) => (hide ? '•••' : shortAmount(value));
+  const short = (value: number) => (hide ? MASK : shortAmount(value));
   return (
     <View style={{ width: '100%', aspectRatio: 300 / 172 }} accessible accessibilityLabel={`Spending by month. ${bars.map((b) => `${monthName(b.month)} ${hide ? 'hidden' : shortAmount(b.total)}`).join(', ')}`}>
     <Svg width="100%" height="100%" viewBox="0 0 300 172">
@@ -240,11 +248,14 @@ function Pace({ pace }: { pace: Data['pace'] }) {
       </Svg>
       </View>
       <View style={{ flexDirection: 'row', gap: 14 }}>
-        <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
-          <Text style={{ color: c.accentText }}>━ </Text>
-          {monthName(pace.month)}
-        </Text>
-        <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>┅ {monthName(pace.previousMonth)}</Text>
+        <View style={s.key}>
+          <View style={{ width: 14, height: 3, backgroundColor: c.accent }} />
+          <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{monthName(pace.month)}</Text>
+        </View>
+        <View style={s.key}>
+          <View style={{ width: 14, borderTopWidth: 2, borderTopColor: c.muted, borderStyle: 'dashed' }} />
+          <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{monthName(pace.previousMonth)}</Text>
+        </View>
       </View>
     </>
   );
@@ -261,5 +272,8 @@ const s = StyleSheet.create({
   donutRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 14 },
   legend: { flexGrow: 1, flexBasis: 200, gap: 2 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, paddingHorizontal: 6 },
-  swatch: { width: 10, height: 10, borderRadius: 3 },
+  swatch: { width: 10, height: 10, borderRadius: 5 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  eye: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  key: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 });

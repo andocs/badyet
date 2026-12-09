@@ -14,7 +14,10 @@ import { formatPesos, money, parsePesos } from '@/lib/domain/money';
 import { CardStack } from '~/components/CardStack';
 import { MonthInput } from '~/components/DateInput';
 import { Field, Input } from '~/components/Sheet';
-import { Chip } from '~/components/ui';
+import { LinearGradient } from 'expo-linear-gradient';
+import { SaveDeleteRow } from '~/components/SaveDeleteRow';
+import { SlideSwitch } from '~/components/SlideSwitch';
+import { Amount } from '~/components/ui';
 import { deleteLine, saveLine } from '~/lib/budgetWrite';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
@@ -180,6 +183,7 @@ export function LineSheet({
     else onSaved(`${d.name.trim() || 'The line'} deleted.`);
   }
 
+  const section = (text: string) => <Text style={{ color: c.muted, fontFamily: fonts.bodyBold, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase' }}>{text}</Text>;
   const hint = (text: string) => <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{text}</Text>;
   const big = (label: string, value: string, onChange: (v: string) => void, unit: '₱' | '%', placeholder = '0.00') => (
     <View style={{ flex: 1, gap: 4 }}>
@@ -203,32 +207,43 @@ export function LineSheet({
         {hint('Leave the 2nd empty if it is the same as the 1st.')}
       </View>
     ) : <View style={s.row}>{big('Amount', d.amount, (v) => set('amount', v), '₱')}</View>;
+  const ruleOptions = [{ value: 'fixed', label: 'Fixed' }, { value: 'pct', label: '% of take-home' }, ...(sheet !== 'essentials' || had.rest ? [{ value: 'rest', label: 'What is left' }] : [])];
   const rulePick = (
     <Field label="How it is set">
-      <View style={s.chips}>
-        <Chip label="Fixed" on={d.rule === 'fixed'} onPress={() => set('rule', 'fixed')} />
-        <Chip label="% of take-home" on={d.rule === 'pct'} onPress={() => set('rule', 'pct')} />
-        {sheet !== 'essentials' || had.rest ? <Chip label="What is left" on={d.rule === 'rest'} onPress={() => setD((x) => ({ ...x, rule: 'rest', kind: 'normal' }))} /> : null}
-      </View>
+      <SlideSwitch label="How it is set" options={ruleOptions} value={d.rule} onChange={(v) => (v === 'rest' ? setD((x) => ({ ...x, rule: 'rest', kind: 'normal' })) : set('rule', v as Draft['rule']))} />
     </Field>
   );
   const cutoffPick = (
     <Field label="Which cutoff">
-      <View style={s.chips}>
-        {([['first', '1st'], ['second', '2nd'], ['both', 'Both']] as const).map(([v, l]) => <Chip key={v} label={l} on={d.cutoff === v} onPress={() => set('cutoff', v)} />)}
-      </View>
+      <SlideSwitch label="Which cutoff" options={[{ value: 'both', label: 'Both' }, { value: 'first', label: '1st' }, { value: 'second', label: '2nd' }]} value={d.cutoff} onChange={(v) => set('cutoff', v as Draft['cutoff'])} />
     </Field>
   );
   const category = (
     <Field label="Category">
-      {categories.length > 6 ? (
-        <Dropdown showLabel={false} label="Category" value={d.categoryId} options={categories.map((x) => ({ value: x.id, label: x.name }))} onChange={(v) => set('categoryId', v as string)} />
-      ) : (
-        <View style={s.chips}>
-          {categories.map((x) => <Chip key={x.id} label={x.name} on={d.categoryId === x.id} onPress={() => set('categoryId', x.id)} />)}
-        </View>
-      )}
+      <Dropdown showLabel={false} label="Category" value={d.categoryId} options={categories.map((x) => ({ value: x.id, label: x.name }))} onChange={(v) => set('categoryId', v as string)} />
     </Field>
+  );
+  // The band: the month's total, then how it splits across the two cutoffs.
+  const split = (() => {
+    if (monthly === null) return null;
+    if (d.cutoff === 'first') return [monthly, 0];
+    if (d.cutoff === 'second') return [0, monthly];
+    if (d.rule === 'pct') return [Math.round(monthly / 2), monthly - Math.round(monthly / 2)];
+    const a = sum.first ?? 0;
+    return [a, sum.second ?? a];
+  })();
+  const band = (
+    <LinearGradient colors={[c.heroA, c.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.band}>
+      <Text style={{ color: '#B9C9DD', fontFamily: fonts.bodyBold, fontSize: 12, letterSpacing: 0.8 }}>EACH MONTH</Text>
+      {monthly === null ? (
+        <Text style={{ color: '#fff', fontFamily: fonts.display, fontSize: 30, lineHeight: 38 }}>{d.rule === 'rest' ? 'What is left' : peso(money(0), hide)}</Text>
+      ) : (
+        <Amount value={money(monthly)} fit style={{ color: '#fff', fontFamily: fonts.display, fontSize: 30, lineHeight: 38 }} />
+      )}
+      <Text style={{ color: '#D3EFE6', fontFamily: fonts.body, fontSize: 12 }}>
+        {split ? `${show(split[0])} in the 1st · ${show(split[1])} in the 2nd` : d.rule === 'rest' ? 'Takes whatever the other lines leave.' : 'Enter an amount below.'}
+      </Text>
+    </LinearGradient>
   );
   const account = (label: string) => (
     <CardStack label={label} noneLabel="Nowhere, just a limit" value={d.accountId} onChange={(v) => set('accountId', v || null)} accounts={cards} />
@@ -248,10 +263,7 @@ export function LineSheet({
       {toggle('Office-day cost', 'Commute or food on office days.', d.kind !== 'normal', (v) => set('kind', v ? 'rto' : 'normal'))}
       {d.kind !== 'normal' ? (
         <>
-          <View style={s.chips}>
-            <Chip label="Usual days" on={d.kind === 'rto'} onPress={() => set('kind', 'rto')} />
-            <Chip label="Contingency" on={d.kind === 'rto_contingency'} onPress={() => set('kind', 'rto_contingency')} />
-          </View>
+          <SlideSwitch label="Office-day kind" options={[{ value: 'rto', label: 'Usual days' }, { value: 'rto_contingency', label: 'Contingency' }]} value={d.kind} onChange={(v) => set('kind', v as Draft['kind'])} />
           {hint(d.kind === 'rto' ? "Part of the day's budget. Several lines can share it." : "Extra office days are paid from this line's pool. Only one line can be the contingency.")}
         </>
       ) : null}
@@ -263,10 +275,7 @@ export function LineSheet({
       {d.rbOn ? (
         <>
           <Input value={d.rbAmount} onChangeText={(v) => set('rbAmount', v)} keyboardType="decimal-pad" placeholder="Paid back each month, like 2,099" />
-          <View style={s.chips}>
-            <Chip label="Deposited in the 1st cutoff" on={d.rbCutoff === 'first'} onPress={() => set('rbCutoff', 'first')} />
-            <Chip label="Deposited in the 2nd" on={d.rbCutoff === 'second'} onPress={() => set('rbCutoff', 'second')} />
-          </View>
+          <SlideSwitch label="Deposited in the" options={[{ value: 'first', label: '1st cutoff' }, { value: 'second', label: '2nd cutoff' }]} value={d.rbCutoff} onChange={(v) => set('rbCutoff', v as 'first' | 'second')} />
           <Input value={d.rbDay} onChangeText={(v) => set('rbDay', v)} keyboardType="number-pad" maxLength={2} placeholder="Deposit day, like 17 (optional)" />
         </>
       ) : null}
@@ -303,28 +312,32 @@ export function LineSheet({
         <View style={[s.head, { borderTopColor: color, borderBottomColor: c.line }]}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 20 }}>{d.id ? words.edit : words.add}</Text>
-            {hint(words.sub)}
           </View>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={[s.close, { backgroundColor: c.soft }]}>
             <Text style={{ color: c.ink, fontSize: 16 }}>✕</Text>
           </Pressable>
         </View>
         <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 14, padding: 16 }} keyboardShouldPersistTaps="handled">
+          {band}
+          {section('What')}
           <Field label={words.nameLabel}>
             <Input value={d.name} onChangeText={(v) => set('name', v)} maxLength={60} placeholder={words.example} />
           </Field>
+          {category}
           {savings ? (
             <>
+              {section('How much')}
               {amounts}
+              {section('Which cutoff')}
               {cutoffPick}
               {fundArea}
-              {category}
             </>
           ) : (
             <>
-              {category}
-              {amounts}
+              {section('How much')}
               {rulePick}
+              {amounts}
+              {section('Which cutoff')}
               {cutoffPick}
             </>
           )}
@@ -365,17 +378,7 @@ export function LineSheet({
             {into}
             {months ? ` At this pace the goal takes ${months} month${months === 1 ? '' : 's'}.` : ''}
           </Text>
-          {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
-          <View style={s.row}>
-            <Pressable onPress={save} disabled={busy} accessibilityRole="button" style={[s.btn, { flex: 1, backgroundColor: c.accent, opacity: busy ? 0.6 : 1 }]}>
-              <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>{busy ? 'Saving…' : d.id ? 'Save line' : 'Add line'}</Text>
-            </Pressable>
-            {d.id ? (
-              <Pressable onPress={() => void remove()} accessibilityRole="button" style={[s.btn, { backgroundColor: c.errTint }]}>
-                <Text style={{ color: c.err, fontFamily: fonts.bodyBold, fontSize: 15 }}>Delete</Text>
-              </Pressable>
-            ) : null}
-          </View>
+          <SaveDeleteRow onSave={() => void save()} busy={busy} problem={problem} saveLabel={d.id ? 'Save line' : 'Add line'} side={d.id ? { label: 'Delete', onPress: () => void remove(), danger: true } : undefined} />
         </View>
       </View>
     </Modal>
@@ -398,5 +401,5 @@ const s = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5 },
   more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderTopWidth: 1, minHeight: 48 },
   foot: { borderTopWidth: 1, padding: 16, gap: 10 },
-  btn: { minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  band: { borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, gap: 2 },
 });

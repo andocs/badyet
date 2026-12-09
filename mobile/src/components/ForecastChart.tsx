@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
 import type { ForecastRow } from '@/lib/funds/forecast';
 import { useHide } from '~/lib/hide';
+import { MASK } from '~/lib/money';
 import { fonts, useTheme } from '~/lib/theme';
 
 export interface FundMeta {
@@ -45,7 +46,7 @@ export function ForecastChart({ rows, funds, stacked, onPick, sel }: { rows: For
   const ticks = Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step);
   const overrides = rows.map((r, i) => (r.override ? i : -1)).filter((i) => i >= 0);
   const selIdx = sel ? rows.findIndex((r) => r.month === sel) : -1;
-  const tick = (v: number) => (hide ? '₱•••' : `₱${v >= 100_000_000 ? `${+(v / 100_000_000).toFixed(1)}M` : `${Math.round(v / 100_000)}k`}`);
+  const tick = (v: number) => (hide ? MASK :`₱${v >= 100_000_000 ? `${+(v / 100_000_000).toFixed(1)}M` : `${Math.round(v / 100_000)}k`}`);
 
   return (
     <View style={{ aspectRatio: W / H, marginTop: 10 }}>

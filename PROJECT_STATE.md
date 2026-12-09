@@ -11,11 +11,12 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-90 built on branch, waiting for approval to publish
 - **Gate:** waiting
-- **Next action:** User approves publishing: merge rev/90-phone-fold into main and send the phone update
-- **User to-do now:** Close the phone app fully and reopen it twice; check amounts hide as bullets
+- **Next action:** Owner approves commit and push of rev-91 (after rev-90 publish approval); then check the Vercel preview.
+- **User to-do now:** Decide: merge rev-90 first or ship rev-90 and rev-91 together.
 
 ## 3. Execution log
 
+- earlier: 15 events (2026-12-09 to 2026-12-09) covering rev-86, rev-87, rev-86/87, rev-88, rev-90, rev-89, rev-91
 - earlier: 15 events (2026-12-08 to 2026-12-09) covering rev-83, release, migrations, ui-inventory, rev-85, rev-86
 - earlier: 15 events (2026-12-08 to 2026-12-08) covering mockups, ui-rules, rev-83
 - earlier: 15 events (2026-12-04 to 2026-12-08) covering rev-76, rev-77, rev-78, rev-79, rev-80, rev-81, rev-82, mockups
@@ -42,18 +43,20 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering slice-6, slice-7, slice-8, slice-9, phase3, rev-1, rev-2, rev-3, rev-4
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering phase1, slice-1, slice-2, slice-3, slice-4, slice-5
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering Phase 1, Phase 1 / Gate 1, phase1
-- 2026-12-09 08:46 | rev-86 | Prefers card H; wants quieter plan-chosen state (edit/delete in dropdown, info icon): five variants in mockup 4d. After rev-86 is approved: app-wide design check pass, including the 58 impeccable findings | -
-- 2026-12-09 09:01 | rev-86 | Budget card final mix mocked: H, info beside the title, per-plan edit/delete with full-row highlight; waiting for approval | -
-- 2026-12-09 09:19 | rev-86 | Built: 5-per-page pager, pie hover, Salary rename, new Budget figure card with plan picker, tabs on Debts/Savings, inbox 10 a page, forecast no pip. tsc, lint, 864 tests, build pass; plan create/edit/delete checked on sample data | -
-- 2026-12-09 09:31 | rev-87 | App-wide design check (new scripts/ui-design-check.mjs): fixed contrast, checklist row padding and two class clashes (Bonuses split bar and Net to you box); 3 false alarms recorded with reasons. tsc, lint, 864 tests, build pass | -
-- 2026-12-09 09:37 | rev-86/87 | Merged to main and pushed on the user's yes; Vercel deployment succeeded; revision branches deleted (local and remote) | a77d934
-- 2026-12-09 11:10 | rev-88 | Android app screenshotted in an emulator on made-up data (scripts/mobile-inventory.mjs, docs/ui/inventory/android). Hidden amounts now bullets (web and phone); web History pie total, bar totals and Now chart scale were readable while hidden, fixed. docs/mockups ignored. tsc, lint, 864 + 206 tests, build pass | -
-- 2026-12-09 11:13 | rev-88 | Merged to main on the user's yes; Vercel succeeded; phone OTA sent to preview, update group f531b38a (bundle checked: real server, nothing from the made-up setup) | 8c630b2
-- 2026-12-09 12:43 | rev-90 | Phone picks: 1 A (list from bottom); 2 ok, keep app colours; 3 ok, keep colours, amounts green income / white transfer / red expense / yellow pending; 4 ok, keep icons; 5 keep loan pie rings, improve layout and SHOW; tabs handled by 12; 6 savings tabs ok, funds: web-style drag handle at left + edit button; 7 B swipeable chips; 8 keep History hero but same gradient as other pages, proposed chart+breakdown layout, short range labels (1M 3M 6M 1Y); 9 keep original Now layout, keep bell and eye, fix figure wrap; 10 B icons; 11 = 8; 12 B swipeable; 13 A with only Confirm and Not mine, editable on tap or detail view Edit. Also: inventory sheets, loaders, inputs vs web | -
-- 2026-12-09 12:48 | rev-89 | Whole-app UI check done (web dark+light, Android at Fold 3 cover size); 5 squeezed phone layouts found; phone mockups made; tooling merged into rev-90 | -
-- 2026-12-09 13:17 | rev-90 | Phone changes built and checked in the emulator at Fold cover size: Budget card + plan sheet + info, pagers (Planned vs spent 5, Inbox 10), amount colours, Confirm/Not mine + tap to edit, icon type switch, Debts/Savings tabs, swipeable chips, History hero + 1M/3M/6M/1Y + pie grows, Now figure fits, More menu renamed. Web: wizard labels, outdated phone-app sentences. Mockups 14 (Loans cards) and 15 (Funds list) made for approval. Comparison doc docs/ui/phone-vs-web-controls.md. tsc, lint, 864+206 tests pass. Not merged or sent to phone | -
-- 2026-12-09 14:01 | rev-90 | Loans card B with separator, Funds list with drag handle + edit (drag tested on the emulator: lifts, reorders, saves; fixed pull-to-refresh stealing the drag), Budget month stepper now History style. Mockups round 2 (docs/mockups/phone-r2): Budget hero A/B + Both/1st/2nd pills + category bars, sheets, loaders, inputs, popups. tsc, lint, 206 phone tests pass | -
-- 2026-12-09 14:46 | rev-90 | Built the approved phone changes: Budget hero A (plain info icon, hairline, Both/1st/2nd), planned-vs-spent chevrons, funds grip dots and tap-to-edit, Quick add one-line header + dropdown, Inbox Confirm + red X, sheets header/button, loading shapes, amount check, dropdown upward, sliding switch, themed confirm, toast action, press animations. tsc, lint, 206 tests pass; screens, sheets, confirm, dropdown checked on the emulator | -
+- 2026-12-09 18:07 | rev-91 | Round 4 comments applied: Reminders as a separate screen with the web answer flow, account sheet Save-only with Reconcile/Archive beside close, Transfer button green, future-year navigation, Lending uses the Loans layout (web Lending to follow the same in build). | -
+- 2026-12-09 18:19 | rev-91 | Round 5: hide covers charts and reminders, Now carousel fixed, reminders sheet, lending initials, account sheet icons, budget hero; full mockups added for Payslip builder, Settings sheets, Duplicate rules, Inbox filter, Planned vs spent chooser, forecast month and bulk sheets. | -
+- 2026-12-09 18:34 | rev-91 | Round 6: date pickers for month/date fields, reminder sheet in the web look, Save-left/Delete-right (red) on edit sheets, inbox Delete beside Confirm, lending sheet layout, new reconcile icon, bonus pick-one dropdowns, forecast month and bulk button layout. | -
+- 2026-12-09 18:53 | rev-91 | Round 7: payslip builder rules (built-in lines not removable, only allowances/SSS/PhilHealth/Pag-IBIG movable, income tax amount editable), savings plan Edit button and per-line other deductions on phone; web mockup docs/mockups/web-payslip for add-line spacing, savings plan Edit, per-line deductions sheet; micro-animations shown in prototype (tick pop, bar grow, rise, focus glow, press) to be built in the app. | -
+- 2026-12-09 19:02 | rev-91 | Round 8: web payslip mockup rebuilt on the real app shell (v13-shared.css), phone payslip builder: month picker + month settings sheet, no per-line buttons, tap non-built-in lines to edit, Add a line opens a sheet. | -
+- 2026-12-09 19:11 | rev-91 | Phone mockup approved (Income tax tappable, Add a line green). Web payslip mockup rebuilt from the live screenshot desktop-pay-payslip.png with full sidebar, both cutoffs, monthly total and summary. Rule added to global CLAUDE.md and AGENTS.md: screenshot inventory first, every detail. Phone build started on rev/91-phone-web-parity: micro-animations (rise, bar grow, tick pop) and ₱**** mask done; typecheck and 206 tests pass. | -
+- 2026-12-09 19:16 | rev-91 | Web payslip mockup round 2: Monthly total buttons right and centred, month wheel select, standard controls (notched inputs, header-over-pill dropdown, sliding switch, stepper), green buttons, add buttons fixed, savings plan spacing. | -
+- 2026-12-09 19:23 | rev-91 | Web payslip mockup round 3: line items are plain rows, tap non-built-in rows for an amount/move sheet, savings plan dropdown beside the input, both cutoff amounts on one line, monthly total tidied. Phone build: Now + Reminders handed to a builder agent. | -
+- 2026-12-09 19:26 | rev-91 | Phone build step 1 done (uncommitted): animations, ₱**** mask, Now screen (bell, + button, payday banner, hero eye), Reminders screen and answer sheet. tsc, lint and 206 tests pass; not yet checked on the emulator. | -
+- 2026-12-09 19:33 | rev-91 | Web payslip mockup round 4: top card is a hero with the summary figures, Revert to standard layout + Save dropdown beside the month selector, base pay split and Summary card removed, savings plan and other deductions moved above the cutoffs. Phone build: History, Accounts, Budget, Pay checklist and Debts built by agents (untested on device). | -
+- 2026-12-09 19:38 | rev-91 | Web payslip mockup round 5: savings plan and other deductions back in the right column at the top, percent of basic label in caps with the fund dropdown beside it, line items open a modal. Phone: all six build agents finished; tsc and lint clean, 206 tests pass (before this turn's final run); funds.tsx typo and lending unused vars fixed. | -
+- 2026-12-09 19:43 | rev-91 | Web payslip mockup approved by owner with tweaks (applied): red close icon in modal and panel, padding on other-deductions rows, pill and amount vertically centred. Web code build for the payslip changes is next. | -
+- 2026-12-09 19:57 | rev-91 | Web payslip builder built (components/v13/salary + app/v13.css): hero, Revert + Save menu, plain tappable rows with line modal, savings plan Edit, other deductions list with side panel. tsc, eslint, 864 tests pass; screenshots on made-up data copied into docs/ui/inventory/screens. | -
+- 2026-12-09 20:13 | rev-91 | Emulator check (cover screen, made-up data): fixed Add card stack overlap, Budget header wrap (view switch now on its own row), Forecast chart toggle overflow. Budget hero still wraps to two lines on the cover width. Settings keeps its Hide amounts button as in the prototype. | -
 
 ## 4. Open questions
 
@@ -208,12 +211,42 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 ## Slice plan
 
+| # | Slice | Depends on | Run | Status | Branch |
+|---|---|---|---|---|---|
+| rev-91 | Phone follows the web, screen by screen | rev-90 | phone emulator, made-up data | awaiting gate | rev/91-phone-web-parity |
+
+
 Approved scope 2026-12-08 (web + phone; reminders in-app only, no phone notifications)
 - rev-78 Split a bill: split a new or already captured expense by people/amounts; only my share counts in spend, envelopes and daily; others' shares are owed to me via lending (repayment is not income); account/card balance moves by the full amount.
 - rev-79 Cards setup + billing period: edit limit, statement day, due day; per period (current and past) spent, paid, remaining.
 - rev-80 Card reminders on Now: statement and due dates; new period started (best time to buy); warn at a set % of limit; near limit, remind to hold full payment until the statement is out, then pay in full by the due date; spend target progress.
 - rev-81 Past months: spending per month by category.
 - rev-82 Wants breakdown by category; fix double count when a Wants category has its own budget line.
+
+
+### rev-91: Phone follows the web, screen by screen
+Goal: bring the Android app to the web (phone width) layouts, with the owner's decisions below. Mockups first (docs/mockups/phone-rev91/), no app code until approved.
+
+IN GENERAL
+- Remove all header subtitles; use less wording everywhere.
+- Hide-amounts eye moves to the right of the hero amount on every screen; hidden status is shared across the app and shows as bullets.
+- Every item is editable on tap; mockups for the necessary sheets.
+NOW: short subtitle (2nd cutoff . payday 10 Dec) and bell kept; eye right of the amount; bigger chart and concise legend kept; + Expense moves elsewhere (to propose); keep pace marker in Planned vs spent; Bills and transfers open by default, squircle tickbox kept; History becomes its own page; remove the Did Ben pay you back card.
+INBOX: approved-mockup header and pills; web phone-width layout; no pending pop-up; tapping an item opens a detail sheet like the web.
+QUICK ADD: web phone-width layout; category as dropdown; no waiting-to-sync card.
+MORE: keep the list, add History; some screens are combined in the web build.
+ACCOUNTS: web hero; one account per row; Add account button at the bottom as in the approved mockup.
+BUDGET: keep the app month navigation, tap the middle for a small dropdown to switch views (replaces this-month / future-years pills); keep the app hero with the web info icon; web cutoff pills with the app wording; web layout for the budget cards, spacing fixed for the phone.
+HISTORY: keep the app layout; eye right of the hero amount; include pace against last month and where it went most.
+SALARY: web design; header Salary only; the add-a-raise button moves to its card.
+PAY CHECKLIST: web layout, squircle ticks, no subtitle, no cutoff dates in the pills.
+LOANS: web layout; pill says Card, not Card plans.
+LENDING: web layout.
+BONUSES: web layout; no pip in the hero; short buttons (+ Destination, Received); tap a line to edit.
+FUNDS: web layout.
+FORECAST: web layout; approved-mockup pills; approved-mockup category breakdown with a colour circle at the left of each.
+SETTINGS: keep as is.
+RULES: web layout; the pill spans the full width.
 
 ## Decisions & architecture
 
@@ -748,3 +781,16 @@ _None yet._
 - Raw notification text never leaves the device or is stored; only account, amount, merchant, time, dedupe_hash.
 - Notification listener native module and manifest permission go into the FIRST build. Module choice (a maintained RN listener + Expo config plugin) decided and justified in slice 1.
 - Security: disable Supabase sign-ups; anon key only in app; never ship the service role key.
+
+## Change summary
+
+- rev-91: Phone follows the web (screen by screen) and the web payslip builder changes -> docs/changelog/rev-91.md
+
+## UI inventory
+
+| Page / screen | Built or changed in | Mockup | Code | Patterns & components used | Screenshot |
+|---|---|---|---|---|---|
+| Now | rev-91 | docs/mockups/phone-rev91/index.html | mobile/src/app/(tabs)/index.tsx | payday banner, carousel, hero eye | - |
+| Reminders | rev-91 | docs/mockups/phone-rev91/index.html | mobile/src/app/reminders.tsx | answer sheet | - |
+| Payslip builder (phone) | rev-91 | docs/mockups/phone-rev91/index.html | mobile/src/components/PayslipBuilder.tsx | month picker, line sheets | - |
+| Payslip builder (web) | rev-91 | docs/mockups/web-payslip/index.html | components/v13/salary/payslip-builder.tsx | hero, save menu, line modal, side panel | - |

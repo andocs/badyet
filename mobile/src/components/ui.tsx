@@ -1,13 +1,24 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Money } from '@/lib/domain/money';
 import { PressScale } from '~/components/PressScale';
 import { Skeleton, SkeletonRow } from '~/components/Skeleton';
 import { useHide } from '~/lib/hide';
+import { useReduceMotion } from '~/lib/motion';
 import { peso } from '~/lib/money';
 import { fonts, useTheme } from '~/lib/theme';
+
+/** The web app's "rise" on load: a screen's content fades in while sliding up a few pixels. Reduced motion shows it at once. */
+function Rise({ children }: { children: ReactNode }) {
+  const reduce = useReduceMotion();
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(v, { toValue: 1, duration: reduce ? 0 : 320, useNativeDriver: true }).start();
+  }, [v, reduce]);
+  return <Animated.View style={{ gap: 12, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }}>{children}</Animated.View>;
+}
 
 export function Screen(props: {
   title: string;
@@ -18,12 +29,16 @@ export function Screen(props: {
   action?: ReactNode;
   /** Stops scrolling and pull-to-refresh, e.g. while a row is being dragged. */
   locked?: boolean;
+  /** True when the screen shows its own eye beside the hero amount, so the header has none. */
+  heroEye?: boolean;
+  /** Pinned under the scrolling content, above the tab bar. */
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const c = useTheme();
   const { hide, toggle } = useHide();
   const insets = useSafeAreaInsets();
-  return (
+  const body = (
     <ScrollView
       style={{ backgroundColor: c.bg }}
       keyboardShouldPersistTaps="handled"
@@ -40,19 +55,28 @@ export function Screen(props: {
           {props.subtitle ? <Text style={[s.sub, { color: c.muted, fontFamily: fonts.body }]}>{props.subtitle}</Text> : null}
         </View>
         {props.action}
-        <Pressable
-          onPress={toggle}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: hide }}
-          accessibilityLabel="Hide amounts"
-          hitSlop={8}
-          style={[s.eye, { backgroundColor: hide ? c.accent : c.soft }]}
-        >
-          <Ionicons name={hide ? 'eye-off-outline' : 'eye-outline'} size={18} color={hide ? c.onAccent : c.ink} />
-        </Pressable>
+        {props.heroEye ? null : (
+          <Pressable
+            onPress={toggle}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: hide }}
+            accessibilityLabel="Hide amounts"
+            hitSlop={8}
+            style={[s.eye, { backgroundColor: hide ? c.accent : c.soft }]}
+          >
+            <Ionicons name={hide ? 'eye-off-outline' : 'eye-outline'} size={18} color={hide ? c.onAccent : c.ink} />
+          </Pressable>
+        )}
       </View>
-      {props.children}
+      <Rise>{props.children}</Rise>
     </ScrollView>
+  );
+  if (!props.footer) return body;
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {body}
+      <View style={{ width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, gap: 8, borderTopWidth: 1, borderTopColor: c.line, backgroundColor: c.bg }}>{props.footer}</View>
+    </View>
   );
 }
 
@@ -88,10 +112,16 @@ export function Amount({ value, style, symbol, signed, fit }: { value: Money; st
 
 export function Bar({ fraction, color, over }: { fraction: number; color: string; over?: boolean }) {
   const c = useTheme();
+  const reduce = useReduceMotion();
   const w = Math.max(0, Math.min(1, fraction)) * 100;
+  // Like the web's bar grow: the fill runs out from the left when it first shows, and eases to a new value.
+  const [grow] = useState(() => new Animated.Value(reduce ? w : 0));
+  useEffect(() => {
+    Animated.timing(grow, { toValue: w, duration: reduce ? 0 : 600, useNativeDriver: false }).start();
+  }, [grow, w, reduce]);
   return (
     <View style={[s.track, { backgroundColor: c.soft }]}>
-      <View style={{ width: `${w}%`, height: 6, borderRadius: 3, backgroundColor: over ? c.err : color }} />
+      <Animated.View style={{ width: grow.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }), height: 6, borderRadius: 3, backgroundColor: over ? c.err : color }} />
     </View>
   );
 }
@@ -191,14 +221,22 @@ export function Loading({ shape = 'plan' }: { shape?: 'plan' | 'inbox' | 'form' 
 /** The one tickbox: a rounded square, accent green with a check mark when ticked. Put it inside a Pressable that carries the tap. */
 export function Tick({ on, size = 24 }: { on: boolean; size?: number }) {
   const c = useTheme();
+  const reduce = useReduceMotion();
+  // Tick pop, like the web: the box shrinks a little and springs past full size when it turns on.
+  const [pop] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (!on || reduce) return;
+    pop.setValue(0.7);
+    Animated.spring(pop, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }).start();
+  }, [on, reduce, pop]);
   return (
-    <View
+    <Animated.View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.accent : 'transparent', borderColor: on ? c.accent : c.muted }}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.accent : 'transparent', borderColor: on ? c.accent : c.muted, transform: [{ scale: pop }] }}
     >
       {on ? <Text style={{ color: c.onAccent, fontSize: Math.round(size * 0.55), lineHeight: Math.round(size * 0.7), fontFamily: fonts.bodyBold }}>✓</Text> : null}
-    </View>
+    </Animated.View>
   );
 }
 

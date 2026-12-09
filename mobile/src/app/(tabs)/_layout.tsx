@@ -14,6 +14,7 @@ const icon = (name: IconName, focused: IconName) =>
 
 /** The pages behind the More tab, in the same order as the web's Plan section. */
 const MORE: { title: string; icon: IconName; href: Href }[] = [
+  { title: 'History', icon: 'time-outline', href: '/plan/history' },
   { title: 'Salary', icon: 'cash-outline', href: '/plan/salary' },
   { title: 'Budget', icon: 'pie-chart-outline', href: '/plan/budget' },
   { title: 'Pay checklist', icon: 'checkmark-done-outline', href: '/plan/checklist' },
