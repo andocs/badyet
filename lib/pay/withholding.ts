@@ -42,8 +42,14 @@ export const WITHHOLDING_TABLES: Record<number, { semiMonthly: readonly Band[]; 
   2026: { semiMonthly: SEMI_MONTHLY_BANDS, annual: ANNUAL_BANDS },
 };
 
-export const semiMonthlyTax = (year: number, avg: number): number => bandTax(WITHHOLDING_TABLES[year]!.semiMonthly, avg);
-export const annualTax = (year: number, taxable: number): number => bandTax(WITHHOLDING_TABLES[year]!.annual, taxable);
+/** The table for a tax year. A year with no table yet uses the latest one before it (the same schedule until a change is entered). */
+export function tablesFor(year: number): { semiMonthly: readonly Band[]; annual: readonly Band[] } {
+  const known = Object.keys(WITHHOLDING_TABLES).map(Number).sort((x, y) => x - y);
+  const use = known.filter((y) => y <= year).pop() ?? known[0]!;
+  return WITHHOLDING_TABLES[use]!;
+}
+export const semiMonthlyTax = (year: number, avg: number): number => bandTax(tablesFor(year).semiMonthly, avg);
+export const annualTax = (year: number, taxable: number): number => bandTax(tablesFor(year).annual, taxable);
 
 /** Round half up to centavos, sign-aware, tolerant of binary floating error (x.xx5 is rounded up). */
 export function roundHalfUp(x: number, places = 2): number {

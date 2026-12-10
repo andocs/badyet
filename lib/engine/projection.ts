@@ -1,5 +1,6 @@
 import type { YearMonth } from "@/lib/domain/dates";
-import { addMonths } from "@/lib/domain/dates";
+import { addMonths, monthParts } from "@/lib/domain/dates";
+import { cutoffWithholding } from "@/lib/pay/withholding";
 import { money, sub, type Money } from "@/lib/domain/money";
 import { evaluateBudget, type BudgetMonth } from "./budget";
 import type { PlanSpan } from "./plans";
@@ -100,8 +101,69 @@ export interface YearTax {
  * The year's tax from its twenty-four payslips (paid ones carry your corrections), against what the annual table says is due.
  * Cutoffs before the app knew your salary are taken at the starting salary.
  */
+/** Each month from January of `from`'s year to `to`, inclusive (the chain must start in January). */
+export function monthsBetween(from: YearMonth, to: YearMonth): YearMonth[] {
+  const out: YearMonth[] = [];
+  for (let m = `${monthParts(from).year}-01` as YearMonth; m <= to; m = addMonths(m, 1)) out.push(m);
+  return out;
+}
+
+export interface RegularTax {
+  /** Income tax on each cutoff's regular pay (before one-time amounts), from the cumulative chain. */
+  first: Money;
+  second: Money;
+  /** December's year-end line, set on the last cutoff of the year only: positive = more tax, negative = back to you. */
+  birAdjustment: Money | null;
+}
+
+/**
+ * Regular income tax for each cutoff from January, one cutoff after another (lib/pay/withholding): the year-to-date figures carry
+ * from cutoff to cutoff. `months` must run from January with no gaps. `bonuses` are the year's planned bonuses (their taxable part
+ * joins the month it is paid); pass them so the chain and the payslips agree.
+ */
+export function regularTaxSeries(input: PayInput, months: readonly YearMonth[], opts: { includeExpected: boolean }, bonuses: readonly BonusPayment[] = []): Map<YearMonth, RegularTax> {
+  const salaries = resolveSalaryTimeline(input.events, input.allowances, input.assumptions, months, opts);
+  const salaryOf = new Map(months.map((m, i) => [m, salaries[i]!]));
+  const templates = input.templates ?? [];
+  const out = new Map<YearMonth, RegularTax>();
+  let year = 0;
+  let ytdTaxable = 0;
+  let ytdTax = 0;
+  for (const m of months) {
+    const { year: y, month } = monthParts(m);
+    if (y !== year) {
+      year = y;
+      ytdTaxable = 0;
+      ytdTax = 0;
+    }
+    const pay = buildMonthPay(salaryOf.get(m)!, input.settings, bonuses.filter((b) => b.month === m), templates);
+    const tax: RegularTax = { first: 0 as Money, second: 0 as Money, birAdjustment: null };
+    for (const cutoff of ["first", "second"] as const) {
+      const n = (month - 1) * 2 + (cutoff === "first" ? 1 : 2);
+      const r = cutoffWithholding({ year: y, n, priorYtdTaxable: ytdTaxable, priorYtdTax: ytdTax, currentTaxable: Number(cutoff === "first" ? pay.taxableFirst : pay.taxableSecond) / 100 });
+      ytdTaxable = r.ytdTaxable;
+      ytdTax = r.ytdTaxDue;
+      tax[cutoff] = money(Math.round(r.taxThisCutoff * 100));
+      if (r.birAdjustment !== undefined) tax.birAdjustment = money(Math.round(r.birAdjustment * 100));
+    }
+    out.set(m, tax);
+  }
+  return out;
+}
+
+/** One month's pay as the payslip shows it, with the cumulative regular tax from January. */
+export function payForMonth(input: PayInput, month: YearMonth, opts: { includeExpected: boolean; withBonuses: boolean }): MonthPay {
+  const months = monthsBetween(month, month);
+  const range = monthsBetween(month, month);
+  const bonuses = opts.withBonuses ? planBonuses(input.bonusRules, input.bonusInstances, (m) => resolveSalaryTimeline(input.events, input.allowances, input.assumptions, [m], opts)[0]!, input.settings, input.assumptions, range, input.templates ?? []) : [];
+  const series = regularTaxSeries(input, months, opts, bonuses);
+  const salary = resolveSalaryTimeline(input.events, input.allowances, input.assumptions, [month], opts)[0]!;
+  return buildMonthPay(salary, input.settings, bonuses.filter((b) => b.month === month), input.templates ?? [], undefined, series.get(month));
+}
+
 export function yearTax(input: PayInput, year: number, opts: { includeExpected: boolean } = { includeExpected: false }): YearTax {
   const january = `${year}-01` as YearMonth;
+  const december = `${year}-12` as YearMonth;
   const events = backdatedStart(input.events, year);
   const months = runProjection({ ...input, events, start: january, months: 12, lines: [], funds: [], fundStart: {}, yearTax: false }, opts);
   let taxable = 0;
@@ -110,10 +172,10 @@ export function yearTax(input: PayInput, year: number, opts: { includeExpected: 
     taxable += pay.taxableFirst + pay.taxableSecond + pay.oneTimeTaxable;
     for (const l of [...pay.first.lines, ...pay.second.lines]) if (l.source === "income_tax") withheld += l.amount;
   }
-  const due = taxBreakdown(TAX_ROWS, money(taxable)).annualTax;
-  // Under a peso is only the rounding of each cutoff.
-  const difference = Math.abs(withheld - due) < 100 ? 0 : withheld - due;
-  return { year, taxable: money(taxable), withheld: money(withheld), due, difference: difference as Money };
+  // The last cutoff's BIR adjustment is the year's true-up: due = withheld so far + that adjustment.
+  const birAdjustment = regularTaxSeries({ ...input, events }, monthsBetween(january, december), opts, []).get(december)?.birAdjustment ?? (0 as Money);
+  const due = money(withheld + birAdjustment);
+  return { year, taxable: money(taxable), withheld: money(withheld), due, difference: money(-birAdjustment) };
 }
 
 export function runProjection(input: ProjectionInput, opts: { includeExpected: boolean }): ProjectionMonth[] {
@@ -128,9 +190,12 @@ export function runProjection(input: ProjectionInput, opts: { includeExpected: b
     return s;
   };
   const templates = input.templates ?? [];
-  const regularPay = (m: YearMonth): MonthPay => buildMonthPay(salaryOf(m), input.settings, [], templates);
-
-  const bonuses = planBonuses(input.bonusRules, input.bonusInstances, salaryOf, input.settings, input.assumptions, months, input.templates ?? []);
+  // The cumulative chain starts in January of the first month's year, so the year-to-date figures are right from the start.
+  const chainMonths = monthsBetween(input.start, months[months.length - 1]!);
+  const bonuses = planBonuses(input.bonusRules, input.bonusInstances, salaryOf, input.settings, input.assumptions, chainMonths, input.templates ?? []);
+  const taxNoBonuses = regularTaxSeries(input, chainMonths, opts, []);
+  const taxWithBonuses = regularTaxSeries(input, chainMonths, opts, bonuses);
+  const regularPay = (m: YearMonth): MonthPay => buildMonthPay(salaryOf(m), input.settings, [], templates, undefined, taxNoBonuses.get(m));
   const included = input.events.filter((e) => opts.includeExpected || e.status === "confirmed");
   const allocations = (input.allocations ?? []).filter((a) => included.some((e) => e.id === a.salaryEventId));
   const raiseExtras: Record<string, Record<PayCutoff, Money>> = {};
@@ -142,9 +207,9 @@ export function runProjection(input: ProjectionInput, opts: { includeExpected: b
     raiseExtras[e.id] = { first: sub(after.first.takeHome, before.first.takeHome), second: sub(after.second.takeHome, before.second.takeHome) };
   }
 
-  // December carries the year's tax true-up.
+  // December carries the year's tax true-up: the BIR adjustment, as a line (positive is more tax; the line flips sign to a refund).
   const trueUp = new Map<YearMonth, Money>(
-    input.yearTax ? months.filter((m) => m.endsWith("-12")).map((m) => [m, yearTax(input, Number(m.slice(0, 4)), opts).difference]) : [],
+    input.yearTax ? months.filter((m) => m.endsWith("-12")).map((m) => [m, money(-(taxWithBonuses.get(m)?.birAdjustment ?? 0))]) : [],
   );
 
   const budgets = months.map((m) => {
@@ -204,7 +269,7 @@ export function runProjection(input: ProjectionInput, opts: { includeExpected: b
     return {
       month: m,
       salary,
-      pay: applyYearTax(buildMonthPay(salary, input.settings, bonuses.filter((b) => b.month === m), templates), trueUp.get(m) ?? (0 as Money)),
+      pay: applyYearTax(buildMonthPay(salary, input.settings, bonuses.filter((b) => b.month === m), templates, undefined, taxWithBonuses.get(m)), trueUp.get(m) ?? (0 as Money)),
       bonuses: bonuses.filter((b) => b.month === m),
       budget: budgets[i]!,
       funds: fundMonths[i]!,

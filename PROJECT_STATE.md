@@ -63,6 +63,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 19:44 | rev-100 | Deleted merged branches rev/98-payslip-save, rev/99-wizard-past-months, rev/100-events-wizard-allowances (local and origin) at owner request. | -
 - 2026-12-10 19:52 | rev-101 | First cutoff now on the BIR semi-monthly table (Jan 2023 revision, from the owner's image). Second cutoff stays cumulative. Checks PASS. | -
 - 2026-12-10 19:54 | rev-101 | Merged to main as PR #19 (06594e7), main deploy success; OTA published (group 538232c4-73f3-4d8d-ad11-818e33f9f9eb). | 06594e7
+- 2026-12-10 20:03 | rev-102 | Merged to main as PR #20 (8f5fd53), main deploy success; OTA published (group 1a46d035-4713-4ca0-afab-7cf5a98fe31b). | 8f5fd53
 
 ## 4. Open questions
 
@@ -877,6 +878,11 @@ _None yet._
     Decisions: PhilHealth stays rounded, not truncated: the owner's real slip shows ₱1,434.13. The BIR semi-monthly table Gemini cited is not in the repo …
     Deviations: effect on even splits is one centavo; uneven months (overtime) change materially. Not verified against the live database for the delete.
     Follow-ups: confirm the yearly allowance tax (currently taxed on the 2nd cutoff even when paid on the 1st); confirm the semi-monthly table source with …
+- rev-103 (2026-12-10): Withholding is now cumulative from January for every cutoff (owner spec); PhilHealth truncated; yearly year-end adjustment is the BIR line -> docs/changelog/rev-103.md
+  Delivered: every cutoff's income tax is the year-to-date method (lib/pay/withholding.ts), chained from January; the December second cutoff carries the…
+  Decisions: tables keyed by year; a year without a table uses the latest one before it.
+  Deviations: a corrected income tax on one payslip does not yet feed the chain (the owner\'s spec says corrected amounts should); yearly allowance and o…
+  Follow-ups: corrected payslip tax feeding the year-to-date figures; the Income tax working text in the builder still describes the old method.
 
 ## UI inventory
 

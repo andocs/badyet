@@ -7,6 +7,7 @@ import { addSalaryEvent } from "@/app/(v13)/pay/actions";
 import { addMonths, type YearMonth } from "@/lib/domain/dates";
 import { money, mulBp, parsePesos, sub } from "@/lib/domain/money";
 import { monthRange } from "@/lib/engine/months";
+import { payForMonth } from "@/lib/engine/projection";
 import { compareRows, contributionsOnSlips, firstPaidMonth, taxOnSlips } from "@/lib/salary/preview";
 import { buildMonthPay } from "@/lib/engine/payslip";
 import type { Allowance, PayCutoff, SalaryEvent } from "@/lib/engine/types";
@@ -97,7 +98,7 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
   const view = useMemo(() => {
     if (!after) return null;
     const paidIn = firstPaidMonth(month, kind === "allowance" && alFreq === "yearly" ? alMonth : null);
-    const pay = (i: SalaryInput) => buildMonthPay(salaryAt(i, paidIn), i.settings, [], i.templates);
+    const pay = (i: SalaryInput) => payForMonth(i, paidIn, { includeExpected: true, withBonuses: false });
     const b = pay(input);
     const a = pay(after);
     return { b, a, paidIn, sb: salaryAt(input, paidIn), sa: salaryAt(after, paidIn), effect: eventEffect(input, after, month) };
