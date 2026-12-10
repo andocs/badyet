@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { AppSwitch } from '~/components/AppSwitch';
 import { PressScale } from '~/components/PressScale';
 import { DEFAULT_CUTOFFS, isoDate, type CutoffSettings } from '@/lib/domain/dates';
+import { cutoffSettingsFromPaydays } from '@/lib/engine/months';
 import { money } from '@/lib/domain/money';
 import { relativeDay, timeLabel } from '@/lib/now/format';
 import { isRefundRow, needsCategory, NO_PURCHASE, purchaseOptions, refundEffect, refundLabel } from '@/lib/refunds/forms';
@@ -429,7 +430,7 @@ export default function Inbox() {
       .select('first_payday_day, second_payday_day')
       .maybeSingle()
       .then(({ data: d }) => {
-        if (live && d) setCutoffs({ firstStartDay: Number(d.first_payday_day) + 1, secondStartDay: Number(d.second_payday_day) });
+        if (live && d) setCutoffs(cutoffSettingsFromPaydays(Number(d.first_payday_day), Number(d.second_payday_day)));
       });
     return () => {
       live = false;

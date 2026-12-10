@@ -1,4 +1,5 @@
 import { isoDate, makeDate, addMonths, daysInMonth, monthOf, monthParts, parts, type IsoDate, type YearMonth } from "@/lib/domain/dates";
+import { BUILT_IN_HOLIDAYS, laterWorkingDay } from "@/lib/domain/holidays";
 import { manilaDate } from "@/lib/now/summary";
 
 /**
@@ -55,9 +56,11 @@ const nextDay = (d: IsoDate): IsoDate => isoDate(new Date(Date.parse(`${d}T00:00
 export const daysBetween = (from: IsoDate, to: IsoDate): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
 /** The first due day after a statement. */
-export function dueAfter(statement: IsoDate, dueDay: number): IsoDate {
+export function dueAfter(statement: IsoDate, dueDay: number, holidays: ReadonlySet<string> = BUILT_IN_HOLIDAYS): IsoDate {
   const same = dayIn(monthOf(statement), dueDay);
-  return same > statement ? same : dayIn(addMonths(monthOf(statement), 1), dueDay);
+  const nominal = same > statement ? same : dayIn(addMonths(monthOf(statement), 1), dueDay);
+  // A due date on a weekend or holiday moves later, to the next working day.
+  return laterWorkingDay(nominal, holidays) as IsoDate;
 }
 
 /** The month whose statement day closes the period today is in. */

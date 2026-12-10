@@ -3,6 +3,8 @@
  * No time zones and no clock: a date is a calendar date in Asia/Manila by convention (F.1).
  */
 
+import { earlierWorkingDay } from './holidays';
+
 declare const isoDateBrand: unique symbol;
 declare const yearMonthBrand: unique symbol;
 
@@ -93,6 +95,11 @@ export interface CutoffSettings {
   readonly firstStartDay: number;
   /** First day of period 2 (default 25). */
   readonly secondStartDay: number;
+  /**
+   * Non-working days. When given, paydays (firstStartDay - 1 and secondStartDay) move earlier off weekends and holidays,
+   * and the cutoffs follow the money: the first starts the day after the first pay, the second on the second pay.
+   */
+  readonly holidays?: ReadonlySet<string>;
 }
 
 export const DEFAULT_CUTOFFS: CutoffSettings = { firstStartDay: 11, secondStartDay: 25 };
@@ -106,13 +113,50 @@ export interface Period {
   readonly end: IsoDate;
 }
 
+const DAY_MS = 86_400_000;
+const shift = (date: string, days: number): IsoDate => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10) as IsoDate;
+
+export interface Payday {
+  /** The day the money lands. */
+  readonly date: IsoDate;
+  /** The month the payday belongs to, even when it moved into the month before. */
+  readonly month: YearMonth;
+  readonly which: 1 | 2;
+}
+
+/** The payday of one cutoff in one month, moved earlier off weekends and holidays when `settings.holidays` is given. */
+export function paydayOn(month: YearMonth, which: 1 | 2, settings: CutoffSettings): Payday {
+  const nominal = makeDate(month, which === 1 ? settings.firstStartDay - 1 : settings.secondStartDay);
+  return { date: (settings.holidays ? earlierWorkingDay(nominal, settings.holidays) : nominal) as IsoDate, month, which };
+}
+
+function paydaysAround(date: IsoDate, settings: CutoffSettings): Payday[] {
+  const m = monthOf(date);
+  return [-1, 0, 1].flatMap((i) => [paydayOn(addMonths(m, i), 1, settings), paydayOn(addMonths(m, i), 2, settings)]).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The most recent payday on or before `date`. */
+export function lastPayday(date: IsoDate, settings: CutoffSettings): Payday {
+  return paydaysAround(date, settings).filter((p) => p.date <= date).pop()!;
+}
+
+/** The next payday on or after `date`. */
+export function nextPayday(date: IsoDate, settings: CutoffSettings): Payday {
+  return paydaysAround(date, settings).find((p) => p.date >= date)!;
+}
+
 /**
  * Period 1 runs from firstStartDay to the day before secondStartDay. Period 2 runs from
- * secondStartDay to the day before firstStartDay of the next month (F.1).
+ * secondStartDay to the day before firstStartDay of the next month (F.1). With holidays, the two starts follow the shifted paydays.
  */
 export function periodOf(date: IsoDate, settings: CutoffSettings = DEFAULT_CUTOFFS): Period {
-  const { day } = parts(date);
   const month = monthOf(date);
+  if (settings.holidays) {
+    const around = [-1, 0, 1].flatMap((i) => [periodFor(addMonths(month, i), 1, settings), periodFor(addMonths(month, i), 2, settings)]);
+    const hit = around.find((p) => p.start <= date && date <= p.end);
+    if (hit) return hit;
+  }
+  const { day } = parts(date);
   if (day >= settings.secondStartDay) {
     return periodFor(month, 2, settings);
   }
@@ -123,18 +167,11 @@ export function periodOf(date: IsoDate, settings: CutoffSettings = DEFAULT_CUTOF
 }
 
 export function periodFor(month: YearMonth, which: 1 | 2, settings: CutoffSettings): Period {
+  const shifted = !!settings.holidays;
+  const firstStart = (m: YearMonth): IsoDate => (shifted ? shift(paydayOn(m, 1, settings).date, 1) : makeDate(m, settings.firstStartDay));
+  const secondStart = (m: YearMonth): IsoDate => (shifted ? paydayOn(m, 2, settings).date : makeDate(m, settings.secondStartDay));
   if (which === 1) {
-    return {
-      id: `${month}-1`,
-      which,
-      start: makeDate(month, settings.firstStartDay),
-      end: makeDate(month, settings.secondStartDay - 1),
-    };
+    return { id: `${month}-1`, which, start: firstStart(month), end: shifted ? shift(secondStart(month), -1) : makeDate(month, settings.secondStartDay - 1) };
   }
-  return {
-    id: `${month}-2`,
-    which,
-    start: makeDate(month, settings.secondStartDay),
-    end: makeDate(addMonths(month, 1), settings.firstStartDay - 1),
-  };
+  return { id: `${month}-2`, which, start: secondStart(month), end: shifted ? shift(firstStart(addMonths(month, 1)), -1) : makeDate(addMonths(month, 1), settings.firstStartDay - 1) };
 }

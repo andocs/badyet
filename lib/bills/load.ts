@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadBudget } from "@/lib/budget/load";
 import { buildBudgetScreen } from "@/lib/budget/screen";
-import { makeDate, periodOf, type IsoDate, type YearMonth } from "@/lib/domain/dates";
+import { paydayOn, periodOf, type IsoDate, type YearMonth } from "@/lib/domain/dates";
 import { money, type Money } from "@/lib/domain/money";
 import { cutoffSettingsFromPaydays } from "@/lib/engine/months";
 import type { PayCutoff } from "@/lib/engine/types";
@@ -73,8 +73,8 @@ export async function loadChecklist(supabase: SupabaseClient, wanted?: PayCutoff
   const currentCutoff: PayCutoff = data.period.which === 1 ? "first" : "second";
   const cutoff = wanted ?? currentCutoff;
   const month = data.period.month;
-  const day = cutoff === "first" ? data.paydays.first : data.paydays.second;
-  const period = periodOf(makeDate(month, day), cutoffSettingsFromPaydays(data.paydays.first, data.paydays.second));
+  const cutoffs = cutoffSettingsFromPaydays(data.paydays.first, data.paydays.second);
+  const period = periodOf(paydayOn(month, cutoff === "first" ? 1 : 2, cutoffs).date, cutoffs);
 
   // The lines in force for this cutoff (its plan, or the normal budget), with what each comes to.
   const amountOf = new Map(screen.nowRun.budget.lines.map((l) => [l.lineId, l[cutoff]]));

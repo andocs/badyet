@@ -11,8 +11,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-90 built on branch, waiting for approval to publish
 - **Gate:** waiting
-- **Next action:** Owner checks the OTA on the phone (close the app fully and reopen twice). Merge to main still pending the owner's go.
-- **User to-do now:** Decide: merge rev-90 first or ship rev-90 and rev-91 together.
+- **Next action:** rev-93: mock up the editable holiday list in Settings (web and phone) for approval, then migration and UI; commit and publish when the owner asks.
+- **User to-do now:** Check the 2027 holiday list against the Official Gazette; add Eid dates when proclaimed.
 
 ## 3. Execution log
 
@@ -59,6 +59,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-09 20:13 | rev-91 | Emulator check (cover screen, made-up data): fixed Add card stack overlap, Budget header wrap (view switch now on its own row), Forecast chart toggle overflow. Budget hero still wraps to two lines on the cover width. Settings keeps its Hide amounts button as in the prototype. | -
 - 2026-12-09 20:44 | rev-91 | Committed 6127125 on rev/91-phone-web-parity (includes rev-90 history) and pushed; Vercel preview deployed successfully; OTA published to the preview channel (runtime 1.1.0, update group 0fe2e63c-6e80-44de-b7e3-039cba7ca26e). .claude/ orchestrator files left uncommitted. | -
 - 2026-12-10 01:32 | rev-92 | Polish round after the manual merge (uncommitted, branch rev/92-phone-web-polish): dropdowns float above sheets, header eye removed, Now pills and checklist link removed, Quick add uses the card stack, selected account on top in pickers (phone and web), credit card details condensed with a larger centred donut, web-style tabs on Salary/Debts/Savings, full-screen raise wizard, Bonuses year stepper and web destinations, web Lending in the mobile layout, web savings plan tile spacing. tsc, lint, mobile 206 and web 864 tests pass; emulator captures viewed. | -
+- 2026-12-10 01:35 | rev-92 | Committed 116e33f on rev/92-phone-web-polish, pushed; OTA published to preview (update group a24a95bf-6d28-49f8-aef1-c19b163670c7, runtime 1.1.0). | -
+- 2026-12-10 08:27 | rev-93 | Paydays and card due dates move earlier off weekends and PH holidays (built-in 2026-2027 list from Proclamations 1006 and 1427); cutoffs follow the shifted pay; pay prompt starts on payday itself and is in phone Reminders and bell. Web 869 and phone 206 tests pass, emulator checked. Uncommitted. | -
+- 2026-12-10 08:31 | rev-93 | Owner: card due dates move LATER (paydays stay earlier). Applied; committing, pushing and publishing OTA on branch rev/92-phone-web-polish. | -
 
 ## 4. Open questions
 
@@ -92,6 +95,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - [x] Q28: rev-37 plan design -> A plan replaces the whole budget (copied, then edited); start and end picked as cutoffs; no overlaps
 - [x] Q29: REMIND USER: capture rule with only one of 'Money leaves'/'Money arrives in' set ignores that account and saves ordinary spending/income (captureRun place(), decide()). Fix offered with matching the source and rule editor layouts. -> Approved: fix as part of rev-59 build
 - [x] Q30: lib/capture/email.test.ts holds what looks like a real Grab receipt (card digits, places) in the public repo: replace with made-up data? -> Replaced the Grab receipt details (3 files). Other real-looking bank and delivery email samples remain: ask.
+- [ ] Q31: Which PH holidays apply: regular and special non-working both assumed
 
 ## 5. Token & usage ledger
 
@@ -796,3 +800,6 @@ _None yet._
 | Reminders | rev-91 | docs/mockups/phone-rev91/index.html | mobile/src/app/reminders.tsx | answer sheet | - |
 | Payslip builder (phone) | rev-91 | docs/mockups/phone-rev91/index.html | mobile/src/components/PayslipBuilder.tsx | month picker, line sheets | - |
 | Payslip builder (web) | rev-91 | docs/mockups/web-payslip/index.html | components/v13/salary/payslip-builder.tsx | hero, save menu, line modal, side panel | - |
+
+## Resolved questions
+

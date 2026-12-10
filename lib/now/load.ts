@@ -5,7 +5,7 @@ import { cutoffDraws, draws, dueLoans, type Loan } from "@/lib/lending/model";
 import { isBuiltInCategory } from "@/lib/capture/transfer-category";
 import { monthEditsOf } from "@/lib/pay/month-edits";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { addMonths, isoDate, type IsoDate, type YearMonth } from "@/lib/domain/dates";
+import { isoDate, type IsoDate, type YearMonth } from "@/lib/domain/dates";
 import { money, sum, type Money } from "@/lib/domain/money";
 import { cutoffOfficeDays, settleRows } from "@/lib/budget/rto";
 import { balanceNow } from "@/lib/engine/balances";
@@ -27,7 +27,9 @@ import {
 } from "@/lib/engine/rows";
 import { todayManila } from "@/lib/plans/validate";
 import { loadPlans } from "@/lib/budget/plans-load";
-import { bonusesLanding, payRecorded, PAYDAY_PROMPT_DAYS, type BonusRuleLite } from "@/lib/pay/payday";
+import { bonusesLanding, payRecorded, PAY_MERCHANT, PAYDAY_PROMPT_DAYS, type BonusRuleLite } from "@/lib/pay/payday";
+import { lastPayday, nextPayday } from "@/lib/domain/dates";
+import { cutoffSettingsFromPaydays } from "@/lib/engine/months";
 import { buildNowView, currentCutoff, manilaDate, type NowCategory, type NowLine, type NowTxn, type NowView } from "./summary";
 
 export interface AccountCard {
@@ -88,6 +90,8 @@ interface TxnRow {
 const rows = <T,>(r: { data: unknown }): T[] => (r.data ?? []) as T[];
 const nextDay = (d: IsoDate): string => new Date(Date.parse(d) + 86_400_000).toISOString().slice(0, 10);
 
+const daysSince = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
 export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
   const today = isoDate(todayManila());
   const { data: s } = await supabase.from("user_settings").select("first_payday_day, second_payday_day, office_days, rto_amount").maybeSingle();
@@ -96,8 +100,11 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
   const { period, budgetMonth } = currentCutoff(today, paydays);
   const from = `${period.start}T00:00:00+08:00`;
   const to = `${nextDay(period.end)}T00:00:00+08:00`;
+  const cutoffs = cutoffSettingsFromPaydays(paydays.first, paydays.second);
+  const paid = lastPayday(today, cutoffs);
+  const coming = nextPayday(today, cutoffs);
 
-  const [events, allowances, assumptions, pay, groups, cats, lineRows, alloc, accts, anchors, periodTxns, poolEntryRes, overrideRes, planExtra, labelExtra, listExtra, editRes, nowExtra, bonusRuleRes, { plans, planOf }, lending] = await Promise.all([
+  const [events, allowances, assumptions, pay, groups, cats, lineRows, alloc, accts, anchors, periodTxns, paidRes, poolEntryRes, overrideRes, planExtra, labelExtra, listExtra, editRes, nowExtra, bonusRuleRes, { plans, planOf }, lending] = await Promise.all([
     supabase.from("salary_events").select("id, effective_month, kind, pct_bp, new_base, allowance_id, one_off_amount, one_off_taxable, status"),
     supabase.from("allowances").select("id, payslip_cutoff, name, amount, frequency, pay_month, taxable, starts_on, ends_on"),
     supabase.from("plan_assumptions").select("cip_multiplier_num, assumed_raise_on, assumed_raise_bp, assumed_raise_month").maybeSingle(),
@@ -109,6 +116,8 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
     supabase.from("accounts").select("id, name, kind, last4, color, credit_limit").is("archived_at", null).order("sort"),
     supabase.from("balance_anchors").select("account_id, as_of, amount"),
     supabase.from("transactions").select("id, account_id, occurred_at, amount, merchant, category_id, budget_line_id, kind, status").gte("occurred_at", from).lt("occurred_at", to),
+    // Pay recorded since the last payday (it may sit just before this cutoff starts).
+    supabase.from("transactions").select("kind, status, merchant").eq("kind", "income").eq("merchant", PAY_MERCHANT).gte("occurred_at", `${paid.date}T00:00:00+08:00`),
     supabase.from("pool_entries").select("kind, amount, occurred_on").gte("occurred_on", period.start).lte("occurred_on", period.end),
     supabase.from("office_day_overrides").select("day, in_office").gte("day", period.start).lte("day", period.end),
     // Newer columns are asked for on their own, so a database without those updates still loads. All at once, to save trips.
@@ -177,13 +186,11 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
     { includeExpected: false },
   );
   const here = run[0]!;
-  const nextPayCutoff = period.which === 1 ? "second" : "first";
-  const nextPayMonth = period.which === 1 ? run[0]! : run[1]!;
-  const nextPayDate = isoDate(
-    period.which === 1
-      ? `${budgetMonth}-${String(paydays.second).padStart(2, "0")}`
-      : `${addMonths(budgetMonth, 1)}-${String(paydays.first).padStart(2, "0")}`,
-  );
+  const cutoffOf = (which: 1 | 2) => (which === 1 ? "first" : "second") as "first" | "second";
+  const monthRun = (month: string) => (month === budgetMonth ? run[0]! : run[1]!);
+  const nextPayCutoff = cutoffOf(coming.which);
+  const nextPayDate = coming.date;
+  const nextPayMonth = monthRun(coming.month);
 
   const accountRows = rows<AccountRow>(accts);
   const nameOf = new Map(accountRows.map((a) => [a.id, a.name]));
@@ -267,11 +274,11 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
     settleOpen,
     nextPay: { date: nextPayDate, amount: nextPayMonth.pay[nextPayCutoff].takeHome, cutoff: nextPayCutoff },
     payday:
-      view.dayNumber <= PAYDAY_PROMPT_DAYS && !payRecorded(txns)
+      daysSince(paid.date, today) < PAYDAY_PROMPT_DAYS && !payRecorded(rows<{ kind: string; status: string; merchant: string | null }>(paidRes))
         ? {
-            amount: here.pay[view.cutoff].takeHome,
-            cutoff: view.cutoff,
-            bonuses: bonusesLanding(rows<BonusRuleLite>(bonusRuleRes), budgetMonth, view.cutoff),
+            amount: monthRun(paid.month).pay[cutoffOf(paid.which)].takeHome,
+            cutoff: cutoffOf(paid.which),
+            bonuses: bonusesLanding(rows<BonusRuleLite>(bonusRuleRes), paid.month, cutoffOf(paid.which)),
             accountId: payAccountId,
           }
         : null,

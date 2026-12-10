@@ -86,7 +86,7 @@ function Today() {
           <ReminderBell
             key={today}
             reminders={data.reminders}
-            loans={data.dueLoans.length}
+            loans={data.dueLoans.length + (data.payday ? 1 : 0)}
             today={today}
             onPay={(card) => router.navigate({ pathname: '/accounts', params: { card, pay: '1', at: String(Date.now()) } })}
           />

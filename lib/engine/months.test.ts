@@ -11,10 +11,12 @@ describe("month iterator", () => {
 
   it("derives cutoffs from paydays the way the app does today (10th and 25th give 11 and 25)", () => {
     const s = cutoffSettingsFromPaydays(10, 25);
-    expect(s).toEqual({ firstStartDay: 11, secondStartDay: 25 });
+    expect(s).toMatchObject({ firstStartDay: 11, secondStartDay: 25 });
     const { first, second } = monthCutoffs(ym("2027-03"), s);
-    expect([first.start, first.end]).toEqual(["2027-03-11", "2027-03-24"]);
-    expect([second.start, second.end]).toEqual(["2027-03-25", "2027-04-10"]);
+    // 25 March 2027 is Maundy Thursday, so the second pay lands on the 24th and the first cutoff ends on the 23rd.
+    expect([first.start, first.end]).toEqual(["2027-03-11", "2027-03-23"]);
+    // 10 April 2027 is a Saturday and the 9th a holiday, so that pay lands on Thursday the 8th and the second cutoff ends there.
+    expect([second.start, second.end]).toEqual(["2027-03-24", "2027-04-08"]);
   });
 
   it("knows weekdays and counts usual office days in a cutoff", () => {
