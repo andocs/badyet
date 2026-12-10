@@ -205,6 +205,15 @@
         ],
         "createdAt": "2026-12-10T06:39:41.180Z",
         "reason": "Claude: static dark-theme mockup of made-up data; scanner assumes light/black backgrounds, render checked by screenshot. Not shipped UI."
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/mockups/rev-98/all.html"
+        ],
+        "createdAt": "2026-12-10T10:33:46.841Z",
+        "reason": "Claude: static dark-theme mockup of made-up data; scanner assumes light/black backgrounds, render checked by screenshot. Not shipped UI."
       }
     ]
   }

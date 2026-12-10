@@ -199,10 +199,10 @@ export function RaiseWizard({
       {step === 0 ? (
         <>
           <Field label="What changed at work?">
-            <Dropdown<string> showLabel={false} label="What changed at work?" options={KINDS.map(([value, l]) => ({ value, label: l }))} value={kind} onChange={(v) => { setKind(v as RaiseKind); if (v !== 'allowance' && month <= thisMonth) setMonth(addMonths(thisMonth, 1)); }} />
+            <Dropdown<string> showLabel={false} label="What changed at work?" options={KINDS.map(([value, l]) => ({ value, label: l }))} value={kind} onChange={(v) => { setKind(v as RaiseKind); if (v !== 'allowance' && status === 'expected' && month <= thisMonth) setMonth(addMonths(thisMonth, 1)); }} />
           </Field>
           <Field label="How sure is it?">
-            <SlideSwitch label="How sure is it?" options={[{ value: 'confirmed', label: 'It has happened' }, { value: 'expected', label: 'I am expecting it' }]} value={status} onChange={(v) => setStatus(v as 'confirmed' | 'expected')} />
+            <SlideSwitch label="How sure is it?" options={[{ value: 'confirmed', label: 'It has happened' }, { value: 'expected', label: 'I am expecting it' }]} value={status} onChange={(v) => { setStatus(v as 'confirmed' | 'expected'); if (v === 'expected' && kind !== 'allowance' && month <= thisMonth) setMonth(addMonths(thisMonth, 1)); }} />
           </Field>
         </>
       ) : null}
@@ -264,9 +264,9 @@ export function RaiseWizard({
               value={month}
               onChange={(v) => {
                 if (!/^\d{4}-\d{2}$/.test(v)) return;
-                // A raise, promotion or one-off starts after this month; only an allowance may have started already.
+                // An expected change is still ahead; something that has happened (or an allowance) may be in the past.
                 const first = addMonths(thisMonth, 1);
-                setMonth(kind !== 'allowance' && v < first ? first : (v as YearMonth));
+                setMonth(kind !== 'allowance' && status === 'expected' && v < first ? first : (v as YearMonth));
               }}
             />
           </Field>

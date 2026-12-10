@@ -39,8 +39,10 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
   const [step, setStep] = useState(0);
   const [kind, setKind] = useState<Kind>(initialKind ?? "merit");
   // An allowance you already get can start in the past (up to three years back); everything else starts from next month.
-  const months = useMemo(() => (kind === "allowance" ? monthRange(addMonths(thisMonth, -36), 97) : monthRange(addMonths(thisMonth, 1), 60)), [thisMonth, kind]);
   const [status, setStatus] = useState<"confirmed" | "expected">("confirmed");
+  // Something that has happened (or an allowance) may have started up to three years back; an expected change is still ahead.
+  const mayBePast = kind === "allowance" || status === "confirmed";
+  const months = useMemo(() => (mayBePast ? monthRange(addMonths(thisMonth, -36), 97) : monthRange(addMonths(thisMonth, 1), 60)), [thisMonth, mayBePast]);
   const [month, setMonth] = useState<YearMonth>(addMonths(thisMonth, 1));
   const [mode, setMode] = useState<"pct" | "amt">("pct");
   const [pct, setPct] = useState("3.5");
@@ -175,14 +177,14 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
                 <p className="v-muted">Pick the closest one. You can add more events later.</p>
                 <div className="v-choice" role="radiogroup" aria-label="What happened">
                   {KINDS.map(([v, l, d]) => (
-                    <label key={v}><input type="radio" name="k" checked={kind === v} onChange={() => { setKind(v); if (v !== "allowance" && month <= thisMonth) setMonth(addMonths(thisMonth, 1)); }} />{l}<small>{d}</small></label>
+                    <label key={v}><input type="radio" name="k" checked={kind === v} onChange={() => { setKind(v); if (v !== "allowance" && status === "expected" && month <= thisMonth) setMonth(addMonths(thisMonth, 1)); }} />{l}<small>{d}</small></label>
                   ))}
                 </div>
                 <div style={{ marginTop: 20 }}>
                   <div className="v-lbl" style={{ marginBottom: 6 }}>How sure is it?</div>
                   <div className="v-seg" role="group" aria-label="How sure is it">
                     <button type="button" aria-pressed={status === "confirmed"} onClick={() => setStatus("confirmed")}>It has happened</button>
-                    <button type="button" aria-pressed={status === "expected"} onClick={() => setStatus("expected")}>I&apos;m expecting it</button>
+                    <button type="button" aria-pressed={status === "expected"} onClick={() => { setStatus("expected"); if (kind !== "allowance" && month <= thisMonth) setMonth(addMonths(thisMonth, 1)); }}>I&apos;m expecting it</button>
                   </div>
                   <p className="v-xs v-muted" style={{ margin: "8px 0 0" }}>Expected raises are drawn as hollow markers and feed the forecast, so you can plan ahead. Confirm one when it happens.</p>
                 </div>
