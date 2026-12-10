@@ -126,6 +126,14 @@ describe("payslip builder", () => {
     expect(buildMonthPay(salaryFor(), settings, [bonus]).taxSecond).toBe(p(1_814.23));
   });
 
+  it("taxes a yearly taxable allowance on the cutoff it is paid in, not the second", () => {
+    const yearly: Allowance = { ...allowance2, id: "yr", taxable: true, frequency: "yearly", payMonth: 3, payslipCutoff: "first", amount: p(10_000) };
+    const base = buildMonthPay(salaryFor([]), settings, []);
+    const pay = buildMonthPay(salaryFor([yearly]), settings, []);
+    expect(pay.taxFirst).toBeGreaterThan(base.taxFirst);
+    expect(pay.taxSecond).toBe(base.taxSecond);
+  });
+
   it("uses a custom template from its effective month, and the default before it", () => {
     const custom: PayslipTemplate = {
       cutoff: "first",
