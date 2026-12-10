@@ -256,19 +256,19 @@ export function buildMonthPay(
   const regularTaxable = (regularFirst + regularSecond) as Money;
   const taxableFirst = (regularFirst + bonusTaxableIn("first")) as Money;
   const taxableSecond = (regularSecond + bonusTaxableIn("second")) as Money;
-  const oneTime = sum([
-    ...salary.allowances.filter((a) => a.allowance.taxable && a.allowance.frequency === "yearly").map((a) => a.amount),
-    ...salary.oneOffs.filter((o) => o.taxable).map((o) => o.amount),
-  ]);
+  // A yearly taxable allowance is taxed on the cutoff it is paid in, at the marginal rate; one-offs go on the second cutoff.
+  const yearlyTaxable = (cutoff: PayCutoff) => sum(salary.allowances.filter((a) => a.allowance.taxable && a.allowance.frequency === "yearly" && a.allowance.payslipCutoff === cutoff).map((a) => a.amount));
+  const oneTimeFirst = yearlyTaxable("first");
+  const oneTimeSecond = sum([yearlyTaxable("second"), ...salary.oneOffs.filter((o) => o.taxable).map((o) => o.amount)]);
   // The first cutoff is one semi-monthly pay, so it is taxed on the BIR semi-monthly table, not the annual one.
-  const taxFirst = semiMonthlyIncomeTax(taxableFirst);
+  const regularFirstTax = semiMonthlyIncomeTax(taxableFirst);
   // The second cutoff is cumulative: the month's taxable pay (both cutoffs) is put on the annual table, divided by 12, and the first
-  // cutoff's tax taken off. So overtime on either cutoff is taxed at the rate the month's pay reaches, not at the 24x rate of one cutoff.
+  // cutoff's regular tax taken off. So overtime on either cutoff is taxed at the rate the month's pay reaches, not at the 24x rate of one cutoff.
   const monthTaxable = money(taxableFirst + taxableSecond);
   const monthTax = monthTaxable <= 0 ? ZERO : divRound(taxBreakdown(rows, money(monthTaxable * 12)).annualTax, 12);
-  const cumulativeSecond = monthTax > taxFirst ? sub(monthTax, taxFirst) : ZERO;
-  // The one-time tax lands in the second cutoff, with the one-offs.
-  const taxSecond = (cumulativeSecond + oneTimeIncomeTax(rows, regularTaxable, oneTime)) as Money;
+  const cumulativeSecond = monthTax > regularFirstTax ? sub(monthTax, regularFirstTax) : ZERO;
+  const taxFirst = (regularFirstTax + oneTimeIncomeTax(rows, regularTaxable, oneTimeFirst)) as Money;
+  const taxSecond = (cumulativeSecond + oneTimeIncomeTax(rows, regularTaxable, oneTimeSecond)) as Money;
   const tax = (taxFirst + taxSecond) as Money;
 
   const build = (cutoff: PayCutoff): Payslip => {
@@ -334,7 +334,7 @@ export function buildMonthPay(
 
   const first = build("first");
   const second = build("second");
-  return { month: salary.month, sss, philhealth, pagibig, tax, taxFirst, taxSecond, taxableFirst, taxableSecond, regularTaxable, oneTimeTaxable: oneTime, first, second, takeHome: (first.takeHome + second.takeHome) as Money };
+  return { month: salary.month, sss, philhealth, pagibig, tax, taxFirst, taxSecond, taxableFirst, taxableSecond, regularTaxable, oneTimeTaxable: (oneTimeFirst + oneTimeSecond) as Money, first, second, takeHome: (first.takeHome + second.takeHome) as Money };
 }
 
 /** The year's tax true-up on December's second payslip: positive is money back, negative is more tax. */

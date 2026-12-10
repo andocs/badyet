@@ -62,6 +62,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 19:43 | rev-100 | Merged to main as PR #18 (4c443f1), main deploy success; OTA published (group 930ebc68-71f3-4ed2-914b-4fd8f79f34f3). Branch not deleted. | 4c443f1
 - 2026-12-10 19:44 | rev-100 | Deleted merged branches rev/98-payslip-save, rev/99-wizard-past-months, rev/100-events-wizard-allowances (local and origin) at owner request. | -
 - 2026-12-10 19:52 | rev-101 | First cutoff now on the BIR semi-monthly table (Jan 2023 revision, from the owner's image). Second cutoff stays cumulative. Checks PASS. | -
+- 2026-12-10 19:54 | rev-101 | Merged to main as PR #19 (06594e7), main deploy success; OTA published (group 538232c4-73f3-4d8d-ad11-818e33f9f9eb). | 06594e7
 
 ## 4. Open questions
 
