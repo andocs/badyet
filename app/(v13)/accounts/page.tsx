@@ -12,7 +12,9 @@ import { AccountsBoard, ActivityList } from "@/components/v13/accounts/board";
 import { AccountFields, MoveFields, QrDrop, ReconcileFields, type MoveAccount } from "@/components/v13/accounts/forms";
 import { sinceCheck } from "@/lib/accounts/since";
 import { Money } from "@/components/v13/money";
+import { cardDue } from "@/lib/cards/billing";
 import { loadCards } from "@/lib/cards/load";
+import { PayMenu } from "@/components/v13/accounts/card-pay";
 import { addAccount, editAccount, moveMoney, reconcileAccount, removeQr, uploadQr } from "./actions";
 import { HeroAmount } from "@/components/v13/hero-eye";
 import { V13Icon } from "@/components/v13/icons";
@@ -68,6 +70,7 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
   // Move money offers a card's unpaid statement as a quick amount.
   const cards = view.some((v) => v.kind === "credit") ? (await loadCards(supabase, isoDate(manilaDate(new Date().toISOString())))).cards : [];
   const statementOf = (id: string) => cards.find((c) => c.id === id)?.periods.find((p) => !p.open)?.remaining ?? null;
+  const dueOf = (id: string) => { const c = cards.find((x) => x.id === id); return cardDue(c?.periods ?? [], c?.owed ?? 0); };
   const moveAccounts: MoveAccount[] = view.map((v) => ({ id: v.id, name: v.name, kind: v.kind, color: v.color, balance: v.balance, statement: statementOf(v.id) }));
 
   return (
@@ -112,7 +115,7 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
           <AccountsBoard
             initial={selected?.id ?? null}
             linked={view.some((v) => v.id === selectedParam)}
-            items={view.map((v) => ({ id: v.id, kind: v.kind, fund: !!v.fund, name: v.name, color: v.color, face: <CardFace v={v} />, panel: <Panel selected={v} qrUrl={qrUrls[v.id] ?? null} accounts={moveAccounts} /> }))}
+            items={view.map((v) => ({ id: v.id, kind: v.kind, fund: !!v.fund, name: v.name, color: v.color, face: <CardFace v={v} />, panel: <Panel selected={v} qrUrl={qrUrls[v.id] ?? null} accounts={moveAccounts} due={dueOf(v.id)} /> }))}
           />
         )}
       </div>
@@ -141,7 +144,7 @@ function CardFace({ v }: { v: View }) {
 
 
 /** One account's details: the balance and the sum behind it, what to do with it, recent activity, edit and the receive QR. */
-function Panel({ selected, qrUrl, accounts }: { selected: View; qrUrl: string | null; accounts: MoveAccount[] }) {
+function Panel({ selected, qrUrl, accounts, due }: { selected: View; qrUrl: string | null; accounts: MoveAccount[]; due: { amount: number; month: string | null } }) {
   const limit = selected.credit_limit === null ? null : money(selected.credit_limit);
   const card = cardView(selected.kind, selected.balance, limit);
   const since = sinceCheck(selected.own, selected.latest?.as_of ?? null);
@@ -200,7 +203,7 @@ function Panel({ selected, qrUrl, accounts }: { selected: View; qrUrl: string | 
       <div className="v-abtns">
         {card.owed ? (
           <>
-            {accounts.some((a) => a.kind !== "credit") ? <Link className="v-btn v-sm v-pri" href={`/accounts/${selected.id}?pay=1`}>Record payment</Link> : null}
+            {accounts.some((a) => a.kind !== "credit") ? <PayMenu cardId={selected.id} due={due} /> : null}
             {reconcile("Reconcile", "v-btn v-sm")}
           </>
         ) : (

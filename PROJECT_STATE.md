@@ -9,13 +9,14 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-94 built, not committed
+- **Active slice / milestone:** rev-95
 - **Gate:** waiting
-- **Next action:** Owner reviews the rev-94 changes, then commit, push and OTA on request.
+- **Next action:** Owner decides: push, merge and phone update for rev-95; then rev-96 mockups (bonus form).
 - **User to-do now:** Check the 2027 holiday list against the Official Gazette; add Eid dates in Settings when proclaimed.
 
 ## 3. Execution log
 
+- earlier: 15 events (2026-12-09 to 2026-12-09) covering rev-91
 - earlier: 15 events (2026-12-09 to 2026-12-09) covering rev-86, rev-87, rev-86/87, rev-88, rev-90, rev-89, rev-91
 - earlier: 15 events (2026-12-08 to 2026-12-09) covering rev-83, release, migrations, ui-inventory, rev-85, rev-86
 - earlier: 15 events (2026-12-08 to 2026-12-08) covering mockups, ui-rules, rev-83
@@ -43,21 +44,6 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering slice-6, slice-7, slice-8, slice-9, phase3, rev-1, rev-2, rev-3, rev-4
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering phase1, slice-1, slice-2, slice-3, slice-4, slice-5
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering Phase 1, Phase 1 / Gate 1, phase1
-- 2026-12-09 18:07 | rev-91 | Round 4 comments applied: Reminders as a separate screen with the web answer flow, account sheet Save-only with Reconcile/Archive beside close, Transfer button green, future-year navigation, Lending uses the Loans layout (web Lending to follow the same in build). | -
-- 2026-12-09 18:19 | rev-91 | Round 5: hide covers charts and reminders, Now carousel fixed, reminders sheet, lending initials, account sheet icons, budget hero; full mockups added for Payslip builder, Settings sheets, Duplicate rules, Inbox filter, Planned vs spent chooser, forecast month and bulk sheets. | -
-- 2026-12-09 18:34 | rev-91 | Round 6: date pickers for month/date fields, reminder sheet in the web look, Save-left/Delete-right (red) on edit sheets, inbox Delete beside Confirm, lending sheet layout, new reconcile icon, bonus pick-one dropdowns, forecast month and bulk button layout. | -
-- 2026-12-09 18:53 | rev-91 | Round 7: payslip builder rules (built-in lines not removable, only allowances/SSS/PhilHealth/Pag-IBIG movable, income tax amount editable), savings plan Edit button and per-line other deductions on phone; web mockup docs/mockups/web-payslip for add-line spacing, savings plan Edit, per-line deductions sheet; micro-animations shown in prototype (tick pop, bar grow, rise, focus glow, press) to be built in the app. | -
-- 2026-12-09 19:02 | rev-91 | Round 8: web payslip mockup rebuilt on the real app shell (v13-shared.css), phone payslip builder: month picker + month settings sheet, no per-line buttons, tap non-built-in lines to edit, Add a line opens a sheet. | -
-- 2026-12-09 19:11 | rev-91 | Phone mockup approved (Income tax tappable, Add a line green). Web payslip mockup rebuilt from the live screenshot desktop-pay-payslip.png with full sidebar, both cutoffs, monthly total and summary. Rule added to global CLAUDE.md and AGENTS.md: screenshot inventory first, every detail. Phone build started on rev/91-phone-web-parity: micro-animations (rise, bar grow, tick pop) and ₱**** mask done; typecheck and 206 tests pass. | -
-- 2026-12-09 19:16 | rev-91 | Web payslip mockup round 2: Monthly total buttons right and centred, month wheel select, standard controls (notched inputs, header-over-pill dropdown, sliding switch, stepper), green buttons, add buttons fixed, savings plan spacing. | -
-- 2026-12-09 19:23 | rev-91 | Web payslip mockup round 3: line items are plain rows, tap non-built-in rows for an amount/move sheet, savings plan dropdown beside the input, both cutoff amounts on one line, monthly total tidied. Phone build: Now + Reminders handed to a builder agent. | -
-- 2026-12-09 19:26 | rev-91 | Phone build step 1 done (uncommitted): animations, ₱**** mask, Now screen (bell, + button, payday banner, hero eye), Reminders screen and answer sheet. tsc, lint and 206 tests pass; not yet checked on the emulator. | -
-- 2026-12-09 19:33 | rev-91 | Web payslip mockup round 4: top card is a hero with the summary figures, Revert to standard layout + Save dropdown beside the month selector, base pay split and Summary card removed, savings plan and other deductions moved above the cutoffs. Phone build: History, Accounts, Budget, Pay checklist and Debts built by agents (untested on device). | -
-- 2026-12-09 19:38 | rev-91 | Web payslip mockup round 5: savings plan and other deductions back in the right column at the top, percent of basic label in caps with the fund dropdown beside it, line items open a modal. Phone: all six build agents finished; tsc and lint clean, 206 tests pass (before this turn's final run); funds.tsx typo and lending unused vars fixed. | -
-- 2026-12-09 19:43 | rev-91 | Web payslip mockup approved by owner with tweaks (applied): red close icon in modal and panel, padding on other-deductions rows, pill and amount vertically centred. Web code build for the payslip changes is next. | -
-- 2026-12-09 19:57 | rev-91 | Web payslip builder built (components/v13/salary + app/v13.css): hero, Revert + Save menu, plain tappable rows with line modal, savings plan Edit, other deductions list with side panel. tsc, eslint, 864 tests pass; screenshots on made-up data copied into docs/ui/inventory/screens. | -
-- 2026-12-09 20:13 | rev-91 | Emulator check (cover screen, made-up data): fixed Add card stack overlap, Budget header wrap (view switch now on its own row), Forecast chart toggle overflow. Budget hero still wraps to two lines on the cover width. Settings keeps its Hide amounts button as in the prototype. | -
-- 2026-12-09 20:44 | rev-91 | Committed 6127125 on rev/91-phone-web-parity (includes rev-90 history) and pushed; Vercel preview deployed successfully; OTA published to the preview channel (runtime 1.1.0, update group 0fe2e63c-6e80-44de-b7e3-039cba7ca26e). .claude/ orchestrator files left uncommitted. | -
 - 2026-12-10 01:32 | rev-92 | Polish round after the manual merge (uncommitted, branch rev/92-phone-web-polish): dropdowns float above sheets, header eye removed, Now pills and checklist link removed, Quick add uses the card stack, selected account on top in pickers (phone and web), credit card details condensed with a larger centred donut, web-style tabs on Salary/Debts/Savings, full-screen raise wizard, Bonuses year stepper and web destinations, web Lending in the mobile layout, web savings plan tile spacing. tsc, lint, mobile 206 and web 864 tests pass; emulator captures viewed. | -
 - 2026-12-10 01:35 | rev-92 | Committed 116e33f on rev/92-phone-web-polish, pushed; OTA published to preview (update group a24a95bf-6d28-49f8-aef1-c19b163670c7, runtime 1.1.0). | -
 - 2026-12-10 08:27 | rev-93 | Paydays and card due dates move earlier off weekends and PH holidays (built-in 2026-2027 list from Proclamations 1006 and 1427); cutoffs follow the shifted pay; pay prompt starts on payday itself and is in phone Reminders and bell. Web 869 and phone 206 tests pass, emulator checked. Uncommitted. | -
@@ -68,6 +54,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 08:51 | rev-93 | Owner applied the holiday_changes migration. Committing, pushing, publishing OTA. | -
 - 2026-12-10 08:52 | rev-93 | Pushed 3a45929; OTA published (group 285c88fc-2ae7-44a6-9142-ecca64470137, runtime 1.1.0); Vercel preview OK. Not merged to main. | -
 - 2026-12-10 10:26 | rev-94 | UI changes (uncommitted): pay card off phone Now (green reminder only), Record payment with Pay in full or partial, web account panel icon buttons, bigger web donut, billing period picker with months that have data, holidays five per page, new phone reconcile icon. Web 872 and phone 206 tests pass; screens checked on sample data. | -
+- 2026-12-10 10:35 | rev-94 | Committed 41fabc0, OTA published (group bafad8f8-d576-4ce0-ada5-824a88912668), merged to main as PR #13 (78e6a5a); main deploy status checked; all rev/* branches deleted locally and on origin. | -
+- 2026-12-10 13:35 | rev-95 | Built payment dropdown, billing picker move, phone statement month picker, bonus in pay total. Checks pass. Not committed; reconcile icon pending. | -
+- 2026-12-10 13:42 | rev-95 | Committed locally on rev/95-accounts-polish; not pushed, no OTA. | 488b4e6
 
 ## 4. Open questions
 
@@ -225,6 +214,9 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | # | Slice | Depends on | Run | Status | Branch |
 |---|---|---|---|---|---|
 | rev-91 | Phone follows the web, screen by screen | rev-90 | phone emulator, made-up data | pushed, OTA published | rev/91-phone-web-parity |
+| rev-95 | Accounts and billing polish | - | sequential | awaiting gate | rev/95-accounts-polish |
+| rev-96 | Bonus form and bonus cards | - | sequential | planned | rev/96-bonus-form |
+| rev-97 | Pay arrival, saved payslips, year-end tax | rev-96 | sequential | planned | rev/97-payslips-tax |
 
 
 Approved scope 2026-12-08 (web + phone; reminders in-app only, no phone notifications)
@@ -258,6 +250,27 @@ FUNDS: web layout.
 FORECAST: web layout; approved-mockup pills; approved-mockup category breakdown with a colour circle at the left of each.
 SETTINGS: keep as is.
 RULES: web layout; the pill spans the full width.
+
+
+### rev-95: Accounts and billing polish
+Goal: Faster card payment and billing controls; mobile matches web; pay total correct.
+Acceptance: web panel Record payment is a green dropdown (full or partial); web billing period picker sits top right level with the Billing periods header; mobile billing period dropdown is a month picker; mobile reconcile icon is the compare icon; Did the pay arrive total includes the cutoff's bonuses (web and mobile).
+Pages: Accounts (web), Card billing (web), Account sheet (phone), Pay arrived (web), Pay arrived (phone)
+Risks: phone changes not yet tried on a device.
+
+
+### rev-96: Bonus form and bonus cards
+Goal: Taxable or non-taxable bonuses and a simpler bonus sheet.
+Acceptance: Taxable/Non-taxable input (web and mobile); de minimis shown only when taxable (never for 13th month); non-taxable is outside the 90k cap; formula cards removed (13th and CIP follow Kind, Other chooses months of base pay or fixed); mobile add destination has one amount input left and round peso/percent pill right; mobile button reads Mark as received, full card width.
+Pages: web Bonuses, mobile Bonuses, bonus sheets.
+Risks: migration on bonus_rules; existing rules whose formula does not match their kind.
+
+
+### rev-97: Pay arrival, saved payslips, year-end tax
+Goal: Correct pay total, real payslips kept, tax recalculated for the year.
+Acceptance: Did the pay arrive total includes the cutoff's bonuses; Edit payslip button for that cutoff in the reminder; mobile pay arrived sheet matches web; confirming pay saves that cutoff's payslip lines incl. tax, editable; year tax recalculated from saved payslips showing over or under withholding.
+Pages: web and mobile Reminders sheet, Payslip builder.
+Risks: new table and migration; months before this feature have no saved payslip (need a way to enter them or use computed values).
 
 ## Decisions & architecture
 
@@ -796,16 +809,32 @@ _None yet._
 ## Change summary
 
 - rev-91: Phone follows the web (screen by screen) and the web payslip builder changes -> docs/changelog/rev-91.md
+- rev-95 (2026-12-10): Payment dropdown, billing picker top right, phone statement month picker and compare reconcile icon, bonus included in the pay-arrived total -> docs/changelog/rev-95.md
+  Delivered: Web Record payment is a dropdown (full or partial); billing picker level with its heading; phone statement month picker and compare reconci…
+  Pages: Accounts (web), Card billing (web), phone account sheet, pay arrived (web, phone)
+  Decisions: compare icon chosen over the rev-91 circle-check.
+  Deviations: web snapshots are not pixel-exact (small spacing offsets); phone changes not tried on a device or emulator.
+  Follow-ups: the next-pay preview on Now still leaves bonuses out (rev-97).
 
 ## UI inventory
 
-| Page / screen | Built or changed in | Mockup | Code | Patterns & components used | Screenshot |
-|---|---|---|---|---|---|
-| Now | rev-91 | docs/mockups/phone-rev91/index.html | mobile/src/app/(tabs)/index.tsx | payday banner, carousel, hero eye | - |
-| Reminders | rev-91 | docs/mockups/phone-rev91/index.html | mobile/src/app/reminders.tsx | answer sheet | - |
-| Payslip builder (phone) | rev-91 | docs/mockups/phone-rev91/index.html | mobile/src/components/PayslipBuilder.tsx | month picker, line sheets | - |
-| Payslip builder (web) | rev-91 | docs/mockups/web-payslip/index.html | components/v13/salary/payslip-builder.tsx | hero, save menu, line modal, side panel | - |
+| Page / state | Route & state | Built or changed in | Code | Snapshot | Mockup | Patterns | Verified |
+|---|---|---|---|---|---|---|---|
+| Now | - | rev-91 | mobile/src/app/(tabs)/index.tsx | - | docs/mockups/phone-rev91/index.html | payday banner, carousel, hero eye | - |
+| Reminders | - | rev-91 | mobile/src/app/reminders.tsx | - | docs/mockups/phone-rev91/index.html | answer sheet | - |
+| Payslip builder (phone) | - | rev-91 | mobile/src/components/PayslipBuilder.tsx | - | docs/mockups/phone-rev91/index.html | month picker, line sheets | - |
+| Payslip builder (web) | - | rev-91 | components/v13/salary/payslip-builder.tsx | - | docs/mockups/web-payslip/index.html | hero, save menu, line modal, side panel | - |
+| Card billing (web) | /accounts/10000000-0000-4000-8000-000000000006 | rev-95 | components/v13/accounts/billing.tsx | docs/ui/snapshots/card.html | docs/mockups/rev-95/card-after.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
+| Accounts (web) | /accounts?a=10000000-0000-4000-8000-000000000006 + click button.v-acard[aria-label='Night card, show details'] | rev-95 | app/(v13)/accounts/page.tsx | docs/ui/snapshots/accounts-card.html | docs/mockups/rev-95/accounts-after.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark (state: button.v-acard[aria-label='Night card, show details']) 2026-12-10 |
+| Account sheet (phone) | - | rev-95 | mobile/src/components/AccountDetailSheet.tsx | - | docs/mockups/rev-95/mobile.html | - | approximate (from source) |
+| Pay arrived (web) | - | rev-95 | components/v13/reminders/answer-sheet.tsx | - | - | - | not captured |
+| Pay arrived (phone) | - | rev-95 | mobile/src/components/Payday.tsx | - | - | - | not captured |
 
 ## Resolved questions
 
 - Q31: Which PH holidays apply: regular and special non-working both assumed -> Built-in PH list (regular and special non-working) plus the owner's editable list (2026-12-10)
+- Q32: Saving actual payslips for year-end tax: how far in this batch? -> Save and adjust now: saved payslips per cutoff plus year tax recalculation. (2026-12-10)
+- Q33: Remove the bonus 'How it is worked out' cards? -> Remove; 13th and CIP follow Kind, Other/Custom keeps months of base pay or fixed amount. (2026-12-10)
+- Q34: Do non-taxable bonuses use the 90k tax-free cap? -> No, outside the cap. (2026-12-10)
+- Q35: Which mobile statement pills become month pickers? -> The Billing period dropdown. (2026-12-10)
+- Q36: Which reconcile icon on the phone? -> Compare icon (git-compare-outline), option 3. (2026-12-10, rev-95)

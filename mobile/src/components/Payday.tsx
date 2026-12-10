@@ -21,7 +21,7 @@ export function PaydayCard({ payday, accounts, onSaved, onNotYet }: {
   const { hide } = useHide();
   const [hidden, setHidden] = useState(false);
   const [account, setAccount] = useState<string | null>(payday.accountId);
-  const [typed, setTyped] = useState(payday.bonuses.length > 0 ? '' : (payday.amount / 100).toFixed(2));
+  const [typed, setTyped] = useState((payday.amount / 100).toFixed(2));
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (hidden) return null;
@@ -40,7 +40,7 @@ export function PaydayCard({ payday, accounts, onSaved, onNotYet }: {
       <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 18 }}>Has the pay arrived?</Text>
       <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>
         {payday.bonuses.length > 0
-          ? `This pay includes ${payday.bonuses.join(', ')}. Type the actual take-home (without it: ${peso(payday.amount, hide)}).`
+          ? `Your payslip says ${peso(payday.amount, hide)}, including ${payday.bonuses.join(', ')}. Change it if a different amount came in.`
           : `Your payslip says ${peso(payday.amount, hide)}. Change it if a different amount came in.`}
       </Text>
       <Field label="Went into">

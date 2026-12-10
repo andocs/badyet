@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { stableColor } from "@/lib/accounts/order";
-import { daysBetween } from "@/lib/cards/billing";
+import { cardDue, daysBetween } from "@/lib/cards/billing";
 import { loadCards } from "@/lib/cards/load";
 import { isoDate } from "@/lib/domain/dates";
 import { money } from "@/lib/domain/money";
@@ -20,7 +20,7 @@ export const metadata = { title: "Card · Bad(yet)" };
 
 const COLORS = ["#2F5BD7", "#087A5A", "#B03030", "#7A3FB8", "#0F7A95", "#B83A86"];
 
-/** One credit card: what is owed, its statements and their payments. `?pay=1` opens Record payment. */
+/** One credit card: what is owed, its statements and their payments. `?pay=full` or `?pay=partial` opens Record payment. */
 export default async function CardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pay?: string }> }) {
   const supabase = await createClient();
   if (!supabase) return <p className="v-main">Supabase is not configured.</p>;
@@ -39,6 +39,7 @@ export default async function CardPage({ params, searchParams }: { params: Promi
   const sources = accounts.filter((a) => a.kind !== "credit");
   const last = card.periods[1];
   const dueIn = last && last.remaining > 0 && last.dueOn ? daysBetween(today, last.dueOn) : null;
+  const full = cardDue(card.periods, card.owed);
   const used = card.limit ? Math.floor((card.owed * 100) / card.limit) : null;
 
   const head = (
@@ -64,13 +65,13 @@ export default async function CardPage({ params, searchParams }: { params: Promi
   const actions = (
     <>
       {sources.length > 0 ? (
-        <FormDialog trigger="Record payment" triggerClassName="v-btn v-pri" title="Record payment" action={moveMoney} submitLabel="Record payment" defaultOpen={pay === "1"}>
+        <FormDialog trigger="Record payment" triggerClassName="v-btn v-pri" title="Record payment" action={moveMoney} submitLabel="Record payment" defaultOpen={Boolean(pay)}>
           <input type="hidden" name="to" value={card.id} />
           <div className="v-field">
             <span className="v-flab">From</span>
             <FormPick label="From" name="from" defaultValue={sources[0]!.id} options={sources.map((a) => ({ value: a.id, label: a.name }))} />
           </div>
-          <CardPayAmount due={last && last.remaining > 0 ? { amount: last.remaining, label: `Left on the ${shortDate(last.end)} statement` } : { amount: Math.max(0, card.owed), label: "Owed now" }} />
+          <CardPayAmount partial={pay === "partial"} due={{ amount: full.amount, label: full.end ? `Left on the ${shortDate(full.end)} statement` : "Owed now" }} />
           <p className="v-xs v-muted" style={{ margin: 0 }}>Moves money to {card.name}. Counts as a transfer, not an expense.</p>
         </FormDialog>
       ) : null}

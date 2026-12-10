@@ -44,7 +44,7 @@ function Shell({ a, subtitle, onClose, onReconcile, onEditAccount, children, foo
               </PressScale>
             ) : null}
             <PressScale onPress={onReconcile} accessibilityRole="button" accessibilityLabel={`Reconcile ${a.name}`} innerStyle={[s.round, s.tiny, { backgroundColor: c.soft }]}>
-              <Ionicons name="sync-outline" size={20} color={c.ink} />
+              <Ionicons name="git-compare-outline" size={20} color={c.ink} />
             </PressScale>
             <PressScale onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" innerStyle={[s.round, s.tiny, { backgroundColor: c.soft }]}>
               <Ionicons name="close" size={20} color={c.ink} />
