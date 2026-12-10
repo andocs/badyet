@@ -52,7 +52,7 @@ export async function loadSalary(supabase: SupabaseClient): Promise<SalaryData> 
     supabase.from("plan_assumptions").select("cip_multiplier_num, assumed_raise_on, assumed_raise_bp, assumed_raise_month").maybeSingle(),
     supabase.from("pay_settings").select("sss_override, philhealth_override, pagibig_override, tax_override_first, tax_override_second, other_deduction, savings_plan_bp").maybeSingle(),
     supabase.from("payslip_templates").select("id, cutoff, effective_month"),
-    supabase.from("payslip_lines").select("template_id, kind, label, source, share_bp, amount_override, sort"),
+    supabase.from("payslip_lines").select("*"),
     supabase.from("bonus_rules").select("id, payslip_cutoff, recurrence, kind, name, pay_month, once_on, formula, base_multiple_bp, eligible_amount, component_num, fixed_amount, de_minimis").is("archived_at", null),
     supabase.from("bonus_splits").select("rule_id, target_kind, target_id, label, mode, amount, pct_bp"),
     supabase.from("bonus_instances").select("id, rule_id, year, multiplier_num, status, gross_actual, de_minimis_actual, net_actual"),

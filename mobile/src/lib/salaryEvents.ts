@@ -75,6 +75,7 @@ export async function saveTemplates(supabase: SupabaseClient, input: unknown): P
     ])
     .select('id, cutoff');
   if (made.error || !made.data) return { error: 'Could not save the layout. Try again.' };
+  const anyTaxed = [...first, ...second].some((l) => l.taxable === true);
   const rows = (made.data as { id: string; cutoff: string }[]).flatMap((t) =>
     (t.cutoff === 'first' ? first : second).map((l, i) => ({
       template_id: t.id,
@@ -83,6 +84,7 @@ export async function saveTemplates(supabase: SupabaseClient, input: unknown): P
       source: l.source,
       share_bp: l.shareBp ?? null,
       amount_override: l.amountOverride ?? null,
+      ...(anyTaxed ? { taxable: l.taxable === true } : {}),
       sort: i,
     })),
   );

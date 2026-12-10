@@ -56,3 +56,22 @@ describe("actual or planned", () => {
     expect(isActual(ym("2026-12"), "second", isoDate("2026-12-10"), paydays)).toBe(false);
   });
 });
+
+describe("recurring lines and bonus changes", () => {
+  const overtime = { kind: "earning" as const, label: "Allow", source: "custom" as const, amountOverride: p(1_000), taxable: true };
+  const layout = (taxable: boolean) => [{ cutoff: "first" as const, effectiveMonth: ym("2026-01"), lines: [{ kind: "earning" as const, label: "Basic pay", source: "base_share" as const, shareBp: 5000 }, { ...overtime, taxable }] }];
+  const march = (templates: ProjectionInput["templates"]) => runProjection({ ...input, start: ym("2027-03"), templates }, { includeExpected: false })[0]!.pay;
+
+  it("taxes a recurring earning only when it says so", () => {
+    expect(march(layout(true)).taxableFirst).toBe(march(layout(false)).taxableFirst + p(1_000));
+  });
+
+  const bonus = { id: "b", payslipCutoff: "first" as const, recurrence: "yearly" as const, kind: "custom" as const, name: "Perf", payMonth: 3, formula: "fixed" as const, fixedAmount: p(20_000), deMinimis: p(0), splits: [] };
+  const withBonus = (monthEdits: PayslipEdit[]) => runProjection({ ...input, start: ym("2027-03"), bonusRules: [bonus], settings: { ...settings, monthEdits } }, { includeExpected: false })[0]!.pay;
+
+  it("does not tax a raised bonus that still fits under the cap, but taxes what goes past it", () => {
+    const base = withBonus([]).taxableFirst;
+    expect(withBonus([edit({ source: "bonus", label: "Perf", amount: p(25_000) })]).taxableFirst).toBe(base);
+    expect(withBonus([edit({ source: "bonus", label: "Perf", amount: p(100_000) })]).taxableFirst).toBe(base + p(10_000));
+  });
+});

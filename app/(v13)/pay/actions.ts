@@ -112,6 +112,7 @@ export async function saveTemplates(input: unknown): Promise<FormState> {
     ])
     .select("id, cutoff");
   if (made.error || !made.data) return { error: "Could not save the layout. Try again." };
+  const anyTaxed = [...firstLines, ...secondLines].some((l) => l.taxable === true);
   const rows = made.data.flatMap((t) =>
     (t.cutoff === "first" ? firstLines : secondLines).map((l, i) => ({
       template_id: t.id,
@@ -120,6 +121,7 @@ export async function saveTemplates(input: unknown): Promise<FormState> {
       source: l.source,
       share_bp: l.shareBp ?? null,
       amount_override: l.amountOverride ?? null,
+      ...(anyTaxed ? { taxable: l.taxable === true } : {}),
       sort: i,
     })),
   );
@@ -151,15 +153,6 @@ export async function removeMonthEditsAction(input: unknown): Promise<FormState>
   return { ok: true };
 }
 
-/** Back to the standard layout from a month on: layouts saved for that month and later are removed. */
-export async function resetTemplates(month: string): Promise<FormState> {
-  const supabase = await requireAuthed();
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { error: "Pick a month." };
-  const { error } = await supabase.from("payslip_templates").delete().gte("effective_month", first(month));
-  if (error) return { error: "Could not reset the layout. Try again." };
-  refresh();
-  return { ok: true };
-}
 
 /** The raise wizard's save: the event, an allowance when that is what changed, and the "where the extra goes" top-ups. */
 export async function addSalaryEvent(input: unknown): Promise<FormState> {

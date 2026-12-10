@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
-import { removeMonthEditsAction, resetTemplates, saveMonthEditsAction, saveTemplates, setAllowance } from "@/app/(v13)/pay/actions";
-import { changedKeys, editKey, monthChanges, strandedEdits, type BuilderLayout, type EditChange } from "@/lib/pay/month-edits";
-import type { IsoDate, YearMonth } from "@/lib/domain/dates";
+import { removeMonthEditsAction, saveMonthEditsAction, saveTemplates, setAllowance } from "@/app/(v13)/pay/actions";
+import { fromSave, isDirty, monthSave } from "@/lib/pay/builder-save";
+import { changedKeys, editKey, strandedEdits, type BuilderLayout, type EditChange } from "@/lib/pay/month-edits";
+import { addMonths, type IsoDate, type YearMonth } from "@/lib/domain/dates";
 import { money, parsePesos, type Money as MoneyValue } from "@/lib/domain/money";
 import { planBonuses } from "@/lib/engine/bonus";
-import { applyYearTax, buildMonthPay, defaultTemplate, taxBreakdown, templateFor, type Payslip, type PayslipLineSpec, type PayslipTemplate } from "@/lib/engine/payslip";
+import { applyYearTax, buildMonthPay, taxBreakdown, templateFor, type Payslip, type PayslipLineSpec, type PayslipTemplate } from "@/lib/engine/payslip";
 import { backdatedStart, yearTax } from "@/lib/engine/projection";
 import { type PayCutoff, type PayslipEdit } from "@/lib/engine/types";
 import { isActual } from "@/lib/pay/status";
@@ -16,7 +17,6 @@ import { TAX_ROWS } from "@/lib/pay/tax-table";
 import { salaryAt, type SalaryInput } from "@/lib/salary/view";
 import { Money } from "../money";
 import { MonthPicker } from "../pickers";
-import { Pick } from "../pick";
 import { Popover } from "../popover";
 import { SalaryDialog } from "./salary-dialog";
 import { YearCard } from "./year-card";
@@ -116,60 +116,59 @@ export function PayslipBuilder({ input, paydays, month, months, today, fromPay =
       else setNote(done);
     });
   };
-  const saveThisMonth = () => {
-    const layoutSame = JSON.stringify(savedLayout) === JSON.stringify(onScreen);
-    const c = layoutSame && pending.length > 0 ? { ok: true as const, value: [] as EditChange[] } : monthChanges(savedLayout, onScreen);
-    if (!c.ok) {
+  const removeEdit = (cutoff: PayCutoff, source: string, label: string) => act(() => removeMonthEditsAction({ month, lines: [{ cutoff, source, label }] }), "Back to your usual amount for this month.");
+  const asLine = (e: { cutoff: PayCutoff; source: string; label: string }) => ({ cutoff: e.cutoff, source: e.source, label: e.label });
+  const rows = (lines: BuilderLayout["first"]) => lines.map((d) => ({ kind: d.kind, label: d.label, source: d.source as PayslipLineSpec["source"], shareBp: d.shareBp ?? null, amountOverride: d.amountOverride ?? null, ...(d.taxable ? { taxable: true } : {}) }));
+
+  /** This payslip's changes, for this month only. */
+  const saveMonth = (cutoff: PayCutoff) => {
+    const r = monthSave(savedLayout, onScreen, pending, cutoff);
+    if ("error" in r) {
       setNote(null);
-      return setError(c.error);
+      return setError(r.error);
     }
     act(async () => {
-      const left = strandedEdits(input.settings.monthEdits ?? [], month, savedLayout, changedKeys(savedLayout, onScreen));
+      const changed = new Set([...changedKeys(savedLayout, onScreen)].filter((k) => k.startsWith(`${cutoff}|`)));
+      const left = strandedEdits(input.settings.monthEdits ?? [], month, savedLayout, changed);
       if (left.length > 0) {
-        const gone = await removeMonthEditsAction({ month, lines: left.map((e) => ({ cutoff: e.cutoff, source: e.source, label: e.label })) });
+        const gone = await removeMonthEditsAction({ month, lines: left.map(asLine) });
         if (gone.error) return gone;
       }
-      const r = await saveMonthEditsAction({ month, edits: [...c.value, ...pending] });
-      // The saved layout is unchanged, so the screen goes back to it; the one-month amounts show on top.
-      if (!r.error) {
-        setDrafts(fresh(input.templates, month));
-        setPending([]);
+      const saved = await saveMonthEditsAction({ month, edits: r.edits });
+      // The saved layout is unchanged, so this payslip goes back to it; the one-month amounts show on top.
+      if (!saved.error) {
+        setDrafts((d) => ({ ...d, [cutoff]: fresh(input.templates, month)[cutoff] }));
+        setPending((p) => p.filter((x) => x.cutoff !== cutoff));
       }
-      return r;
+      return saved;
     }, "Saved for this month only. Other months are unchanged.");
   };
-  const removeEdit = (cutoff: PayCutoff, source: string, label: string) => act(() => removeMonthEditsAction({ month, lines: [{ cutoff, source, label }] }), "Back to your usual amount for this month.");
-  const save = () =>
-    act(
-      async () => {
-        // An amount you are saving from this month on must not stay hidden behind an old one-month change.
-        const changed = changedKeys(savedLayout, onScreen);
-        const stale = [...(input.settings.monthEdits ?? []).filter((e) => e.month === month && changed.has(editKey(e))), ...strandedEdits(input.settings.monthEdits ?? [], month, savedLayout, changed)];
-        if (stale.length > 0) {
-          const r = await removeMonthEditsAction({ month, lines: stale.map((e) => ({ cutoff: e.cutoff, source: e.source, label: e.label })) });
-          if (r.error) return r;
-        }
-        if (pending.length > 0) {
-          const r = await saveMonthEditsAction({ month, edits: pending });
-          if (r.error) return r;
-          setPending([]);
-        }
-        return saveTemplates({
-          month,
-          first: drafts.first.map((d) => ({ kind: d.spec.kind, label: d.spec.label, source: d.spec.source, shareBp: d.spec.shareBp ?? null, amountOverride: d.spec.amountOverride ?? null })),
-          second: drafts.second.map((d) => ({ kind: d.spec.kind, label: d.spec.label, source: d.spec.source, shareBp: d.spec.shareBp ?? null, amountOverride: d.spec.amountOverride ?? null })),
-        });
-      },
-      "Saved. This layout applies from this month on.",
-    );
-  const reset = () => {
-    setDrafts({ first: draftsFrom(defaultTemplate("first")), second: draftsFrom(defaultTemplate("second")) });
-    act(() => resetTemplates(month), "Back to the standard layout from this month on.");
-  };
+
+  /** This payslip's layout, from this month on. */
+  const saveFrom = (cutoff: PayCutoff) =>
+    act(async () => {
+      const { layout, moved } = fromSave(savedLayout, onScreen, cutoff);
+      // An amount you are saving from this month on must not stay hidden behind an old one-month change.
+      const changed = changedKeys(savedLayout, layout);
+      const stale = [...(input.settings.monthEdits ?? []).filter((e) => e.month === month && changed.has(editKey(e))), ...strandedEdits(input.settings.monthEdits ?? [], month, savedLayout, changed)];
+      if (stale.length > 0) {
+        const r = await removeMonthEditsAction({ month, lines: stale.map(asLine) });
+        if (r.error) return r;
+      }
+      const mine = (x: EditChange) => moved || x.cutoff === cutoff;
+      const waiting = pending.filter(mine);
+      if (waiting.length > 0) {
+        const r = await saveMonthEditsAction({ month, edits: waiting });
+        if (r.error) return r;
+        setPending((p) => p.filter((x) => !mine(x)));
+      }
+      return saveTemplates({ month, first: rows(layout.first), second: rows(layout.second) });
+    }, "Saved. This payslip repeats like this from this month on.");
 
   const total = (kind: "earning" | "deduction") => money([...pay.first.lines, ...pay.second.lines].filter((l) => l.kind === kind).reduce((s, l) => s + Number(l.amount), 0));
 
   const monthLabel = months.find((m) => m.value === month)?.label ?? month;
+  const goMonth = (m: YearMonth) => (window.location.search = `?tab=payslip&month=${m}`);
 
   return (
     <div className="v-stack">
@@ -179,11 +178,10 @@ export function PayslipBuilder({ input, paydays, month, months, today, fromPay =
           <div className="v-lbl">Build each cutoff&apos;s payslip once. Regular lines repeat every month; bonuses appear in the month they land.</div>
         </div>
         <div className="v-row v-wrap" style={{ gap: 10, justifyContent: "flex-end" }}>
-          <span className="v-lbl">Month</span>
-          <div style={{ minWidth: 150 }}><MonthPicker label="Month" value={month} min={months[0]!.value} max={months[months.length - 1]!.value} onChange={(v) => v && (window.location.search = `?tab=payslip&month=${v}`)} /></div>
+          <button type="button" className="v-iconbtn v-s" aria-label="Previous month" disabled={month <= months[0]!.value} onClick={() => goMonth(addMonths(month, -1))}>‹</button>
+          <div style={{ minWidth: 150 }}><MonthPicker label="Month" value={month} min={months[0]!.value} max={months[months.length - 1]!.value} onChange={(v) => v && goMonth(v)} /></div>
+          <button type="button" className="v-iconbtn v-s" aria-label="Next month" disabled={month >= months[months.length - 1]!.value} onClick={() => goMonth(addMonths(month, 1))}>›</button>
           {fromPay ? <button type="button" className="v-btn" onClick={() => router.push("/?pay=acct")}>Back to confirm pay</button> : null}
-          <button type="button" className="v-btn" onClick={reset} disabled={busy} title="Put every line back to the standard layout">Revert to standard layout</button>
-          <SaveMenu busy={busy} monthLabel={monthLabel} onMonth={saveThisMonth} onFrom={save} />
         </div>
       </div>
 
@@ -206,7 +204,7 @@ export function PayslipBuilder({ input, paydays, month, months, today, fromPay =
               const cutoff = savedOn ?? c;
               if (pending.some((x) => editKey(x) === editKey({ cutoff, source, label }))) dropOne(cutoff, source, label);
               else removeEdit(cutoff, source, label);
-            }} actual={isActual(month, c, today, paydays)} monthEdits={(settings.monthEdits ?? []).filter((e) => e.month === month)} onMonthLine={setOne} />
+            }} actual={isActual(month, c, today, paydays)} monthEdits={(settings.monthEdits ?? []).filter((e) => e.month === month)} onMonthLine={setOne} monthLabel={monthLabel} dirty={isDirty(savedLayout, onScreen, pending, c)} busy={busy} onSaveMonth={() => saveMonth(c)} onSaveFrom={() => saveFrom(c)} />
           ))}
           <details className="v-card">
             <summary style={{ cursor: "pointer", fontWeight: 800, fontFamily: "var(--font-display)", fontSize: 18, minHeight: 32 }}>Income tax working</summary>
@@ -244,7 +242,7 @@ export function PayslipBuilder({ input, paydays, month, months, today, fromPay =
           </details>
         </div>
         <div className="v-stack v-pbside">
-          <YearCard tax={tax} today={today} paydays={paydays} onMonth={(m) => (window.location.search = `?tab=payslip&month=${m}`)} />
+          <YearCard tax={tax} today={today} paydays={paydays} onMonth={goMonth} />
           {children}
         </div>
       </div>
@@ -252,20 +250,58 @@ export function PayslipBuilder({ input, paydays, month, months, today, fromPay =
   );
 }
 
-/** Save as a dropdown: for this month only, or from this month on. */
-function SaveMenu({ busy, monthLabel, onMonth, onFrom }: { busy: boolean; monthLabel: string; onMonth: () => void; onFrom: () => void }) {
+/** "Save payslip" on a planned payslip: for this month only, or from this month on. */
+function SaveMenu({ disabled, cutoffName, monthLabel, onMonth, onFrom }: { disabled: boolean; cutoffName: string; monthLabel: string; onMonth: () => void; onFrom: () => void }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button ref={anchor} type="button" className="v-btn v-pri" disabled={busy} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>Save changes ▾</button>
-      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} label="Save changes" variant="list">
+      <button ref={anchor} type="button" className="v-btn v-pri" disabled={disabled} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>Save payslip ▾</button>
+      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} label="Save payslip" variant="list">
         <div className="v-menu" role="menu">
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); onMonth(); }}><b>Save for this month only</b><span>Only {monthLabel} changes. Other months keep their layout.</span></button>
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); onFrom(); }}><b>Save from this month on</b><span>Both cutoffs use this layout from {monthLabel} onward.</span></button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onMonth(); }}><b>Save for this month only</b><span>Only the {monthLabel} {cutoffName} changes.</span></button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onFrom(); }}><b>Save from this month on</b><span>The {cutoffName} uses this from {monthLabel} onward.</span></button>
         </div>
       </Popover>
     </>
+  );
+}
+
+/** A new line: its name, amount and side; an earning also says whether it is taxed. It waits on the payslip until you save. */
+function AddLine({ sub, onClose, onAdd }: { sub: string; onClose: () => void; onAdd: (spec: PayslipLineSpec) => void }) {
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState("");
+  const [kind, setKind] = useState<"deduction" | "earning">("deduction");
+  const [taxed, setTaxed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const seg = <T extends string>(label: string, value: T, options: [T, string][], onChange: (v: T) => void) => (
+    <div className="v-field" style={{ flex: 1 }}>
+      <span className="v-flab">{label}</span>
+      <div className="v-seg" role="group" aria-label={label} style={{ display: "flex", width: "100%" }}>
+        {options.map(([v, text]) => <button key={v} type="button" style={{ flex: 1, whiteSpace: "nowrap" }} aria-pressed={value === v} onClick={() => onChange(v)}>{text}</button>)}
+      </div>
+    </div>
+  );
+  const type = seg("Type", kind, [["deduction", "Deduction"], ["earning", "Earning"]], setKind);
+  return (
+    <SalaryDialog open title="Add a line" sub={sub} onClose={onClose}>
+      <label className="v-field"><span className="v-flab">Name</span><input value={name} maxLength={60} placeholder="Salary loan" onChange={(e) => setName(e.target.value)} autoFocus /></label>
+      <label className="v-field"><span className="v-flab">Amount (₱)</span><input value={amount} inputMode="decimal" placeholder="0.00" onChange={(e) => setAmount(e.target.value)} /></label>
+      {kind === "earning" ? (
+        <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
+          {type}
+          {seg("Tax", taxed ? "yes" : "no", [["no", "Not taxed"], ["yes", "Taxable"]], (v) => setTaxed(v === "yes"))}
+        </div>
+      ) : type}
+      {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
+      <button type="button" className="v-btn v-pri" onClick={() => {
+        const v = parsePesos(amount);
+        if (!name.trim()) return setError("Give the line a name.");
+        if (v === undefined || v <= 0) return setError("Enter an amount above zero.");
+        onAdd({ kind, label: name.trim(), source: "custom", amountOverride: v, ...(kind === "earning" && taxed ? { taxable: true } : {}) });
+        onClose();
+      }}>Add line</button>
+    </SalaryDialog>
   );
 }
 
@@ -288,24 +324,20 @@ interface Editing {
   monthOnly?: boolean;
 }
 
-function Slip({ cutoff, slip, payday, drafts, salary, actual, monthEdits, onMonthLine, onAllowance, onChange, onMove, onRemove, onAdd, onRemoveEdit }: {
+function Slip({ cutoff, slip, payday, drafts, salary, actual, monthEdits, monthLabel, dirty, busy, onSaveMonth, onSaveFrom, onMonthLine, onAllowance, onChange, onMove, onRemove, onAdd, onRemoveEdit }: {
   actual: boolean; onMonthLine: (change: EditChange) => void; monthEdits: readonly PayslipEdit[];
+  monthLabel: string; dirty: boolean; busy: boolean; onSaveMonth: () => void; onSaveFrom: () => void;
   cutoff: PayCutoff; slip: Payslip; payday: number; drafts: Draft[]; salary: ReturnType<typeof salaryAt>; onAllowance: (id: string, change: { cutoff?: PayCutoff; taxable?: boolean }) => void;
   onChange: (key: string, change: Partial<PayslipLineSpec>) => void; onMove: (key: string) => void; onRemove: (key: string) => void; onAdd: (spec: PayslipLineSpec) => void; onRemoveEdit: (source: string, label: string, savedOn?: PayCutoff) => void;
 }) {
-  const [name, setName] = useState("");
-  const [amount, setAmount] = useState("");
-  const [kind, setKind] = useState<"deduction" | "earning">("deduction");
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
-  // A paid cutoff is being matched to the real slip, so a new line there starts as for this month only.
-  const [once, setOnce] = useState(actual);
-  const [taxed, setTaxed] = useState(false);
   const name2 = cutoff === "first" ? "1st cutoff" : "2nd cutoff";
 
   const describe = (spec: PayslipLineSpec): string =>
     spec.source === "base_share" ? `${(spec.shareBp ?? 5000) / 100}% of ${fmt(salary.base)}`
     : spec.source === "income_tax" ? "on this cutoff's own taxable pay"
-    : spec.source === "custom" ? "your line"
+    : spec.source === "custom" ? (spec.taxable ? "your line · taxable" : "your line")
     : spec.amountOverride != null ? "your own value, not from your salary"
     : spec.source === "sss" ? `SSS table, regular SS: 5% of salary credit ${fmt(money(Math.min(sssMonthlySalaryCredit(salary.base), SSS_REGULAR_MAX_MSC)))} a month`
     : spec.source === "penboost" ? `SSS table, MPF: 5% of the ${fmt(money(Math.max(0, sssMonthlySalaryCredit(salary.base) - SSS_REGULAR_MAX_MSC)))} of salary credit above ${fmt(money(SSS_REGULAR_MAX_MSC))} a month`
@@ -351,10 +383,10 @@ function Slip({ cutoff, slip, payday, drafts, salary, actual, monthEdits, onMont
     }
     // Lines the engine adds itself: allowances, savings plan, other deductions, bonuses.
     const allowance = line.source === "allowance" ? salary.allowances.find((a) => a.allowance.name === line.label && a.allowance.payslipCutoff === cutoff)?.allowance : undefined;
-    const note = allowance ? (allowance.frequency === "yearly" ? "once a year · from Recurring allowances" : "every month · from Recurring allowances") : line.source === "de_minimis" ? "tax-free · from Bonuses" : line.source === "bonus" ? "from Bonuses · its tax is in Income tax" : line.source === "savings_plan" ? "payroll savings plan" : line.source === "extra" ? "added for this month" : line.source === "year_tax" ? "from the year's payslips" : "your payroll setting";
+    const note = allowance ? (allowance.frequency === "yearly" ? "once a year · from Recurring allowances" : "every month · from Recurring allowances") : line.source === "de_minimis" ? "tax-free · from Bonuses" : line.source === "bonus_free" ? "non-taxable · from Bonuses" : line.source === "bonus" ? (line.taxablePart ? <><span className="amt">{fmt(line.taxablePart)}</span> taxable (over the ₱90,000 cap) · tax is in Income tax</> : "tax-free within the ₱90,000 cap · from Bonuses") : line.source === "savings_plan" ? "payroll savings plan" : line.source === "extra" ? "added for this month" : line.source === "year_tax" ? "from the year's payslips" : "your payroll setting";
     if (line.source === "year_tax") return <div key={`auto-${i}`} className="v-plr">{head(note)}{amountText}</div>;
     return (
-      <button key={`auto-${i}`} type="button" className="v-plr v-plt" onClick={() => setEditing({ allowanceId: allowance?.id, label: line.label, note, amount: (Number(line.amount) / 100).toFixed(2), canReset: false, canMove: !!allowance, custom: false, edited: !!line.edited, editedFrom: line.editedFrom, source: line.source, monthOnly: true })} aria-label={`Change ${line.label}`}>
+      <button key={`auto-${i}`} type="button" className="v-plr v-plt" onClick={() => setEditing({ allowanceId: allowance?.id, label: line.label, note: typeof note === "string" ? note : "from Bonuses", amount: (Number(line.amount) / 100).toFixed(2), canReset: false, canMove: !!allowance, custom: false, edited: !!line.edited, editedFrom: line.editedFrom, source: line.source, monthOnly: true })} aria-label={`Change ${line.label}`}>
         {head(note)}
         {amountText}
         <span className="v-plc" aria-hidden="true">›</span>
@@ -389,28 +421,19 @@ function Slip({ cutoff, slip, payday, drafts, salary, actual, monthEdits, onMont
         {ded.map(row)}
         {otherDed.length > 0 ? <h3 className="v-pgh">Other deductions</h3> : null}
         {otherDed.map(row)}
-        <div className="v-addl2">
-          <label className="v-field"><span className="v-flab">New line</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="+ Add a line, e.g. Salary loan" aria-label={`New line name, ${name2}`} maxLength={60} /></label>
-          <label className="v-field"><span className="v-flab">Amount</span><input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="₱ amount" aria-label={`New line amount, ${name2}`} /></label>
-          <span className="v-pickrow"><Pick label="Type" value={kind} options={[{ value: "deduction", label: "Deduction" }, { value: "earning", label: "Earning" }]} onChange={(v) => setKind(v as "deduction" | "earning")} /></span>
-          <button type="button" className="v-btn v-pri v-addb" onClick={() => {
-            const v = parsePesos(amount);
-            if (!name.trim() || v === undefined || v <= 0) return;
-            if (once) onMonthLine({ cutoff, source: "extra", label: name.trim(), amount: v, kind, taxable: kind === "earning" && taxed });
-            else onAdd({ kind, label: name.trim(), source: "custom", amountOverride: v });
-            setName(""); setAmount("");
-          }}>Add</button>
-        </div>
-        <div className="v-row v-wrap v-sm" style={{ gap: 16 }}>
-          <label className="v-row" style={{ gap: 6 }}><input type="checkbox" checked={once} onChange={(e) => setOnce(e.target.checked)} /> This month only</label>
-          {once && kind === "earning" ? <label className="v-row" style={{ gap: 6 }}><input type="checkbox" checked={taxed} onChange={(e) => setTaxed(e.target.checked)} /> Taxable</label> : null}
+        <div className="v-row" style={{ justifyContent: "flex-end", gap: 10, padding: "14px 0 4px", borderTop: "1px dashed var(--line)" }}>
+          <button type="button" className="v-btn" onClick={() => setAdding(true)} aria-label={`Add a line, ${name2}`}>+ Add line</button>
+          {actual
+            ? <button type="button" className="v-btn v-pri" disabled={!dirty || busy} onClick={onSaveMonth}>Save payslip</button>
+            : <SaveMenu disabled={!dirty || busy} cutoffName={name2} monthLabel={monthLabel} onMonth={onSaveMonth} onFrom={onSaveFrom} />}
         </div>
       </div>
+      {adding ? <AddLine sub={`${name2} · ${monthLabel}`} onClose={() => setAdding(false)} onAdd={onAdd} /> : null}
       {editing ? (
         <LineModal
           key={editing.key ?? `${editing.source}|${editing.label}`}
           cutoff={cutoff}
-          editing={editing}
+          editing={actual ? { ...editing, canMove: false } : editing}
           onClose={() => setEditing(null)}
           onSave={(next) => {
             const e = editing;
@@ -432,7 +455,7 @@ function Slip({ cutoff, slip, payday, drafts, salary, actual, monthEdits, onMont
             }
             setEditing(null);
           }}
-          onRemove={editing.custom && editing.key ? () => { onRemove(editing.key!); setEditing(null); } : editing.source === "extra" ? () => { onRemoveEdit("extra", editing.label, editing.editedFrom); setEditing(null); } : undefined}
+          onRemove={editing.custom && editing.key && !actual ? () => { onRemove(editing.key!); setEditing(null); } : editing.source === "extra" ? () => { onRemoveEdit("extra", editing.label, editing.editedFrom); setEditing(null); } : undefined}
           onRemoveEdit={editing.edited && editing.source !== "extra" ? () => { onRemoveEdit(editing.source, editing.label, editing.editedFrom); setEditing(null); } : undefined}
         />
       ) : null}

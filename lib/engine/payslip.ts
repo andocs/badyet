@@ -9,6 +9,8 @@ import type { MonthSalary } from "./salary";
 import { NAMED_SOURCES, type PayCutoff, type PaySettings } from "./types";
 
 export interface PayslipLineSpec {
+  /** A line you added that is a taxed earning. */
+  taxable?: boolean;
   kind: "earning" | "deduction";
   label: string;
   source: "base_share" | "income_tax" | "sss" | "philhealth" | "pagibig" | "penboost" | "custom";
@@ -28,7 +30,9 @@ export interface PayslipTemplate {
 export interface PayslipLine {
   kind: "earning" | "deduction";
   label: string;
-  source: PayslipLineSpec["source"] | "allowance" | "savings_plan" | "other_deduction" | "bonus" | "de_minimis" | "one_off" | "extra" | "year_tax";
+  source: PayslipLineSpec["source"] | "allowance" | "savings_plan" | "other_deduction" | "bonus" | "bonus_free" | "de_minimis" | "one_off" | "extra" | "year_tax";
+  /** A bonus line: how much of it is taxed. */
+  taxablePart?: Money;
   amount: Money;
   /** An other deduction set to show under a budget category: that category group's id. */
   ref?: string;
@@ -224,20 +228,21 @@ export function buildMonthPay(
       if (a.allowance.taxable && a.allowance.payslipCutoff === cutoff) shift += moved(changed(cutoff, "allowance", a.allowance.name), a.amount);
     }
     for (const e of edits) if (e.cutoff === cutoff && e.source === "extra" && e.kind !== "deduction" && e.taxable) shift += e.amount ?? 0;
+    // Taxed earnings you added to the layout, at this month's amount when one is set.
+    for (const l of templateFor(templates, cutoff, salary.month).lines) {
+      if (l.source === "custom" && l.kind === "earning" && l.taxable) shift += editFor(cutoff, l)?.amount ?? l.amountOverride ?? 0;
+    }
     return shift;
   };
   // A bonus's taxable part (after its de minimis and the yearly tax-free cap) joins the taxable pay of the cutoff it lands in.
-  const bonusTaxableIn = (cutoff: PayCutoff): Money =>
-    sum(
-      bonuses
-        .filter((b) => b.cutoff === cutoff)
-        .map((b) => {
-          if (b.taxFree) return ZERO;
-          const e = changed(cutoff, "bonus", b.name);
-          const shift = e && e.amount !== null ? e.amount - (b.gross - b.deMinimis) : 0;
-          return money(Math.max(0, b.gross - b.deMinimis - b.exempt + shift));
-        }),
-    );
+  const taxedPart = (b: BonusPayment): Money => {
+    if (b.taxFree) return ZERO;
+    const planned = Math.max(0, b.gross - b.deMinimis - b.exempt);
+    const e = changed(b.cutoff, "bonus", b.name);
+    const shift = e && e.amount !== null ? e.amount - (b.gross - b.deMinimis) : 0;
+    return money(Math.max(0, planned + (shift > 0 ? Math.max(0, shift - (b.room ?? 0)) : shift)));
+  };
+  const bonusTaxableIn = (cutoff: PayCutoff): Money => sum(bonuses.filter((b) => b.cutoff === cutoff).map(taxedPart));
   const regularFirst = money(Math.max(0, taxableIn("first") + taxableShift("first")));
   const regularSecond = money(Math.max(0, taxableIn("second") + taxableShift("second")));
   const regularTaxable = (regularFirst + regularSecond) as Money;
@@ -296,8 +301,11 @@ export function buildMonthPay(
     for (const b of bonuses) {
       if (b.cutoff !== cutoff) continue;
       // Its tax is inside this cutoff's income tax line. De minimis gets its own line, since it is never taxed.
-      lines.push({ kind: "earning", label: b.name, source: b.taxFree ? "de_minimis" : "bonus", amount: sub(b.gross, b.deMinimis) });
-      if (b.deMinimis > 0) lines.push({ kind: "earning", label: `${b.name} de minimis`, source: "de_minimis", amount: b.deMinimis });
+      const rest = sub(b.gross, b.deMinimis);
+      if (b.taxFree) lines.push({ kind: "earning", label: b.name, source: "bonus_free", amount: rest });
+      // A bonus that is all de minimis has nothing else to show.
+      else if (rest > 0) lines.push({ kind: "earning", label: b.name, source: "bonus", amount: rest, taxablePart: taxedPart(b) });
+      if (b.deMinimis > 0) lines.push({ kind: "earning", label: `${b.name} (de minimis)`, source: "de_minimis", amount: b.deMinimis });
     }
     // This month's amounts on the other lines, then the lines added for this month only.
     for (let i = template.lines.length; i < lines.length; i++) {

@@ -10,7 +10,7 @@ import { NAMED_SOURCES, type PayCutoff, type PayslipEdit } from '@/lib/engine/ty
 export type Result = { ok: true } | { error: string };
 export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
 
-const SOURCES = ['income_tax', 'sss', 'philhealth', 'pagibig', 'penboost', 'custom', 'base_share', 'allowance', 'savings_plan', 'other_deduction', 'bonus', 'de_minimis', 'one_off', 'extra'] as const;
+const SOURCES = ['income_tax', 'sss', 'philhealth', 'pagibig', 'penboost', 'custom', 'base_share', 'allowance', 'savings_plan', 'other_deduction', 'bonus', 'bonus_free', 'de_minimis', 'one_off', 'extra'] as const;
 type EditSource = (typeof SOURCES)[number];
 
 /** A line as the builder holds it. */
@@ -20,6 +20,8 @@ export interface BuilderLine {
   source: string;
   shareBp?: number | null;
   amountOverride?: number | null;
+  /** A line you added that is taxed. */
+  taxable?: boolean;
 }
 export type BuilderLayout = Record<PayCutoff, readonly BuilderLine[]>;
 

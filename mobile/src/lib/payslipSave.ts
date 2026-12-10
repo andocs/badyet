@@ -15,7 +15,7 @@ export const layoutAt = (input: SalaryInput, month: YearMonth): Layout => ({
   second: templateFor(input.templates, 'second', month).lines.map((l) => ({ ...l })),
 });
 
-const lineRows = (lines: readonly PayslipLineSpec[]) => lines.map((d) => ({ kind: d.kind, label: d.label, source: d.source, shareBp: d.shareBp ?? null, amountOverride: d.amountOverride ?? null }));
+const lineRows = (lines: readonly PayslipLineSpec[]) => lines.map((d) => ({ kind: d.kind, label: d.label, source: d.source, shareBp: d.shareBp ?? null, amountOverride: d.amountOverride ?? null, ...(d.taxable ? { taxable: true } : {}) }));
 const asEdit = (e: { cutoff: PayCutoff; source: string; label: string }) => ({ cutoff: e.cutoff, source: e.source, label: e.label });
 
 /** Saves a layout from a month on, clearing one-month amounts that the new layout would hide (same steps as the web builder). */

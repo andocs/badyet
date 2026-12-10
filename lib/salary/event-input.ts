@@ -94,6 +94,8 @@ export function validateRaise(input: unknown): Valid<RaisePayload> {
 }
 
 export interface TemplateLineInput {
+  /** A line you added that is a taxed earning. */
+  taxable?: boolean;
   kind: "earning" | "deduction";
   label: string;
   source: "base_share" | "income_tax" | "sss" | "philhealth" | "pagibig" | "penboost" | "custom";
@@ -125,7 +127,7 @@ export function validateTemplates(input: unknown): Valid<TemplatesInput> {
       if (shareBp !== null && !isInt(shareBp, 0, 10_000)) return null;
       if (override !== null && !isInt(override, 0, MAX)) return null;
       if (l.source === "custom" && override === null) return null;
-      out.push({ kind: l.kind, label, source: l.source as TemplateLineInput["source"], shareBp, amountOverride: override });
+      out.push({ kind: l.kind, label, source: l.source as TemplateLineInput["source"], shareBp, amountOverride: override, ...(l.taxable === true && l.source === "custom" && l.kind === "earning" ? { taxable: true } : {}) });
     }
     return out;
   };

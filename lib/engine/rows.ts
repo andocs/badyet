@@ -246,6 +246,8 @@ export interface TemplateLineRow {
   share_bp: number | null;
   amount_override: number | null;
   sort: number;
+  /** Missing on a database without that update. */
+  taxable?: boolean | null;
 }
 
 /** Templates with their lines in order. Lines that point at an allowance are dropped: allowances are placed by their own cutoff setting. */
@@ -256,7 +258,7 @@ export function templatesOf(templates: readonly TemplateRow[], lines: readonly T
     lines: lines
       .filter((l) => l.template_id === t.id && l.source !== "allowance")
       .sort((a, b) => a.sort - b.sort)
-      .map((l) => ({ kind: l.kind, label: l.label, source: l.source as PayslipLineSpec["source"], shareBp: l.share_bp, amountOverride: m(l.amount_override) })),
+      .map((l) => ({ kind: l.kind, label: l.label, source: l.source as PayslipLineSpec["source"], shareBp: l.share_bp, amountOverride: m(l.amount_override), ...(l.taxable ? { taxable: true } : {}) })),
   }));
 }
 
