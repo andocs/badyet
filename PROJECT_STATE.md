@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-96 Bonus form
-- **Gate:** waiting
-- **Next action:** Owner decides: ship rev-96 (apply the bonus_taxable migration), then rev-97 mockups.
+- **Active slice / milestone:** rev-97 Pay and tax
+- **Gate:** none
+- **Next action:** Build rev-97 on branch rev/97-payslips-tax (from rev/96-bonus-form).
 - **User to-do now:** Run supabase/migrations/20261231000700_bonus_taxable.sql in the Supabase SQL editor. Try rev-95 on the phone. Check the 2027 holiday list; add Eid dates when proclaimed.
 
 ## 3. Execution log
@@ -59,6 +59,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 13:42 | rev-95 | Committed locally on rev/95-accounts-polish; not pushed, no OTA. | 488b4e6
 - 2026-12-10 13:51 | rev-95 | Merged to main as PR #14 (37e431a), main deploy success; OTA published (group 0fe99abe-ee50-4604-a028-87ee3e5a75d2, runtime 1.1.0). Branch rev/95-accounts-polish not deleted. | 37e431a
 - 2026-12-10 14:05 | rev-96 | Committed on rev/96-bonus-form; not pushed. Migration bonus_taxable to be applied by owner. | 645c2fa
+- 2026-12-10 14:21 | rev-96 | Owner: ship rev-96 together with the remaining revisions. | 645c2fa
+- 2026-12-10 14:32 | rev-97 | Owner: one Edit payslip button replaces Other amount; reuse the payslip builder (no separate slip screen); nicer year card. Mockups redone. | -
 
 ## 4. Open questions
 
@@ -217,8 +219,8 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 |---|---|---|---|---|---|
 | rev-91 | Phone follows the web, screen by screen | rev-90 | phone emulator, made-up data | pushed, OTA published | rev/91-phone-web-parity |
 | rev-95 | Accounts and billing polish | - | sequential | approved | rev/95-accounts-polish |
-| rev-96 | Bonus form and bonus cards | - | sequential | awaiting gate | rev/96-bonus-form |
-| rev-97 | Pay arrival, saved payslips, year-end tax | rev-96 | sequential | planned | rev/97-payslips-tax |
+| rev-96 | Bonus form and bonus cards | - | sequential | approved | rev/96-bonus-form |
+| rev-97 | Pay arrival, saved payslips, year-end tax | rev-96 | sequential | building | rev/97-payslips-tax |
 
 
 Approved scope 2026-12-08 (web + phone; reminders in-app only, no phone notifications)
@@ -269,10 +271,10 @@ Risks: migration supabase/migrations/20261231000700_bonus_taxable.sql must be ap
 
 
 ### rev-97: Pay arrival, saved payslips, year-end tax
-Goal: Correct pay total, real payslips kept, tax recalculated for the year.
-Acceptance: Did the pay arrive total includes the cutoff's bonuses; Edit payslip button for that cutoff in the reminder; mobile pay arrived sheet matches web; confirming pay saves that cutoff's payslip lines incl. tax, editable; year tax recalculated from saved payslips showing over or under withholding.
-Pages: web and mobile Reminders sheet, Payslip builder.
-Risks: new table and migration; months before this feature have no saved payslip (need a way to enter them or use computed values).
+Goal: Correct pay total, payslips treated as actual after pay date, tax recalculated for the year.
+Acceptance: reminder has one Edit payslip button (replaces Other amount) opening the existing payslip builder on that month, and returns to pick the account after saving; phone pay arrived sheet matches web; a cutoff is actual on and after its adjusted pay date, planned before; every line of a month can be changed with Save for this month only, including one-month added lines; year tax card (refund, short, on track, month grid) on web and phone; the difference is applied to the second December cutoff; next payday on Now includes bonuses.
+Pages: Pay arrived (web), Pay arrived (phone), Payslip builder (web), Payslip builder (phone)
+Risks: tax math; migration on payslip_month_edits.
 
 ## Decisions & architecture
 
@@ -831,11 +833,11 @@ _None yet._
 | Now | - | rev-91 | mobile/src/app/(tabs)/index.tsx | - | docs/mockups/phone-rev91/index.html | payday banner, carousel, hero eye | - |
 | Reminders | - | rev-91 | mobile/src/app/reminders.tsx | - | docs/mockups/phone-rev91/index.html | answer sheet | - |
 | Payslip builder (phone) | - | rev-91 | mobile/src/components/PayslipBuilder.tsx | - | docs/mockups/phone-rev91/index.html | month picker, line sheets | - |
-| Payslip builder (web) | - | rev-91 | components/v13/salary/payslip-builder.tsx | - | docs/mockups/web-payslip/index.html | hero, save menu, line modal, side panel | - |
+| Payslip builder (web) | /pay?tab=payslip | rev-91, rev-97 | components/v13/salary/payslip-builder.tsx | docs/ui/snapshots/payslip.html | docs/mockups/rev-97/all.html | hero, save menu, line modal, side panel | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
 | Card billing (web) | /accounts/10000000-0000-4000-8000-000000000006 | rev-95 | components/v13/accounts/billing.tsx | docs/ui/snapshots/card.html | docs/mockups/rev-95/card-after.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
 | Accounts (web) | /accounts?a=10000000-0000-4000-8000-000000000006 + click button.v-acard[aria-label='Night card, show details'] | rev-95 | app/(v13)/accounts/page.tsx | docs/ui/snapshots/accounts-card.html | docs/mockups/rev-95/accounts-after.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark (state: button.v-acard[aria-label='Night card, show details']) 2026-12-10 |
 | Account sheet (phone) | - | rev-95 | mobile/src/components/AccountDetailSheet.tsx | - | docs/mockups/rev-95/mobile.html | - | approximate (from source) |
-| Pay arrived (web) | - | rev-95 | components/v13/reminders/answer-sheet.tsx | - | - | - | not captured |
+| Pay arrived (web) | / + click .v-bell, .v-remline:has-text('Pay arrived') | rev-95, rev-97 | components/v13/reminders/answer-sheet.tsx | docs/ui/snapshots/pay-arrived.html | docs/mockups/rev-97/all.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark (state: .v-bell > .v-remline:has-text('Pay arrived')) 2026-12-10 |
 | Pay arrived (phone) | - | rev-95 | mobile/src/components/Payday.tsx | - | - | - | not captured |
 | Bonuses (web) | /bonuses | rev-96 | components/v13/bonuses/card.tsx | docs/ui/snapshots/bonuses.html | docs/mockups/rev-96/web-card-nontaxable.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
 | Bonus sheet (web) | /bonuses + click main button:has-text('+ Yearly') | rev-96 | components/v13/bonuses/rules.tsx | docs/ui/snapshots/bonuses-new.html | docs/mockups/rev-96/web-other-taxable.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark (state: main button:has-text('+ Yearly')) 2026-12-10 |
@@ -851,3 +853,8 @@ _None yet._
 - Q34: Do non-taxable bonuses use the 90k tax-free cap? -> No, outside the cap. (2026-12-10)
 - Q35: Which mobile statement pills become month pickers? -> The Billing period dropdown. (2026-12-10)
 - Q36: Which reconcile icon on the phone? -> Compare icon (git-compare-outline), option 3. (2026-12-10, rev-95)
+- Q37: What does Edit payslip in the pay reminder open? -> That cutoff's actual slip: editable lines incl. tax, saved as actual; plan and layout untouched. (2026-12-10, rev-97 Pay and tax)
+- Q38: What happens with the year-end tax over or under? -> Shown, and applied to the second December cutoff. (2026-12-10, rev-97 Pay and tax)
+- Q39: Cutoffs earlier this year without a saved payslip? -> Use computed values; any cutoff can be opened and corrected. (2026-12-10, rev-97 Pay and tax)
+- Q40: rev-97: how does Edit payslip open the builder? -> The existing builder UI as it is, nothing hidden. Phone builder mockup dropped. (2026-12-10, rev-97 Pay and tax)
+- Q41: rev-97: when is a payslip actual? -> After its pay date (holiday and weekend adjusted) it is actual; before, planned. No separate saving step. (2026-12-10, rev-97 Pay and tax)
