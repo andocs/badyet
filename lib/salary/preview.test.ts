@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { allowance2, noAssumptions, p, settings, startEvent, ym } from "@/lib/engine/fixtures";
-import { buildMonthPay } from "@/lib/engine/payslip";
+import { payForMonth } from "@/lib/engine/projection";
 import { validateAllowance } from "./allowance";
 import { compareRows, firstPaidMonth, taxOnSlips } from "./preview";
 import { eventRows, salaryAt, type SalaryInput } from "./view";
@@ -32,7 +32,7 @@ describe("what an event adds", () => {
 describe("the before and after table", () => {
   it("adds up to take-home, with every deduction in it", () => {
     const salary = salaryAt(input, ym("2026-03"));
-    const pay = buildMonthPay(salary, input.settings, [], []);
+    const pay = payForMonth(input, ym("2026-03"), { includeExpected: true, withBonuses: false });
     const rows = compareRows(pay, pay, salary, salary);
     expect(rows.reduce((t, r) => t + r.after, 0)).toBe(pay.takeHome);
     expect(rows.map((r) => r.label)).toContain("Savings plan");

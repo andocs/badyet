@@ -374,7 +374,7 @@ export function PayslipBuilder({ input: given, thisMonth, paydays, funds, groups
               return ch ? (
                 <View key={k} style={s.between}>
                   <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12, flex: 1 }}>
-                    {CUT[k]} cutoff {ch.n}: taxable to date {peso(ch.ytdTaxable, hide)} · due to date {peso(ch.ytdTaxDue, hide)} · withheld before {peso(ch.priorWithheld, hide)}{ch.actual ? ' · corrected' : ''}
+                    {CUT[k]} cutoff {ch.n}: taxable to date {peso(ch.ytdTaxable, hide)} · due to date {peso(ch.ytdTaxDue, hide)} · withheld before {peso(ch.priorWithheld, hide)}{ch.actual ? ' · corrected' : ''}{ch.warning ? ` · ${ch.warning}` : ''}
                   </Text>
                   <Amount value={k === 'first' ? pay.taxFirst : pay.taxSecond} style={{ fontSize: 13 }} />
                 </View>

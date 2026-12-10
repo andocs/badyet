@@ -60,6 +60,8 @@ export interface ChainCutoff {
   priorWithheld: Money;
   /** Whether this cutoff's tax is a corrected or overridden amount, not the formula. */
   actual: boolean;
+  /** Set when the tax is negative (a refund after over-withholding): unverified, shown on the income-tax working. */
+  warning?: string;
 }
 
 export interface MonthPay {
@@ -277,12 +279,11 @@ export function buildMonthPay(
   const oneTimeFirst = yearlyTaxable("first");
   const oneTimeSecond = sum([yearlyTaxable("second"), ...salary.oneOffs.filter((o) => o.taxable).map((o) => o.amount)]);
   // The first cutoff is one semi-monthly pay, so it is taxed on the BIR semi-monthly table, not the annual one.
-  const regularFirstTax = regular ? regular.first : semiMonthlyIncomeTax(taxableFirst);
+  // The regular tax comes from the cumulative chain (lib/engine/chain). Without it the month is worked for its pay only, with no tax.
+  const regularFirstTax = regular ? regular.first : ZERO;
   // The second cutoff is cumulative: the month's taxable pay (both cutoffs) is put on the annual table, divided by 12, and the first
   // cutoff's regular tax taken off. So overtime on either cutoff is taxed at the rate the month's pay reaches, not at the 24x rate of one cutoff.
-  const monthTaxable = money(taxableFirst + taxableSecond);
-  const monthTax = monthTaxable <= 0 ? ZERO : divRound(taxBreakdown(rows, money(monthTaxable * 12)).annualTax, 12);
-  const cumulativeSecond = regular ? regular.second : monthTax > regularFirstTax ? sub(monthTax, regularFirstTax) : ZERO;
+  const cumulativeSecond = regular ? regular.second : ZERO;
   const taxFirst = (regularFirstTax + oneTimeIncomeTax(rows, regularTaxable, oneTimeFirst)) as Money;
   const taxSecond = (cumulativeSecond + oneTimeIncomeTax(rows, regularTaxable, oneTimeSecond)) as Money;
   const tax = (taxFirst + taxSecond) as Money;

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { allowance2, p, settings, startEvent, ym } from '@/lib/engine/fixtures';
 import { buildMonthPay, defaultTemplate } from '@/lib/engine/payslip';
-import { salaryAt } from '@/lib/salary/view';
+import { payForMonth } from '@/lib/engine/projection';
+import { salaryAt, type SalaryInput } from '@/lib/salary/view';
 import type { PayslipEdit } from '@/lib/engine/types';
 import { changedKeys, monthChanges, strandedEdits, type BuilderLayout } from './month-edits';
 
-const input = { events: [startEvent], allowances: [allowance2], assumptions: { on: false, assumedRaiseOn: false, assumedRaiseBp: 0, assumedRaiseMonth: 7, cipMultiplierNum: 100 }, settings, templates: [], bonusRules: [], bonusInstances: [] } as never;
-const pay = (month: string, edits: PayslipEdit[]) => buildMonthPay(salaryAt(input, ym(month)), { ...settings, monthEdits: edits }, []);
+const input = { events: [startEvent], allowances: [allowance2], assumptions: { on: false, assumedRaiseOn: false, assumedRaiseBp: 0, assumedRaiseMonth: 7, cipMultiplierNum: 100 }, settings, templates: [], bonusRules: [], bonusInstances: [] } as unknown as SalaryInput;
+const payInput = input as unknown as Parameters<typeof payForMonth>[0];
+const pay = (month: string, edits: PayslipEdit[]) => payForMonth({ ...payInput, settings: { ...settings, monthEdits: edits } }, ym(month), { includeExpected: true, withBonuses: false });
 const line = (m: ReturnType<typeof pay>, cutoff: 'first' | 'second', source: string) => m[cutoff].lines.find((l) => l.source === source)!;
 const edit = (source: string, amount: number | null, over: Partial<PayslipEdit> = {}): PayslipEdit => ({ month: ym('2027-03'), cutoff: 'second', source, label: source, amount: amount === null ? null : p(amount), ...over });
 
@@ -17,10 +19,11 @@ describe('this month only, on the payslip', () => {
     expect(line(m, 'second', 'income_tax')).toMatchObject({ amount: p(1_000), edited: true });
     expect(line(m, 'first', 'income_tax')).toEqual(line(plain, 'first', 'income_tax'));
     expect(m.second.takeHome).toBe(plain.second.takeHome + line(plain, 'second', 'income_tax').amount - p(1_000));
-    expect(pay('2027-04', [edit('income_tax', 1_000)])).toEqual(pay('2027-04', []));
+    // The year-to-date chain carries the March difference into April, so later payslips move (and the year's total does not).
+    expect(pay('2027-04', [edit('income_tax', 1_000)]).first.takeHome).not.toBe(pay('2027-04', []).first.takeHome);
   });
   it('wins over a tax amount set for every month, and null goes back to the calculated amount', () => {
-    const m = buildMonthPay(salaryAt(input, ym('2027-03')), { ...settings, taxOverrideSecond: p(9_000), monthEdits: [edit('income_tax', 500)] }, []);
+    const m = payForMonth({ ...payInput, settings: { ...settings, taxOverrideSecond: p(9_000), monthEdits: [edit('income_tax', 500)] } }, ym('2027-03'), { includeExpected: true, withBonuses: false });
     expect(line(m, 'second', 'income_tax').amount).toBe(p(500));
     const typed = { ...defaultTemplate('second'), effectiveMonth: ym('2027-01'), lines: defaultTemplate('second').lines.map((l) => (l.source === 'philhealth' ? { ...l, amountOverride: p(1) } : l)) };
     const back = buildMonthPay(salaryAt(input, ym('2027-03')), { ...settings, monthEdits: [edit('philhealth', null)] }, [], [typed]);
