@@ -11,7 +11,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-100
 - **Gate:** waiting
-- **Next action:** Owner approves docs/mockups/rev-100/all.html; then build.
+- **Next action:** Owner confirms shipping rev-100.
 - **User to-do now:** Run 20261231000900_payslip_taxable_lines.sql in Supabase (after 000800 and 000700 if not yet run). Check the year tax card against a real payslip. Check the 2027 holiday list; add Eid dates when proclaimed.
 
 ## 3. Execution log
@@ -58,6 +58,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 18:58 | rev-99 | Committed on rev/99-wizard-past-months; not pushed. | bba4b45
 - 2026-12-10 18:59 | rev-99 | Merged to main as PR #17 (), main deploy ; OTA published. Branch not deleted. | -
 - 2026-12-10 19:00 | rev-99 | Correction to the entry above: merged as PR #17 (c10ae92), main deploy success, OTA published (group 196dd441-990b-478b-a2aa-a7fb873d7e1a). | c10ae92
+- 2026-12-10 19:15 | rev-100 | Committed on rev/100-events-wizard-allowances; not pushed. | c59015d
 
 ## 4. Open questions
 
