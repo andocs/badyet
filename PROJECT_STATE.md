@@ -10,9 +10,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-97 Pay and tax
-- **Gate:** none
-- **Next action:** Build rev-97 on branch rev/97-payslips-tax (from rev/96-bonus-form).
-- **User to-do now:** Run supabase/migrations/20261231000700_bonus_taxable.sql in the Supabase SQL editor. Try rev-95 on the phone. Check the 2027 holiday list; add Eid dates when proclaimed.
+- **Gate:** waiting
+- **Next action:** Owner confirms shipping rev-96 and rev-97 together.
+- **User to-do now:** Run in Supabase SQL editor: 20261231000700_bonus_taxable.sql and 20261231000800_month_edits_all_lines.sql. Check the 2027 holiday list; add Eid dates when proclaimed.
 
 ## 3. Execution log
 
@@ -61,6 +61,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 14:05 | rev-96 | Committed on rev/96-bonus-form; not pushed. Migration bonus_taxable to be applied by owner. | 645c2fa
 - 2026-12-10 14:21 | rev-96 | Owner: ship rev-96 together with the remaining revisions. | 645c2fa
 - 2026-12-10 14:32 | rev-97 | Owner: one Edit payslip button replaces Other amount; reuse the payslip builder (no separate slip screen); nicer year card. Mockups redone. | -
+- 2026-12-10 14:50 | rev-97 | Committed on rev/97-payslips-tax (includes rev-96); not pushed. | 2f14476
 
 ## 4. Open questions
 
