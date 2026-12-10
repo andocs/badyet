@@ -15,6 +15,7 @@ import { Money } from "@/components/v13/money";
 import { loadCards } from "@/lib/cards/load";
 import { addAccount, editAccount, moveMoney, reconcileAccount, removeQr, uploadQr } from "./actions";
 import { HeroAmount } from "@/components/v13/hero-eye";
+import { V13Icon } from "@/components/v13/icons";
 
 export const metadata = { title: "Accounts · Bad(yet)" };
 
@@ -172,7 +173,10 @@ function Panel({ selected, qrUrl, accounts }: { selected: View; qrUrl: string | 
           <h2>{selected.name}</h2>
           <div className="v-xs v-muted">{kind}{selected.fund ? ` · linked to ${selected.fund} fund` : ""}</div>
         </div>
-        <FormDialog trigger="Edit account" triggerClassName="v-btn v-sm" title={`Edit ${selected.name}`} sub={kind} icon="✎" color={selected.color} action={editAccount} submitLabel="Save" done="Account saved.">
+        {card.owed ? (
+          <Link className="v-iconbtn v-s" href={`/accounts/${selected.id}`} aria-label="Billing periods" title="Billing periods"><V13Icon name="calendar" /></Link>
+        ) : null}
+        <FormDialog trigger={<><V13Icon name="edit" /><span className="v-sr">Edit account</span></>} triggerClassName="v-iconbtn v-s" title={`Edit ${selected.name}`} sub={kind} icon="✎" color={selected.color} action={editAccount} submitLabel="Save" done="Account saved.">
           <AccountFields colors={ACCOUNT_COLORS} account={{ id: selected.id, name: selected.name, kind: selected.kind, institution: selected.institution, last4: selected.last4, color: selected.color, figure: card.owed ? `${formatPesos(card.figure)} owed` : formatPesos(card.figure) }} />
         </FormDialog>
       </div>
@@ -196,8 +200,7 @@ function Panel({ selected, qrUrl, accounts }: { selected: View; qrUrl: string | 
       <div className="v-abtns">
         {card.owed ? (
           <>
-            {accounts.some((a) => a.kind !== "credit") ? <Link className="v-btn v-sm v-pri" href={`/accounts/${selected.id}?pay=1`}>Record a payment</Link> : null}
-            <Link className="v-btn v-sm" href={`/accounts/${selected.id}`}>Billing periods</Link>
+            {accounts.some((a) => a.kind !== "credit") ? <Link className="v-btn v-sm v-pri" href={`/accounts/${selected.id}?pay=1`}>Record payment</Link> : null}
             {reconcile("Reconcile", "v-btn v-sm")}
           </>
         ) : (

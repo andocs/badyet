@@ -8,7 +8,9 @@ import { money } from "@/lib/domain/money";
 import { todayManila } from "@/lib/plans/validate";
 import { createClient } from "@/lib/supabase/server";
 import { Billing } from "@/components/v13/accounts/billing";
+import { CardPayAmount } from "@/components/v13/accounts/card-pay";
 import { CardSettingsFields } from "@/components/v13/accounts/card-settings";
+import { shortDate } from "@/lib/now/format";
 import { FormDialog } from "@/components/v13/form-dialog";
 import { Money } from "@/components/v13/money";
 import { FormPick } from "@/components/v13/pick";
@@ -18,7 +20,7 @@ export const metadata = { title: "Card · Bad(yet)" };
 
 const COLORS = ["#2F5BD7", "#087A5A", "#B03030", "#7A3FB8", "#0F7A95", "#B83A86"];
 
-/** One credit card: what is owed, its statements and their payments. `?pay=1` opens Record a payment. */
+/** One credit card: what is owed, its statements and their payments. `?pay=1` opens Record payment. */
 export default async function CardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pay?: string }> }) {
   const supabase = await createClient();
   if (!supabase) return <p className="v-main">Supabase is not configured.</p>;
@@ -62,16 +64,13 @@ export default async function CardPage({ params, searchParams }: { params: Promi
   const actions = (
     <>
       {sources.length > 0 ? (
-        <FormDialog trigger="Record a payment" triggerClassName="v-btn v-pri" title="Record a payment" action={moveMoney} submitLabel="Record payment" defaultOpen={pay === "1"}>
+        <FormDialog trigger="Record payment" triggerClassName="v-btn v-pri" title="Record payment" action={moveMoney} submitLabel="Record payment" defaultOpen={pay === "1"}>
           <input type="hidden" name="to" value={card.id} />
           <div className="v-field">
             <span className="v-flab">From</span>
             <FormPick label="From" name="from" defaultValue={sources[0]!.id} options={sources.map((a) => ({ value: a.id, label: a.name }))} />
           </div>
-          <label className="v-field">
-            <span className="v-flab">Amount (₱)</span>
-            <input name="amount" inputMode="decimal" autoComplete="off" required />
-          </label>
+          <CardPayAmount due={last && last.remaining > 0 ? { amount: last.remaining, label: `Left on the ${shortDate(last.end)} statement` } : { amount: Math.max(0, card.owed), label: "Owed now" }} />
           <p className="v-xs v-muted" style={{ margin: 0 }}>Moves money to {card.name}. Counts as a transfer, not an expense.</p>
         </FormDialog>
       ) : null}

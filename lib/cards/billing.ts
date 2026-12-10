@@ -1,4 +1,5 @@
 import { isoDate, makeDate, addMonths, daysInMonth, monthOf, monthParts, parts, type IsoDate, type YearMonth } from "@/lib/domain/dates";
+import { activeHolidays, laterWorkingDay } from "@/lib/domain/holidays";
 import { manilaDate } from "@/lib/now/summary";
 
 /**
@@ -55,9 +56,11 @@ const nextDay = (d: IsoDate): IsoDate => isoDate(new Date(Date.parse(`${d}T00:00
 export const daysBetween = (from: IsoDate, to: IsoDate): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
 /** The first due day after a statement. */
-export function dueAfter(statement: IsoDate, dueDay: number): IsoDate {
+export function dueAfter(statement: IsoDate, dueDay: number, holidays: ReadonlySet<string> = activeHolidays()): IsoDate {
   const same = dayIn(monthOf(statement), dueDay);
-  return same > statement ? same : dayIn(addMonths(monthOf(statement), 1), dueDay);
+  const nominal = same > statement ? same : dayIn(addMonths(monthOf(statement), 1), dueDay);
+  // A due date on a weekend or holiday moves later, to the next working day.
+  return laterWorkingDay(nominal, holidays) as IsoDate;
 }
 
 /** The month whose statement day closes the period today is in. */
@@ -169,4 +172,14 @@ export function cardPeriods({ today, statementDay, dueDay, anchors, txns, owedNo
     out.push({ start, end, dueOn: dueDay === null ? null : dueAfter(end, dueDay), open: i === 0, spent: inside.spent, paid, statement, remaining: i === 0 ? owedNow : Math.max(0, statement - paid), payments, charges: cardCharges(txns, start, end) });
   }
   return out;
+}
+
+const PERIOD_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** The months the billing picker offers: the running one, and every earlier one that has a statement, a payment or a charge. */
+export function periodOptions(periods: readonly BillingPeriod[]): { value: string; label: string }[] {
+  return periods
+    .map((p, i) => ({ p, i }))
+    .filter(({ p, i }) => i === 0 || p.statement > 0 || p.payments.length > 0 || p.charges.count > 0)
+    .map(({ p, i }) => ({ value: p.end as string, label: `${PERIOD_MONTHS[Number(p.end.slice(5, 7)) - 1]} ${p.end.slice(0, 4)}${i === 0 ? " · running" : " statement"}` }));
 }

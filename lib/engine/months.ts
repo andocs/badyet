@@ -1,3 +1,4 @@
+import { activeHolidays } from "@/lib/domain/holidays";
 import {
   addMonths,
   isoDate,
@@ -20,8 +21,8 @@ export function monthRange(from: YearMonth, count: number): YearMonth[] {
  * Cutoff periods from paydays. Today's rule (kept): the first period starts the day after the first payday,
  * the second starts on the second payday itself (10th and 25th give 11 and 25).
  */
-export function cutoffSettingsFromPaydays(firstPayday: number, secondPayday: number): CutoffSettings {
-  return { firstStartDay: firstPayday + 1, secondStartDay: secondPayday };
+export function cutoffSettingsFromPaydays(firstPayday: number, secondPayday: number, holidays: ReadonlySet<string> = activeHolidays()): CutoffSettings {
+  return { firstStartDay: firstPayday + 1, secondStartDay: secondPayday, holidays };
 }
 
 export function monthCutoffs(month: YearMonth, settings: CutoffSettings): { first: Period; second: Period } {

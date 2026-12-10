@@ -13,7 +13,9 @@ import { loadLinkable } from '@/lib/lending/load';
 import type { Loan } from '@/lib/lending/model';
 import { loadNow } from '@/lib/now/load';
 import type { StackAccount } from '~/components/CardStack';
+import { PaydayCard } from '~/components/Payday';
 import { CardReminderSheet, LoanReminderSheet } from '~/components/ReminderSheet';
+import { Sheet } from '~/components/Sheet';
 import { loadReminderState, REMINDER_ICON, storeReminderState } from '~/components/Reminders';
 import { Card, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
@@ -24,7 +26,7 @@ import { useLoad } from '~/lib/useLoad';
 
 const CARD_COLORS = ['#2F5BD7', '#087A5A', '#B03030', '#7A3FB8', '#0F7A95', '#B83A86'];
 
-type Open = { kind: 'loan'; loan: Loan } | { kind: 'card'; reminder: CardReminder } | null;
+type Open = { kind: 'loan'; loan: Loan } | { kind: 'card'; reminder: CardReminder } | { kind: 'pay' } | null;
 
 export default function Reminders() {
   const c = useTheme();
@@ -74,7 +76,7 @@ export default function Reminders() {
     balanceText: peso(cardView(a.kind, a.balance).figure, hide),
   }));
   const goCard = (card: string, pay: '0' | '1') => router.navigate({ pathname: '/accounts', params: { card, pay, at: String(new Date().getTime()) } });
-  const empty = now.dueLoans.length === 0 && list.length === 0;
+  const empty = !now.payday && now.dueLoans.length === 0 && list.length === 0;
 
   const row = (key: string, icon: keyof typeof Ionicons.glyphMap, title: string, detail: string, pill: string, hot: boolean, unreadRow: boolean, onPress: () => void) => (
     <Pressable key={key} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${detail}. ${pill}`}>
@@ -107,6 +109,9 @@ export default function Reminders() {
         ) : null}
       </View>
       {empty ? <Notice>Nothing to remind you about.</Notice> : null}
+      {now.payday
+        ? row('payday', 'cash-outline', 'Pay arrived?', `${now.payday.cutoff === 'first' ? '1st' : '2nd'} cutoff · ${peso(now.payday.amount, hide)}`, 'To confirm', false, true, () => setOpen({ kind: 'pay' }))
+        : null}
       {now.dueLoans.map((loan) => {
         const badge = dueBadge(loan, today);
         return row(loan.id, 'return-up-back-outline', `${loan.borrower} owes you`, mask(promptDetail(loan)), badge.text, badge.late, true, () => setOpen({ kind: 'loan', loan }));
@@ -119,6 +124,19 @@ export default function Reminders() {
         }),
       )}
 
+      {open?.kind === 'pay' && now.payday ? (
+        <Sheet title="Pay arrived?" icon="cash-outline" onClose={() => setOpen(null)}>
+          <PaydayCard
+            payday={now.payday}
+            accounts={now.accounts}
+            onSaved={() => {
+              setOpen(null);
+              void reload();
+            }}
+            onNotYet={() => setOpen(null)}
+          />
+        </Sheet>
+      ) : null}
       {open?.kind === 'loan' ? (
         <LoanReminderSheet
           loan={open.loan}

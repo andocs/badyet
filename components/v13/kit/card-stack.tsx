@@ -19,7 +19,8 @@ export function CardStack({ accounts, value, onChange, label, noneLabel, name }:
   const box = useRef<HTMLDivElement>(null);
   const list: StackAccount[] = noneLabel ? [{ id: "", name: noneLabel, kind: "", color: "#4A5568", balanceText: "" }, ...accounts] : accounts;
   const on = Math.max(0, list.findIndex((a) => a.id === (value ?? "")));
-  const order = fan ? list.map((_, i) => i) : [on, ...list.map((_, i) => i).filter((i) => i !== on)];
+  // The chosen card is always on top, fanned out or stacked; the rest follow in their usual order.
+  const order = [on, ...list.map((_, i) => i).filter((i) => i !== on)];
 
   const pick = (i: number) => {
     if (!fan) return setFan(true);

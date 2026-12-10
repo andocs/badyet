@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { addMonths, makeDate, type IsoDate, type YearMonth } from "@/lib/domain/dates";
+import { addMonths, periodFor, type IsoDate, type YearMonth } from "@/lib/domain/dates";
 import { money, type Money } from "@/lib/domain/money";
 import { cutoffSettingsFromPaydays } from "@/lib/engine/months";
 import type { BudgetLine, PayCutoff } from "@/lib/engine/types";
@@ -129,7 +129,7 @@ export async function loadReimbursements(
   input: { lines: readonly BudgetLine[]; plans: readonly PlanSpan[]; month: YearMonth; current: PayCutoff; paydays: { first: number; second: number } },
 ): Promise<ReimbursementStatus[]> {
   if (!input.lines.some((l) => l.reimburse && l.reimburse.amount > 0)) return [];
-  const start: IsoDate = makeDate(input.month, cutoffSettingsFromPaydays(input.paydays.first, input.paydays.second).firstStartDay);
+  const start: IsoDate = periodFor(input.month, 1, cutoffSettingsFromPaydays(input.paydays.first, input.paydays.second)).start;
   const [incomes, marks] = await Promise.all([
     supabase.from("transactions").select("id, amount").eq("kind", "income").eq("status", "confirmed").gte("occurred_at", `${start}T00:00:00+08:00`).order("occurred_at"),
     // A database without the marks update has none.

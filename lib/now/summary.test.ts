@@ -46,9 +46,9 @@ const base = (today: string) => ({
 describe("cutoff of today", () => {
   it("uses the paydays the way the app does (11 to 24, then 25 to the 10th)", () => {
     const a = currentCutoff(isoDate("2027-03-17"), { first: 10, second: 25 });
-    expect([a.period.start, a.period.end, a.cutoff, a.budgetMonth]).toEqual(["2027-03-11", "2027-03-24", "first", "2027-03"]);
+    expect([a.period.start, a.period.end, a.cutoff, a.budgetMonth]).toEqual(["2027-03-11", "2027-03-23", "first", "2027-03"]);
     const b = currentCutoff(isoDate("2027-04-05"), { first: 10, second: 25 });
-    expect([b.period.start, b.period.end, b.cutoff, b.budgetMonth]).toEqual(["2027-03-25", "2027-04-10", "second", "2027-03"]);
+    expect([b.period.start, b.period.end, b.cutoff, b.budgetMonth]).toEqual(["2027-03-24", "2027-04-08", "second", "2027-03"]);
   });
   it("reads a Manila date from a timestamp", () => {
     expect(manilaDate("2027-03-16T20:00:00Z")).toBe("2027-03-17");
@@ -60,32 +60,32 @@ describe("Now view", () => {
   const v = buildNowView(base("2027-03-17"));
 
   it("works out safe to spend from the daily lines, confirmed spend and days left", () => {
-    expect([v.daysTotal, v.dayNumber, v.daysLeft]).toEqual([14, 7, 8]);
+    expect([v.daysTotal, v.dayNumber, v.daysLeft]).toEqual([13, 7, 7]);
     expect(v.pool).toBe(p(9_800));
     expect(v.spent).toBe(p(2_500)); // pending and ignored rows do not count
     expect(v.left).toBe(p(7_300));
-    expect(v.perDay).toBe(p(912.5)); // 7,300 over 8 days
+    expect(v.perDay).toBe(p(1_042.86)); // 7,300 over 7 days
     expect(v.today).toBe(v.perDay); // Wednesday is not a usual office day
-    expect(v.nextPayday).toBe("2027-03-25");
+    expect(v.nextPayday).toBe("2027-03-24"); // the 25th is a holiday
   });
 
   it("adds the office-day amount on a usual office day and shows the next one", () => {
-    expect(v.nextOffice).toEqual({ date: "2027-03-22", amount: p(1_212.5) });
+    expect(v.nextOffice).toEqual({ date: "2027-03-22", amount: p(1_342.86) });
     const monday = buildNowView(base("2027-03-15"));
     expect(monday.isUsualOfficeDay).toBe(true);
     expect(monday.today).toBe(monday.perDay + p(300));
   });
 
   it("compares spend with the plan pace and gives a cumulative runway", () => {
-    expect(v.pace).toBe(p(4_900)); // 9,800 x 7 / 14
-    expect(v.overPace).toBe(p(-2_400));
+    expect(v.pace).toBe(p(5_276.92)); // 9,800 x 7 / 13
+    expect(v.overPace).toBe(p(-2_776.92));
     expect(v.cumulative).toEqual([0, 0, p(1_400), p(1_400), p(1_400), p(1_400), p(2_100), p(2_500)]);
   });
 
   it("makes an envelope per category that has a plan this cutoff and is not a savings category", () => {
     expect(v.envelopes.map((e) => e.name)).toEqual(["Food", "Commute", "Wants"]); // Rent is second cutoff; Stash feeds savings; Wants is the money left after every line
     const food = v.envelopes[0]!;
-    expect(food).toMatchObject({ plan: p(7_000), spent: p(2_100), left: p(4_900), pace: p(3_500), overPace: p(-1_400) });
+    expect(food).toMatchObject({ plan: p(7_000), spent: p(2_100), left: p(4_900), pace: p(3_769.23), overPace: p(-1_669.23) });
     expect(food.txns.map((t) => t.id)).toEqual(["d", "b", "a"]); // newest first, ignored left out, pending shown
     expect(v.envelopes[1]!.color).toBe("#123456");
   });
@@ -130,8 +130,8 @@ describe("Now view", () => {
 
   it("handles a second cutoff that runs into the next month", () => {
     const s = buildNowView({ ...base("2027-03-30"), txns: [] });
-    expect([s.period.start, s.period.end, s.cutoff, s.daysTotal]).toEqual(["2027-03-25", "2027-04-10", "second", 17]);
-    expect(s.nextPayday).toBe("2027-04-10");
+    expect([s.period.start, s.period.end, s.cutoff, s.daysTotal]).toEqual(["2027-03-24", "2027-04-08", "second", 16]);
+    expect(s.nextPayday).toBe("2027-04-08");
     expect(s.bills.map((b) => b.name)).toEqual(["rent", "stashline"]);
     expect(s.spent).toBe(0);
   });

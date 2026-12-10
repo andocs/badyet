@@ -29,6 +29,9 @@ const SHEETS = [
   ["lend-money", "/plan/lending", "+ Lend money"], ["confirm-delete-plan", "/plan/budget", ["Choose budget", "Delete Japan trip"]], ["confirm-delete-line", "/plan/budget", ["Edit Groceries", "Delete"]], ["dropdown-open", "/plan/funds", ["+ New fund", "Linked account"]],
   ["amount-invalid", "/plan/budget", ["Edit Groceries", "1st cutoff", "type:x"]], ["date-picker", "/plan/lending", ["+ Lend money", "Lent on: 9 Dec 2026. Change"]], ["loan", "/plan/installments", "Car"], ["new-fund", "/plan/funds", "+ New fund"],
   ["forecast-years", "/plan/forecast", "Year by year"], ["new-rule", "/rules", "+ New rule"], ["paydays", "/settings", "10th and 25th"], ["bonus-edit", "/plan/bonuses", "Edit"],
+  ["card-pay", "/accounts", ["Night card", "Record payment"]],
+  ["holidays", "/settings", "Holidays"],
+  ["night-card", "/accounts", "Night card"], ["line-dropdown", "/plan/budget", ["Groceries", "Category"]], ["dest-add", "/plan/bonuses", "+ Destination"],
   ["transfer", "/accounts", "Transfer"], ["month-picker", "/plan/budget", "November 2026"], ["payslip-tab", "/plan/salary", "Payslip builder"], ["payslip-tax", "/plan/salary", ["Payslip builder", "Change Income tax"]], ["payslip-add-line", "/plan/salary", ["Payslip builder", "+ Add a line"]],
   ["savings-plan-edit", "/plan/salary", ["Payslip builder", "Edit"]], ["inbox-item-sheet", "/inbox", "Change Coffee shop"], ["inbox-filter", "/inbox", ["All", "Filter"]], ["fund-edit", "/plan/funds", "Emergency"], ["bonus-line", "/plan/bonuses", "13th month"], ["raise-wizard", "/plan/salary", "+ Raise"], ["rule-new", "/rules", "+ Rule"], ["reminder-list", "/reminders", "Ben"],
 ];

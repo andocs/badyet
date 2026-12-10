@@ -19,7 +19,7 @@ export function useAct() {
 const ord = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
 
 /** Paydays. The office-day amount is worked out from the RTO lines on Budget, so it is not set here. */
-export function PaydaysCard({ first, second }: { first: number; second: number }) {
+export function PaydaysCard({ first, second, nextNote }: { first: number; second: number; /** When the next pay lands, and why if it moved. */ nextNote?: string }) {
   const [a, setA] = useState(first);
   const [b, setB] = useState(second);
   const p = useAct();
@@ -30,7 +30,8 @@ export function PaydaysCard({ first, second }: { first: number; second: number }
         <div className="v-field"><span className="v-flab">First payday</span><DayOfMonth label="First payday" value={a} min={1} max={27} onChange={setA} /></div>
         <div className="v-field"><span className="v-flab">Second payday</span><DayOfMonth label="Second payday" value={b} min={2} max={28} onChange={setB} /></div>
       </div>
-      <p className="v-xs v-muted" style={{ margin: 0 }}>Cutoffs run payday to payday: paid the {ord(a)} covers the {ord(a + 1)}–{ord(b - 1)}; paid the {ord(b)} covers the {ord(b)}–{ord(a)} of next month.</p>
+      <p className="v-xs v-muted" style={{ margin: 0 }}>Cutoffs run payday to payday: paid the {ord(a)} covers the {ord(a + 1)}–{ord(b - 1)}; paid the {ord(b)} covers the {ord(b)}–{ord(a)} of next month. A payday on a weekend or holiday is paid the working day before, and the cutoff moves with it.</p>
+      {nextNote ? <div className="v-note">{nextNote}</div> : null}
       <div className="v-row v-wrap"><button type="button" className="v-btn v-sm v-pri" disabled={p.busy} aria-busy={p.busy} onClick={() => p.act(() => savePaydays({ first: a, second: b }), "Paydays saved.")}>Save paydays</button></div>
     </section>
   );

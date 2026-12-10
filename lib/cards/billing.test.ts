@@ -23,7 +23,7 @@ describe("billing periods", () => {
   const periods = cardPeriods({ ...base, txns, owedNow: 350_000 });
 
   it("runs from the day after one statement to the next", () => {
-    expect(periods[0]).toMatchObject({ start: "2026-11-21", end: "2026-12-20", dueOn: "2027-01-10", open: true });
+    expect(periods[0]).toMatchObject({ start: "2026-11-21", end: "2026-12-20", dueOn: "2027-01-11", open: true });
     expect(periods[1]).toMatchObject({ start: "2026-10-21", end: "2026-11-20", dueOn: "2026-12-10", open: false });
   });
   it("shows what the running period was charged, less refunds, and what was paid in it", () => {
@@ -39,7 +39,7 @@ describe("billing periods", () => {
   it("clamps a statement day to short months and finds the due day after it", () => {
     const feb = cardPeriods({ today: isoDate("2027-02-10"), statementDay: 31, dueDay: null, anchors: [], txns: [], owedNow: 0 });
     expect(feb[0]).toMatchObject({ start: "2027-02-01", end: "2027-02-28", dueOn: null });
-    expect(dueAfter(isoDate("2026-12-05"), 25)).toBe("2026-12-25");
+    expect(dueAfter(isoDate("2026-12-05"), 25)).toBe("2026-12-28");
   });
 });
 
@@ -74,7 +74,7 @@ describe("payments and charges", () => {
     expect(charges).toEqual({ count: 5, slices: [{ name: "A", amount: 400 }, { name: "B", amount: 400 }, { name: "C", amount: 300 }, { name: "Other", amount: 300 }] });
   });
   it("works out the days to pay for the cycle strip", () => {
-    expect(cycleInfo(isoDate("2026-12-08"), 20, 10)).toEqual({ toPay: 21, longest: 51 });
+    expect(cycleInfo(isoDate("2026-12-08"), 20, 10)).toEqual({ toPay: 22, longest: 52 });
     expect([1, 2, 3, 11, 22, 31].map(ordinal)).toEqual(["1st", "2nd", "3rd", "11th", "22nd", "31st"]);
   });
 });

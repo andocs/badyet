@@ -6,6 +6,7 @@ import type { FormState } from "@/lib/form-state";
 import { validateSource, type SourceInput } from "@/lib/capture/validate";
 import { MAX_PATTERNS, validatePattern, type PatternInput } from "@/lib/capture/patterns";
 import { validatePaydays } from "@/lib/setup/input";
+import { saveHoliday } from "@/lib/holidays/store";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const refresh = () => {
@@ -18,6 +19,17 @@ async function saveSettingsRow(supabase: Awaited<ReturnType<typeof requireAuthed
   const existing = await supabase.from("user_settings").select("user_id").maybeSingle();
   const { error } = existing.data ? await supabase.from("user_settings").update(stamped).eq("user_id", existing.data.user_id) : await supabase.from("user_settings").insert(stamped);
   return !error;
+}
+
+/** Add a holiday, count a built-in one as a working day, or take your change back. */
+export async function saveHolidayAction(input: { date: string; action: "add" | "off" | "reset"; name?: string }): Promise<FormState> {
+  const supabase = await requireAuthed();
+  const r = await saveHoliday(supabase, input);
+  if ("error" in r) return { error: r.error };
+  refresh();
+  revalidatePath("/pay-checklist");
+  revalidatePath("/accounts");
+  return { ok: true };
 }
 
 export async function savePaydays(input: { first: number; second: number }): Promise<FormState> {

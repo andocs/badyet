@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-90 built on branch, waiting for approval to publish
+- **Active slice / milestone:** rev-94 built, not committed
 - **Gate:** waiting
-- **Next action:** Owner approves commit and push of rev-91 (after rev-90 publish approval); then check the Vercel preview.
-- **User to-do now:** Decide: merge rev-90 first or ship rev-90 and rev-91 together.
+- **Next action:** Owner reviews the rev-94 changes, then commit, push and OTA on request.
+- **User to-do now:** Check the 2027 holiday list against the Official Gazette; add Eid dates in Settings when proclaimed.
 
 ## 3. Execution log
 
@@ -57,6 +57,17 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-09 19:43 | rev-91 | Web payslip mockup approved by owner with tweaks (applied): red close icon in modal and panel, padding on other-deductions rows, pill and amount vertically centred. Web code build for the payslip changes is next. | -
 - 2026-12-09 19:57 | rev-91 | Web payslip builder built (components/v13/salary + app/v13.css): hero, Revert + Save menu, plain tappable rows with line modal, savings plan Edit, other deductions list with side panel. tsc, eslint, 864 tests pass; screenshots on made-up data copied into docs/ui/inventory/screens. | -
 - 2026-12-09 20:13 | rev-91 | Emulator check (cover screen, made-up data): fixed Add card stack overlap, Budget header wrap (view switch now on its own row), Forecast chart toggle overflow. Budget hero still wraps to two lines on the cover width. Settings keeps its Hide amounts button as in the prototype. | -
+- 2026-12-09 20:44 | rev-91 | Committed 6127125 on rev/91-phone-web-parity (includes rev-90 history) and pushed; Vercel preview deployed successfully; OTA published to the preview channel (runtime 1.1.0, update group 0fe2e63c-6e80-44de-b7e3-039cba7ca26e). .claude/ orchestrator files left uncommitted. | -
+- 2026-12-10 01:32 | rev-92 | Polish round after the manual merge (uncommitted, branch rev/92-phone-web-polish): dropdowns float above sheets, header eye removed, Now pills and checklist link removed, Quick add uses the card stack, selected account on top in pickers (phone and web), credit card details condensed with a larger centred donut, web-style tabs on Salary/Debts/Savings, full-screen raise wizard, Bonuses year stepper and web destinations, web Lending in the mobile layout, web savings plan tile spacing. tsc, lint, mobile 206 and web 864 tests pass; emulator captures viewed. | -
+- 2026-12-10 01:35 | rev-92 | Committed 116e33f on rev/92-phone-web-polish, pushed; OTA published to preview (update group a24a95bf-6d28-49f8-aef1-c19b163670c7, runtime 1.1.0). | -
+- 2026-12-10 08:27 | rev-93 | Paydays and card due dates move earlier off weekends and PH holidays (built-in 2026-2027 list from Proclamations 1006 and 1427); cutoffs follow the shifted pay; pay prompt starts on payday itself and is in phone Reminders and bell. Web 869 and phone 206 tests pass, emulator checked. Uncommitted. | -
+- 2026-12-10 08:31 | rev-93 | Owner: card due dates move LATER (paydays stay earlier). Applied; committing, pushing and publishing OTA on branch rev/92-phone-web-polish. | -
+- 2026-12-10 08:33 | rev-93 | Pushed d813f35, OTA published (group ad24ef43-88a1-487f-9f2b-5819bfb28104, runtime 1.1.0), Vercel preview OK. | -
+- 2026-12-10 08:37 | rev-93 | Holiday editor mockup ready for approval: docs/mockups/holidays/index.html (web Settings card, phone Settings row and sheets). | -
+- 2026-12-10 08:47 | rev-93 | Holiday editor built on web and phone (uncommitted). tsc and lint clean, web 871 and phone 206 tests pass; screens checked on sample data. Saving untested until the migration is applied. | -
+- 2026-12-10 08:51 | rev-93 | Owner applied the holiday_changes migration. Committing, pushing, publishing OTA. | -
+- 2026-12-10 08:52 | rev-93 | Pushed 3a45929; OTA published (group 285c88fc-2ae7-44a6-9142-ecca64470137, runtime 1.1.0); Vercel preview OK. Not merged to main. | -
+- 2026-12-10 10:26 | rev-94 | UI changes (uncommitted): pay card off phone Now (green reminder only), Record payment with Pay in full or partial, web account panel icon buttons, bigger web donut, billing period picker with months that have data, holidays five per page, new phone reconcile icon. Web 872 and phone 206 tests pass; screens checked on sample data. | -
 
 ## 4. Open questions
 
@@ -213,7 +224,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 
 | # | Slice | Depends on | Run | Status | Branch |
 |---|---|---|---|---|---|
-| rev-91 | Phone follows the web, screen by screen | rev-90 | phone emulator, made-up data | awaiting gate | rev/91-phone-web-parity |
+| rev-91 | Phone follows the web, screen by screen | rev-90 | phone emulator, made-up data | pushed, OTA published | rev/91-phone-web-parity |
 
 
 Approved scope 2026-12-08 (web + phone; reminders in-app only, no phone notifications)
@@ -794,3 +805,7 @@ _None yet._
 | Reminders | rev-91 | docs/mockups/phone-rev91/index.html | mobile/src/app/reminders.tsx | answer sheet | - |
 | Payslip builder (phone) | rev-91 | docs/mockups/phone-rev91/index.html | mobile/src/components/PayslipBuilder.tsx | month picker, line sheets | - |
 | Payslip builder (web) | rev-91 | docs/mockups/web-payslip/index.html | components/v13/salary/payslip-builder.tsx | hero, save menu, line modal, side panel | - |
+
+## Resolved questions
+
+- Q31: Which PH holidays apply: regular and special non-working both assumed -> Built-in PH list (regular and special non-working) plus the owner's editable list (2026-12-10)

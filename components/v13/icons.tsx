@@ -16,6 +16,7 @@ const PATHS = {
   x: <path d="M6 6l12 12M18 6 6 18" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4z" />,
   trash: <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M8 3v4M16 3v4M3 10h18" /></>,
   chev: <path d="m9 6 6 6-6 6" />,
 } as const;
 

@@ -1,8 +1,10 @@
-import { addMonths, makeDate, monthOf, periodOf, type IsoDate, type Period } from "@/lib/domain/dates";
+import { monthOf, nextPayday as paydayAfter, periodOf, type IsoDate, type Period } from "@/lib/domain/dates";
 import { atLeastZero, sub, sum, ZERO, type Money } from "@/lib/domain/money";
 import { dailySafeToSpend, type BudgetMonth } from "@/lib/engine/budget";
 import { cutoffSettingsFromPaydays, datesIn, isoWeekday } from "@/lib/engine/months";
 import type { BudgetLine, PayCutoff } from "@/lib/engine/types";
+
+const shiftDay = (date: IsoDate, days: number): IsoDate => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10) as IsoDate;
 
 export interface NowLine extends BudgetLine {
   categoryId: string;
@@ -137,7 +139,8 @@ export function buildNowView(input: NowInput): NowView {
   const daysTotal = days.length;
   const dayNumber = Math.min(daysTotal, Math.max(1, daysBetween(period.start, today) + 1));
   const daysLeft = daysTotal - dayNumber + 1;
-  const nextPayday = period.which === 1 ? makeDate(monthOf(period.start), input.paydays.second) : makeDate(addMonths(monthOf(period.start), 1), input.paydays.first);
+  // The first payday after this cutoff began, already moved off weekends and holidays.
+  const nextPayday = paydayAfter(shiftDay(period.start, 1), cutoffSettingsFromPaydays(input.paydays.first, input.paydays.second)).date;
 
   const lineById = new Map(input.lines.map((l) => [l.id, l]));
   const catById = new Map(input.categories.map((c) => [c.id, c]));

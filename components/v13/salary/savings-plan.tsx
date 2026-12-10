@@ -82,10 +82,10 @@ export function SavingsPlanCard({ plan, funds, base }: { plan: { bp: number; amo
             <button type="button" className="v-btn v-sm v-pri" style={{ flex: "none" }} onClick={() => setEditing(true)}><V13Icon name="edit" /> Edit</button>
           </div>
           <div className="v-kv4">
-            <div><span className="v-kvl">Plan</span>{saved.mode === "percent" ? `${MODE_NAME.percent} · ${saved.percent}%` : MODE_NAME[saved.mode]}</div>
-            <div><span className="v-kvl">Each cutoff</span>{savedPerCutoff !== null ? <Money value={savedPerCutoff} /> : "None"}</div>
-            <div><span className="v-kvl">A month</span>{savedPerCutoff !== null ? <Money value={money(savedPerCutoff * 2)} /> : "None"}</div>
-            <div><span className="v-kvl">Counts as saved into</span>{saved.mode === "off" ? "None" : fundName(saved.fundId) ?? "No fund"}</div>
+            <div><span className="v-kvk">Plan</span>{saved.mode === "percent" ? `${saved.percent}% of basic` : MODE_NAME[saved.mode]}</div>
+            <div><span className="v-kvk">Each cutoff</span>{savedPerCutoff !== null ? <Money value={savedPerCutoff} /> : "None"}</div>
+            <div><span className="v-kvk">A month</span>{savedPerCutoff !== null ? <Money value={money(savedPerCutoff * 2)} /> : "None"}</div>
+            <div><span className="v-kvk">Counts as saved into</span>{saved.mode === "off" ? "None" : fundName(saved.fundId) ?? "No fund"}</div>
           </div>
         </>
       ) : (

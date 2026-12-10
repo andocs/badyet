@@ -10,10 +10,12 @@ import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
 
 /** "Has the pay arrived?": records this cutoff's take-home as income on the account it went into (remembered for next time). */
-export function PaydayCard({ payday, accounts, onSaved }: {
+export function PaydayCard({ payday, accounts, onSaved, onNotYet }: {
   payday: { amount: Money; cutoff: 'first' | 'second'; bonuses: string[]; accountId: string | null };
   accounts: { id: string; name: string; kind: string }[];
   onSaved: () => void;
+  /** In the Reminders sheet, "Not yet" closes the sheet; on Now it hides the card. */
+  onNotYet?: () => void;
 }) {
   const c = useTheme();
   const { hide } = useHide();
@@ -56,7 +58,7 @@ export function PaydayCard({ payday, accounts, onSaved }: {
         <Pressable onPress={() => void save()} disabled={busy} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
           <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>{busy ? 'Saving…' : 'Yes, add it'}</Text>
         </Pressable>
-        <Pressable onPress={() => setHidden(true)} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.soft }}>
+        <Pressable onPress={onNotYet ?? (() => setHidden(true))} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.soft }}>
           <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Not yet</Text>
         </Pressable>
       </View>

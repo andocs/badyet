@@ -7,6 +7,7 @@ import { CardStack, type StackAccount } from '~/components/CardStack';
 import { Chip } from '~/components/ui';
 import { useConfirm } from '~/components/Confirm';
 import { SaveDeleteRow } from '~/components/SaveDeleteRow';
+import { SlideSwitch } from '~/components/SlideSwitch';
 import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
 import type { AccountCard } from '~/lib/accounts';
 import { addAccount, archiveAccount, editAccount, moveMoney, reconcileAccount } from '~/lib/accountsWrite';
@@ -59,12 +60,15 @@ export function ReconcileSheet({ a, onClose, onSaved }: { a: AccountCard; onClos
 }
 
 /** `to` is set when recording a card payment: the card is the target and the money comes from one of your other accounts. */
-export function MoveSheet({ accounts, from, to, onClose, onSaved }: { accounts: AccountCard[]; from: AccountCard; to?: string; onClose: () => void; onSaved: Saved }) {
+export function MoveSheet({ accounts, from, to, due, onClose, onSaved }: { accounts: AccountCard[]; from: AccountCard; to?: string; /** Paying a card: what "Pay in full" pays (centavos) and what that figure is. */ due?: { amount: number; label: string }; onClose: () => void; onSaved: Saved }) {
   const c = useTheme();
   const { hide } = useHide();
   const [fromId, setFromId] = useState(to ? (accounts.find((x) => x.id !== to && x.kind !== 'credit')?.id ?? '') : from.id);
   const [toId, setToId] = useState<string | null>(to ?? null);
-  const [amount, setAmount] = useState('');
+  // Paying a card starts on "Pay in full" when there is something to pay.
+  const [mode, setMode] = useState<'full' | 'part'>(to && due && due.amount > 0 ? 'full' : 'part');
+  const [typed, setAmount] = useState('');
+  const amount = mode === 'full' && due ? (due.amount / 100).toFixed(2) : typed;
   const { problem, busy, run } = useSave(onSaved);
   const stack = (x: AccountCard): StackAccount => ({
     id: x.id,
@@ -81,19 +85,28 @@ export function MoveSheet({ accounts, from, to, onClose, onSaved }: { accounts: 
     return x.kind === 'credit' ? peso(creditOwed(balance), hide) : peso(balance, hide);
   };
   return (
-    <Sheet title={to ? 'Record a payment' : 'Move money'} icon="swap-horizontal-outline" subtitle={to ? 'Pay the card from another account.' : 'Move money between your accounts.'} onClose={onClose}>
+    <Sheet title={to ? 'Record payment' : 'Move money'} icon="swap-horizontal-outline" subtitle={to ? 'Pay the card from another account.' : 'Move money between your accounts.'} onClose={onClose}>
       <CardStack label="From" value={fromId} onChange={setFromId} accounts={accounts.map(stack)} />
       <CardStack label="To" noneLabel="Pick an account" value={target?.id ?? null} onChange={(v) => setToId(v || null)} accounts={accounts.filter((x) => x.id !== fromId).map(stack)} />
-      <Field label="Amount (₱)">
-        <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
-      </Field>
+      {to && due && due.amount > 0 ? (
+        <SlideSwitch label="How much" value={mode} options={[{ value: 'full', label: 'Pay in full' }, { value: 'part', label: 'Pay partial' }]} onChange={(v) => setMode(v as 'full' | 'part')} />
+      ) : null}
+      {mode === 'full' && due ? (
+        <View style={[s.calc, { backgroundColor: c.soft }]}>
+          <Row left={due.label} right={peso(money(due.amount), hide)} bold />
+        </View>
+      ) : (
+        <Field label="Amount (₱)">
+          <Input value={typed} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
+        </Field>
+      )}
       {centavos !== null && centavos > 0 && source && target ? (
         <View style={[s.calc, { backgroundColor: c.soft }]}>
           <Row left={`${source.name}${source.kind === 'credit' ? ' owed' : ''} after`} right={after(source, -centavos)} />
           <Row left={`${target.name}${target.kind === 'credit' ? ' owed' : ''} after`} right={after(target, centavos)} bold />
         </View>
       ) : null}
-      <SheetActions onClose={onClose} onSave={() => run(() => moveMoney(supabase, { from: fromId, to: target?.id ?? '', amount }), `Moved ${centavos === null ? 'the money' : peso(money(centavos), hide)} to ${target?.name ?? 'the other account'}.`)} busy={busy} saveLabel="Move money" problem={problem} />
+      <SheetActions onClose={onClose} onSave={() => run(() => moveMoney(supabase, { from: fromId, to: target?.id ?? '', amount }), `Moved ${centavos === null ? 'the money' : peso(money(centavos), hide)} to ${target?.name ?? 'the other account'}.`)} busy={busy} saveLabel={to ? 'Record payment' : 'Move money'} problem={problem} />
     </Sheet>
   );
 }
@@ -226,7 +239,7 @@ function Row({ left, right, bold }: { left: string; right: string; bold?: boolea
   const c = useTheme();
   return (
     <View style={s.row}>
-      <Text style={{ color: bold ? c.ink : c.muted, fontFamily: bold ? fonts.bodyBold : fonts.body, fontSize: 14 }}>{left}</Text>
+      <Text style={{ flex: 1, color: bold ? c.ink : c.muted, fontFamily: bold ? fonts.bodyBold : fonts.body, fontSize: 14 }}>{left}</Text>
       <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 14 }}>{right}</Text>
     </View>
   );

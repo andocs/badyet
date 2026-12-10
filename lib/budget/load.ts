@@ -1,3 +1,4 @@
+import { applyHolidayChanges } from "@/lib/holidays/store";
 import { loadReimbursements, type ReimbursementStatus } from "./reimburse";
 import { loadLending } from "@/lib/lending/load";
 import { draws, type Draw } from "@/lib/lending/model";
@@ -65,7 +66,7 @@ export async function loadBudget(supabase: SupabaseClient): Promise<BudgetData> 
   const today = isoDate(todayManila());
   // Only the settings have to come first (they give the cutoff's dates); everything else is asked for at once.
   const salaryLoad = loadSalary(supabase);
-  const { data: s } = await supabase.from("user_settings").select("first_payday_day, second_payday_day, office_days, rto_amount").maybeSingle();
+  const [{ data: s }] = await Promise.all([supabase.from("user_settings").select("first_payday_day, second_payday_day, office_days, rto_amount").maybeSingle(), applyHolidayChanges(supabase)]);
   const settings = (s as { first_payday_day: number; second_payday_day: number; office_days: number[]; rto_amount: number } | null) ?? { first_payday_day: 10, second_payday_day: 25, office_days: [1, 2], rto_amount: 0 };
   const paydays = { first: settings.first_payday_day, second: settings.second_payday_day };
   const { period, budgetMonth } = currentCutoff(today, paydays);

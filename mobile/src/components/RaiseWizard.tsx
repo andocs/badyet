@@ -156,7 +156,37 @@ export function RaiseWizard({
   const canNext = step === 1 ? numbersOk : true;
 
   return (
-    <Sheet title="Raise or promotion" icon="cash-outline" subtitle="Add a raise, allowance or one-off to your pay." onClose={onClose}>
+    <Sheet
+      full
+      title="Raise or promotion"
+      icon="cash-outline"
+      subtitle="Add a raise, allowance or one-off to your pay."
+      onClose={onClose}
+      footer={
+        <View style={{ gap: 10 }}>
+        {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
+        <View style={s.two}>
+          <Pressable onPress={step === 0 ? onClose : () => setStep(step - 1)} accessibilityRole="button" style={[s.btn, { flex: 1, backgroundColor: c.soft }]}>
+            <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{step === 0 ? 'Cancel' : 'Back'}</Text>
+          </Pressable>
+          {step === 2 ? (
+            <Pressable onPress={() => { setAllocs([]); setStep(3); }} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft }]}>
+              <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Skip</Text>
+            </Pressable>
+          ) : null}
+          {step < 4 ? (
+            <Pressable onPress={() => setStep(step + 1)} disabled={!canNext} accessibilityRole="button" style={[s.btn, { flex: 1, backgroundColor: c.accent, opacity: canNext ? 1 : 0.5 }]}>
+              <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>Next</Text>
+            </Pressable>
+          ) : (
+            <Pressable onPress={save} disabled={busy || !numbersOk || overPlaced} accessibilityRole="button" style={[s.btn, { flex: 1, backgroundColor: c.accent, opacity: busy || !numbersOk || overPlaced ? 0.5 : 1 }]}>
+              <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>{busy ? 'Saving…' : 'Save event'}</Text>
+            </Pressable>
+          )}
+        </View>
+        </View>
+      }
+    >
       <View style={s.steps}>
         {STEPS.map((x, i) => (
           <View key={x} style={[s.stepBar, { backgroundColor: i <= step ? c.accent : c.line }]} />
@@ -169,7 +199,7 @@ export function RaiseWizard({
       {step === 0 ? (
         <>
           <Field label="What changed at work?">
-            <SlideSwitch label="What changed at work?" options={KINDS.map(([value, l]) => ({ value, label: l }))} value={kind} onChange={(v) => { setKind(v as RaiseKind); if (v !== 'allowance' && month <= thisMonth) setMonth(addMonths(thisMonth, 1)); }} />
+            <Dropdown<string> showLabel={false} label="What changed at work?" options={KINDS.map(([value, l]) => ({ value, label: l }))} value={kind} onChange={(v) => { setKind(v as RaiseKind); if (v !== 'allowance' && month <= thisMonth) setMonth(addMonths(thisMonth, 1)); }} />
           </Field>
           <Field label="How sure is it?">
             <SlideSwitch label="How sure is it?" options={[{ value: 'confirmed', label: 'It has happened' }, { value: 'expected', label: 'I am expecting it' }]} value={status} onChange={(v) => setStatus(v as 'confirmed' | 'expected')} />
@@ -325,26 +355,6 @@ export function RaiseWizard({
         </View>
       ) : null}
 
-      {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>{problem}</Text> : null}
-      <View style={s.two}>
-        <Pressable onPress={step === 0 ? onClose : () => setStep(step - 1)} accessibilityRole="button" style={[s.btn, { flex: 1, backgroundColor: c.soft }]}>
-          <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>{step === 0 ? 'Cancel' : 'Back'}</Text>
-        </Pressable>
-        {step === 2 ? (
-          <Pressable onPress={() => { setAllocs([]); setStep(3); }} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft }]}>
-            <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Skip</Text>
-          </Pressable>
-        ) : null}
-        {step < 4 ? (
-          <Pressable onPress={() => setStep(step + 1)} disabled={!canNext} accessibilityRole="button" style={[s.btn, { flex: 1, backgroundColor: c.accent, opacity: canNext ? 1 : 0.5 }]}>
-            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>Next</Text>
-          </Pressable>
-        ) : (
-          <Pressable onPress={save} disabled={busy || !numbersOk || overPlaced} accessibilityRole="button" style={[s.btn, { flex: 1, backgroundColor: c.accent, opacity: busy || !numbersOk || overPlaced ? 0.5 : 1 }]}>
-            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>{busy ? 'Saving…' : 'Save event'}</Text>
-          </Pressable>
-        )}
-      </View>
     </Sheet>
   );
 }
