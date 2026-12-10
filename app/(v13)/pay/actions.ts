@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { updateAllowance } from "@/lib/salary/allowance";
 import { requireAuthed } from "@/lib/auth/require";
 import type { FormState } from "@/lib/form-state";
 import { removeMonthEdits, saveMonthEdits } from "@/lib/pay/month-edits";
@@ -86,12 +87,26 @@ export async function setAllowance(id: string, change: { cutoff?: "first" | "sec
   return { ok: true };
 }
 
+/** Saves everything about one allowance; its timeline entry follows the start month. */
+export async function saveAllowance(id: string, input: unknown): Promise<FormState> {
+  const supabase = await requireAuthed();
+  const r = await updateAllowance(supabase, id, input);
+  if ("error" in r) return { error: r.error };
+  refresh();
+  revalidatePath("/budget");
+  return { ok: true };
+}
+
 export async function deleteAllowance(id: string): Promise<FormState> {
   const supabase = await requireAuthed();
   if (!UUID.test(id)) return { error: "That allowance was not found." };
+  // Its timeline entries go first: the database will not keep an allowance event without its allowance.
+  const events = await supabase.from("salary_events").delete().eq("allowance_id", id);
+  if (events.error) return { error: "Could not remove that. Try again." };
   const { error } = await supabase.from("allowances").delete().eq("id", id);
   if (error) return { error: "Could not remove that. Try again." };
   refresh();
+  revalidatePath("/budget");
   return { ok: true };
 }
 

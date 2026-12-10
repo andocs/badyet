@@ -9,13 +9,14 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** none: rev-98 merged to main
-- **Gate:** none
-- **Next action:** Nothing pending. Owner reports any further revisions.
+- **Active slice / milestone:** rev-100
+- **Gate:** waiting
+- **Next action:** Owner confirms shipping rev-100.
 - **User to-do now:** Run 20261231000900_payslip_taxable_lines.sql in Supabase (after 000800 and 000700 if not yet run). Check the year tax card against a real payslip. Check the 2027 holiday list; add Eid dates when proclaimed.
 
 ## 3. Execution log
 
+- earlier: 15 events (2026-12-10 to 2026-12-10) covering rev-92, rev-93, rev-94, rev-95, rev-96
 - earlier: 15 events (2026-12-09 to 2026-12-09) covering rev-91
 - earlier: 15 events (2026-12-09 to 2026-12-09) covering rev-86, rev-87, rev-86/87, rev-88, rev-90, rev-89, rev-91
 - earlier: 15 events (2026-12-08 to 2026-12-09) covering rev-83, release, migrations, ui-inventory, rev-85, rev-86
@@ -44,21 +45,6 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering slice-6, slice-7, slice-8, slice-9, phase3, rev-1, rev-2, rev-3, rev-4
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering phase1, slice-1, slice-2, slice-3, slice-4, slice-5
 - earlier: 15 events (2026-11-19 to 2026-11-19) covering Phase 1, Phase 1 / Gate 1, phase1
-- 2026-12-10 01:32 | rev-92 | Polish round after the manual merge (uncommitted, branch rev/92-phone-web-polish): dropdowns float above sheets, header eye removed, Now pills and checklist link removed, Quick add uses the card stack, selected account on top in pickers (phone and web), credit card details condensed with a larger centred donut, web-style tabs on Salary/Debts/Savings, full-screen raise wizard, Bonuses year stepper and web destinations, web Lending in the mobile layout, web savings plan tile spacing. tsc, lint, mobile 206 and web 864 tests pass; emulator captures viewed. | -
-- 2026-12-10 01:35 | rev-92 | Committed 116e33f on rev/92-phone-web-polish, pushed; OTA published to preview (update group a24a95bf-6d28-49f8-aef1-c19b163670c7, runtime 1.1.0). | -
-- 2026-12-10 08:27 | rev-93 | Paydays and card due dates move earlier off weekends and PH holidays (built-in 2026-2027 list from Proclamations 1006 and 1427); cutoffs follow the shifted pay; pay prompt starts on payday itself and is in phone Reminders and bell. Web 869 and phone 206 tests pass, emulator checked. Uncommitted. | -
-- 2026-12-10 08:31 | rev-93 | Owner: card due dates move LATER (paydays stay earlier). Applied; committing, pushing and publishing OTA on branch rev/92-phone-web-polish. | -
-- 2026-12-10 08:33 | rev-93 | Pushed d813f35, OTA published (group ad24ef43-88a1-487f-9f2b-5819bfb28104, runtime 1.1.0), Vercel preview OK. | -
-- 2026-12-10 08:37 | rev-93 | Holiday editor mockup ready for approval: docs/mockups/holidays/index.html (web Settings card, phone Settings row and sheets). | -
-- 2026-12-10 08:47 | rev-93 | Holiday editor built on web and phone (uncommitted). tsc and lint clean, web 871 and phone 206 tests pass; screens checked on sample data. Saving untested until the migration is applied. | -
-- 2026-12-10 08:51 | rev-93 | Owner applied the holiday_changes migration. Committing, pushing, publishing OTA. | -
-- 2026-12-10 08:52 | rev-93 | Pushed 3a45929; OTA published (group 285c88fc-2ae7-44a6-9142-ecca64470137, runtime 1.1.0); Vercel preview OK. Not merged to main. | -
-- 2026-12-10 10:26 | rev-94 | UI changes (uncommitted): pay card off phone Now (green reminder only), Record payment with Pay in full or partial, web account panel icon buttons, bigger web donut, billing period picker with months that have data, holidays five per page, new phone reconcile icon. Web 872 and phone 206 tests pass; screens checked on sample data. | -
-- 2026-12-10 10:35 | rev-94 | Committed 41fabc0, OTA published (group bafad8f8-d576-4ce0-ada5-824a88912668), merged to main as PR #13 (78e6a5a); main deploy status checked; all rev/* branches deleted locally and on origin. | -
-- 2026-12-10 13:35 | rev-95 | Built payment dropdown, billing picker move, phone statement month picker, bonus in pay total. Checks pass. Not committed; reconcile icon pending. | -
-- 2026-12-10 13:42 | rev-95 | Committed locally on rev/95-accounts-polish; not pushed, no OTA. | 488b4e6
-- 2026-12-10 13:51 | rev-95 | Merged to main as PR #14 (37e431a), main deploy success; OTA published (group 0fe99abe-ee50-4604-a028-87ee3e5a75d2, runtime 1.1.0). Branch rev/95-accounts-polish not deleted. | 37e431a
-- 2026-12-10 14:05 | rev-96 | Committed on rev/96-bonus-form; not pushed. Migration bonus_taxable to be applied by owner. | 645c2fa
 - 2026-12-10 14:21 | rev-96 | Owner: ship rev-96 together with the remaining revisions. | 645c2fa
 - 2026-12-10 14:32 | rev-97 | Owner: one Edit payslip button replaces Other amount; reuse the payslip builder (no separate slip screen); nicer year card. Mockups redone. | -
 - 2026-12-10 14:50 | rev-97 | Committed on rev/97-payslips-tax (includes rev-96); not pushed. | 2f14476
@@ -69,6 +55,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 18:17 | rev-98 | Owner changes: (de minimis) titles; phone Tax pill, no repeat tick, month navigation and monthly total hero, Save payslip dropdown on phone cards. Phone screenshots recaptured; found take-home overflow from rev-97. | -
 - 2026-12-10 18:29 | rev-98 | Committed on rev/98-payslip-save; not pushed. | f9a8199
 - 2026-12-10 18:33 | rev-98 | Merged to main as PR #16 (6259724), main deploy success; OTA published. Branch not deleted. | 6259724
+- 2026-12-10 18:58 | rev-99 | Committed on rev/99-wizard-past-months; not pushed. | bba4b45
+- 2026-12-10 18:59 | rev-99 | Merged to main as PR #17 (), main deploy ; OTA published. Branch not deleted. | -
+- 2026-12-10 19:00 | rev-99 | Correction to the entry above: merged as PR #17 (c10ae92), main deploy success, OTA published (group 196dd441-990b-478b-a2aa-a7fb873d7e1a). | c10ae92
+- 2026-12-10 19:15 | rev-100 | Committed on rev/100-events-wizard-allowances; not pushed. | c59015d
 
 ## 4. Open questions
 
@@ -230,7 +220,8 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | rev-96 | Bonus form and bonus cards | - | sequential | approved | rev/96-bonus-form |
 | rev-97 | Pay arrival, saved payslips, year-end tax | rev-96 | sequential | approved | rev/97-payslips-tax |
 | rev-98 | Payslip builder save controls | - | sequential | approved | rev/98-payslip-save |
-| rev-99 | Wizard past months | - | sequential | awaiting gate | rev/99-wizard-past-months |
+| rev-99 | Wizard past months | - | sequential | approved | rev/99-wizard-past-months |
+| rev-100 | Events bug, wizard layout, allowance sheet | - | sequential | awaiting gate | rev/100-events-wizard-allowances |
 
 
 Approved scope 2026-12-08 (web + phone; reminders in-app only, no phone notifications)
@@ -299,6 +290,13 @@ Goal: Record changes that already happened.
 Acceptance: with "It has happened" the effective month can be up to three years back (web and phone); "I'm expecting it" stays future-only.
 Pages: Raise wizard (web), Raise wizard (phone)
 Risks: a past change recalculates paid payslips from that month.
+
+
+### rev-100: Events bug, wizard layout, allowance sheet
+Goal: Correct event and wizard figures, tidy the raise wizard, edit allowances in a sheet.
+Acceptance: each event row shows only that event's effect and names the allowance; wizard table lists every payslip line and adds up, shows each cutoff's change, previews a yearly allowance in its pay month; allowance sheet on web and phone edits everything and removes; wizard layout as mocked.
+Pages: Salary timeline (web), Raise wizard (web), Allowance sheet (web), Allowance sheet (phone)
+Risks: editing an allowance recalculates paid payslips.
 
 ## Decisions & architecture
 
@@ -865,6 +863,16 @@ _None yet._
   Pages: Raise wizard (web, phone)
   Decisions: bug fix, no mockups (no layout change).
   Deviations: phone not tried on a device or emulator.
+- rev-100 (2026-12-10): Correct salary event and wizard figures; wizard layout; allowance edit sheet -> docs/changelog/rev-100.md
+  Delivered: event rows show only their own effect (yearly allowances per year); wizard preview lists every line and adds up, shows each cutoff's change…
+  Pages: Salary timeline, Raise wizard, Allowance sheet
+  Decisions: none beyond the mockups.
+  Follow-ups: two raises dated the same month, both with budget top-ups, would each count the month's whole extra (lib/engine/projection.ts raiseExtras).
+  Update 2026-12-10: Second-cutoff tax now cumulative (Gemini's method); removing an allowance no longer fails when it is on payslips
+    Delivered: the second cutoff's income tax is the month's taxable pay (both cutoffs) on the annual table, divided by 12, less the first cutoff's tax; o…
+    Decisions: PhilHealth stays rounded, not truncated: the owner's real slip shows ₱1,434.13. The BIR semi-monthly table Gemini cited is not in the repo …
+    Deviations: effect on even splits is one centavo; uneven months (overtime) change materially. Not verified against the live database for the delete.
+    Follow-ups: confirm the yearly allowance tax (currently taxed on the 2nd cutoff even when paid on the 1st); confirm the semi-monthly table source with …
 
 ## UI inventory
 
@@ -884,8 +892,11 @@ _None yet._
 | Bonuses (phone) | - | rev-96 | mobile/src/app/(tabs)/plan/bonuses.tsx | - | docs/mockups/rev-96/all.html | - | approximate (from source) |
 | Bonus sheet (phone) | - | rev-96 | mobile/src/components/BonusSheets.tsx | - | docs/mockups/rev-96/all.html | - | approximate (from source) |
 | Add destination (phone) | - | rev-96 | mobile/src/components/BonusEditSheets.tsx | - | docs/mockups/rev-96/all.html | - | approximate (from source) |
-| Raise wizard (web) | - | rev-99 | components/v13/salary/raise-wizard.tsx | - | - | - | not captured |
+| Raise wizard (web) | - | rev-99, rev-100 | components/v13/salary/raise-wizard.tsx | - | docs/mockups/rev-100/all.html | - | not captured |
 | Raise wizard (phone) | - | rev-99 | mobile/src/components/RaiseWizard.tsx | - | - | - | not captured |
+| Salary timeline (web) | - | rev-100 | app/(v13)/pay/page.tsx | - | docs/mockups/rev-100/all.html | - | not captured |
+| Allowance sheet (web) | - | rev-100 | components/v13/salary/allowance-row.tsx | - | docs/mockups/rev-100/all.html | - | not captured |
+| Allowance sheet (phone) | - | rev-100 | mobile/src/components/SalarySheets.tsx | - | - | - | checked in emulator |
 
 ## Resolved questions
 

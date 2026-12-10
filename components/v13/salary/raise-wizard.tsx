@@ -7,6 +7,7 @@ import { addSalaryEvent } from "@/app/(v13)/pay/actions";
 import { addMonths, type YearMonth } from "@/lib/domain/dates";
 import { money, mulBp, parsePesos, sub } from "@/lib/domain/money";
 import { monthRange } from "@/lib/engine/months";
+import { compareRows, contributionsOnSlips, firstPaidMonth, taxOnSlips } from "@/lib/salary/preview";
 import { buildMonthPay } from "@/lib/engine/payslip";
 import type { Allowance, PayCutoff, SalaryEvent } from "@/lib/engine/types";
 import type { RaisePayload } from "@/lib/salary/event-input";
@@ -95,14 +96,19 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
 
   const view = useMemo(() => {
     if (!after) return null;
-    const pay = (i: SalaryInput) => buildMonthPay(salaryAt(i, month), i.settings, [], i.templates);
+    const paidIn = firstPaidMonth(month, kind === "allowance" && alFreq === "yearly" ? alMonth : null);
+    const pay = (i: SalaryInput) => buildMonthPay(salaryAt(i, paidIn), i.settings, [], i.templates);
     const b = pay(input);
     const a = pay(after);
-    return { b, a, sb: salaryAt(input, month), sa: salaryAt(after, month), effect: eventEffect(input, after, month) };
-  }, [after, input, month]);
+    return { b, a, paidIn, sb: salaryAt(input, paidIn), sa: salaryAt(after, paidIn), effect: eventEffect(input, after, month) };
+  }, [after, input, month, kind, alFreq, alMonth]);
 
   const monthly = kind !== "adjustment" && !(kind === "allowance" && alFreq === "yearly");
-  const extra = view && monthly ? money(Math.max(0, view.effect.perMonth)) : money(0);
+  const change = view ? view.a.takeHome - view.b.takeHome : 0;
+  const extra = view && monthly ? money(Math.max(0, change)) : money(0);
+  // A change dated before the starting salary is replaced by it.
+  const startsOn = input.events.find((e) => e.kind === "start")?.effectiveMonth;
+  const beforeStart = (kind === "merit" || kind === "promotion") && !!startsOn && month < startsOn;
   // Budget top-ups only make sense for new money. An allowance that already started is already in your take-home.
   const canPlace = monthly && month > thisMonth;
   const lineOf = (id: string) => placeable.find((l) => l.id === id);
@@ -155,7 +161,7 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
   return (
     <main className="v-main">
       <div className="v-stack v-l">
-        <div className="v-row v-sp v-wrap">
+        <div className="v-row v-sp v-wzhead">
           <div>
             <h1>Raise or promotion</h1>
             <ol className="v-steps" aria-label="Steps">
@@ -197,7 +203,7 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
                 <p className="v-muted">Watch the payslip on the right change as you type.</p>
                 <div className="v-frm">
                   {kind === "merit" ? (
-                    <div className="v-seg" role="group" aria-label="How to enter it">
+                    <div className="v-seg v-span" role="group" aria-label="How to enter it">
                       <button type="button" aria-pressed={mode === "pct"} onClick={() => setMode("pct")}>A percent</button>
                       <button type="button" aria-pressed={mode === "amt"} onClick={() => setMode("amt")}>A new base</button>
                     </div>
@@ -293,9 +299,9 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
                     {kind === "adjustment" ? (
                       <div className="v-note">A one-off is taxed on top of your regular year at your marginal rate{taxable ? "" : " (you marked it as not taxed)"}. Your payroll may withhold differently.</div>
                     ) : (
-                      <div className="v-pre">After this, income tax is <Money value={view.a.tax} /> a month, {view.a.tax >= view.b.tax ? "up" : "down"} <Money value={money(Math.abs(view.a.tax - view.b.tax))} /> from before.</div>
+                      <div className="v-pre">In {label(view.paidIn)}, income tax is <Money value={taxOnSlips(view.a)} />, {taxOnSlips(view.a) >= taxOnSlips(view.b) ? "up" : "down"} <Money value={money(Math.abs(taxOnSlips(view.a) - taxOnSlips(view.b)))} /> because of this.</div>
                     )}
-                    <div className="v-note"><b>Contributions:</b> SSS <Money value={view.a.sss} />, PhilHealth <Money value={view.a.philhealth} />, Pag-IBIG <Money value={view.a.pagibig} /> a month.</div>
+                    <div className="v-note"><b>Contributions that month:</b> {contributionsOnSlips(view.a).map((x, i) => <span key={x.label}>{i ? ", " : ""}{x.label} <Money value={x.amount} /></span>)}.</div>
                   </div>
                 ) : <div className="v-note">Fill in the details first.</div>}
               </>
@@ -307,13 +313,14 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
                 <p className="v-muted">It will appear on Salary, and the budget, bonuses and forecast will follow.</p>
                 <div className="v-card v-flat" style={{ display: "grid", gap: 6 }}>
                   <div className="v-row v-sp"><b>{KINDS.find((k) => k[0] === kind)![1]}{status === "expected" ? " (expected)" : ""}</b><span className="v-pill">{label(month)}</span></div>
-                  {view && monthly ? <div className="v-sm v-muted" style={{ marginTop: 6 }}><Money value={view.effect.perMonth} signed /> a month. 5-year total <Money value={view.effect.total} signed />.</div> : null}
+                  {view ? <div className="v-sm v-muted" style={{ marginTop: 6 }}><Money value={money(change)} signed /> {monthly ? "a month" : kind === "adjustment" ? "once" : "once a year"}.{kind !== "adjustment" ? <> Over five years <Money value={view.effect.total} signed />.</> : null}</div> : null}
                 </div>
                 {overPlaced ? <p className="v-flag v-bad" role="alert">The budget top-ups are more than the extra take-home. Go back and lower them.</p> : null}
                 {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
-                <div className="v-row v-wrap" style={{ gap: 10 }}>
-                  <button type="button" className="v-btn v-pri" disabled={busy || !numbersOk || overPlaced} aria-busy={busy} onClick={save}>{busy ? "Saving…" : "Save event"}</button>
+                <div className="v-wzfoot">
                   <button type="button" className="v-btn" onClick={() => setStep(3)}>Back</button>
+                  <span className="v-gap" />
+                  <button type="button" className="v-btn v-pri" disabled={busy || !numbersOk || overPlaced} aria-busy={busy} onClick={save}>{busy ? "Saving…" : "Save event"}</button>
                 </div>
               </div>
             ) : null}
@@ -329,18 +336,25 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
           </div>
 
           <aside className="v-wzslip" aria-label="Payslip before and after">
+            {beforeStart ? <p className="v-note" style={{ marginTop: 0 }}>This is before your starting salary ({label(startsOn!)}), so it does not change any payslip.</p> : null}
             <div className="v-slip">
               <div className="v-hd">
-                <div><div className="v-lbl">Payslip, before and after</div><div className="v-disp" style={{ fontSize: 22 }}>{view ? `From ${label(month)}` : "Fill in the details"}</div></div>
-                {view && monthly ? <div style={{ textAlign: "right" }}><div className="v-lbl">Per cutoff</div><div className="v-num v-pos" style={{ font: "800 20px var(--font-display)" }}><Money value={money(Math.round(view.effect.perMonth / 2))} signed /></div></div> : null}
+                <div><div className="v-lbl">Payslip, before and after</div><div className="v-disp" style={{ fontSize: 22 }}>{view ? `${monthly ? "From" : "In"} ${label(view.paidIn)}` : "Fill in the details"}</div></div>
+                {view ? (
+                  <div style={{ textAlign: "right" }}>
+                    {(["first", "second"] as const).map((c) => (
+                      <div key={c} className="v-sm"><span className="v-muted">{c === "first" ? "1st" : "2nd"} cutoff </span><b className="v-num"><Money value={money(view.a[c].takeHome - view.b[c].takeHome)} signed /></b></div>
+                    ))}
+                  </div>
+                ) : null}
               </div>
               {view ? <Compare view={view} /> : <div className="v-sec"><p className="v-muted">The payslip appears once the numbers are filled in.</p></div>}
             </div>
             {view && kind !== "adjustment" ? (
               <div className="v-card" style={{ marginTop: 12 }}>
-                <div className="v-lbl">Over the next five years</div>
+                <div className="v-lbl">Over five years from {label(month)}</div>
                 <div className="v-big v-num v-pos" style={{ fontSize: 30 }}><Money value={view.effect.total} signed /></div>
-                <div className="v-sm v-muted">more take-home, about{view.effect.bonusPart > 0 ? <>. Includes <Money value={view.effect.bonusPart} signed /> on 13th-month pay and CIP</> : ""}.</div>
+                <div className="v-sm v-muted">{view.effect.total >= 0 ? "more" : "less"} take-home, about{view.effect.bonusPart !== 0 ? <>. Includes <Money value={view.effect.bonusPart} signed /> on bonuses</> : ""}.</div>
               </div>
             ) : null}
           </aside>
@@ -351,17 +365,7 @@ export function RaiseWizard({ input, thisMonth, placeable, initialKind }: { inpu
 }
 
 function Compare({ view }: { view: { b: ReturnType<typeof buildMonthPay>; a: ReturnType<typeof buildMonthPay>; sb: ReturnType<typeof salaryAt>; sa: ReturnType<typeof salaryAt> } }) {
-  const untaxed = (s: ReturnType<typeof salaryAt>) => s.allowances.filter((x) => !x.allowance.taxable).reduce((t, x) => t + x.amount, 0) + s.oneOffs.filter((o) => !o.taxable).reduce((t, o) => t + o.amount, 0);
-  const taxed = (s: ReturnType<typeof salaryAt>) => s.allowances.filter((x) => x.allowance.taxable).reduce((t, x) => t + x.amount, 0) + s.oneOffs.filter((o) => o.taxable).reduce((t, o) => t + o.amount, 0);
-  const rows: [string, number, number][] = [
-    ["Base pay", view.sb.base, view.sa.base],
-    ["Allowances", untaxed(view.sb), untaxed(view.sa)],
-    ["Taxed allowance or one-off", taxed(view.sb), taxed(view.sa)],
-    ["SSS", -view.b.sss, -view.a.sss],
-    ["PhilHealth", -view.b.philhealth, -view.a.philhealth],
-    ["Pag-IBIG", -view.b.pagibig, -view.a.pagibig],
-    ["Income tax", -view.b.tax, -view.a.tax],
-  ].filter((r) => Math.abs(r[1] as number) + Math.abs(r[2] as number) > 0) as [string, number, number][];
+  const rows = compareRows(view.b, view.a, view.sb, view.sa);
   const dif = (a: number, b: number) => {
     const d = b - a;
     return Math.abs(d) < 1 ? <span className="v-dif">same</span> : <span className={`v-dif ${d > 0 ? "v-up" : "v-dn"}`}><Money value={money(d)} signed /></span>;
@@ -371,7 +375,7 @@ function Compare({ view }: { view: { b: ReturnType<typeof buildMonthPay>; a: Ret
       <table className="v-cmp v-stacktable">
         <thead><tr><th>Per month</th><th>Before</th><th>After</th><th>Change</th></tr></thead>
         <tbody>
-          {rows.map(([l, b, a]) => (
+          {rows.map(({ label: l, before: b, after: a }) => (
             <tr key={l}><td data-label="Per month">{l}</td><td data-label="Before" className="v-num"><Money value={money(b)} /></td><td data-label="After" className="v-num"><Money value={money(a)} /></td><td data-label="Change" className="v-num">{dif(b, a)}</td></tr>
           ))}
           <tr className="v-tot"><td data-label="Per month">Take-home</td><td data-label="Before" className="v-num"><Money value={view.b.takeHome} /></td><td data-label="After" className="v-num"><Money value={view.a.takeHome} /></td><td data-label="Change" className="v-num">{dif(view.b.takeHome, view.a.takeHome)}</td></tr>

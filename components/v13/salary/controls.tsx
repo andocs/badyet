@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useOptimistic, useState, useTransition } from "react";
-import { confirmEvent, deleteEvent, deleteAllowance, saveAssumptions, setAllowance } from "@/app/(v13)/pay/actions";
+import { confirmEvent, deleteEvent, saveAssumptions } from "@/app/(v13)/pay/actions";
 import type { FormState } from "@/lib/form-state";
 import { useConfirm } from "../feedback";
 import { MonthOfYear } from "../pickers";
@@ -99,31 +99,6 @@ export function ProjectedRaises({ on, pctBp, month }: { on: boolean; pctBp: numb
         </div>
       </div>
       {error ? <p className="v-flag v-bad" role="alert">{error}</p> : null}
-    </>
-  );
-}
-
-/** Where an allowance lands, and removing it. Whether it is taxed is chosen when it is added. */
-export function AllowanceControls({ id, name }: { id: string; name: string }) {
-  const { state, apply } = useItem();
-  const ask = useConfirm();
-  const [error, setError] = useState<string | null>(null);
-  const [, start] = useTransition();
-  const go = (change: Partial<ItemState>, fn: () => Promise<FormState>) =>
-    start(async () => {
-      setError(null);
-      apply(change);
-      const r = await fn();
-      if (r.error) setError(r.error);
-    });
-  return (
-    <>
-      <div className="v-seg" role="group" aria-label={`${name} lands in`} title="Lands in">
-        <button type="button" aria-pressed={state.cutoff === "first"} aria-label="1st cutoff" onClick={() => go({ cutoff: "first" }, () => setAllowance(id, { cutoff: "first" }))}>1st</button>
-        <button type="button" aria-pressed={state.cutoff === "second"} aria-label="2nd cutoff" onClick={() => go({ cutoff: "second" }, () => setAllowance(id, { cutoff: "second" }))}>2nd</button>
-      </div>
-      <button type="button" className="v-iconbtn v-s" aria-label={`Remove ${name}`} title="Remove" onClick={async () => { if (await ask({ title: `Remove ${name}?`, message: "It leaves your payslips and the timeline.", confirmLabel: "Remove", danger: true })) go({ gone: true }, () => deleteAllowance(id)); }}>×</button>
-      {error ? <span className="v-flag v-bad v-rowerr" role="alert">{error}</span> : null}
     </>
   );
 }

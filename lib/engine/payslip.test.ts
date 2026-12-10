@@ -30,22 +30,23 @@ describe("payslip builder", () => {
   it("works each cutoff's tax on its own pay and puts contributions and the allowance on the second", () => {
     const pay = buildMonthPay(salaryFor(), settings, []);
     expect(pay.taxFirst).toBe(p(2_604.17));
-    expect(pay.taxSecond).toBe(p(1_814.17));
-    expect(pay.tax).toBe(p(4_418.34));
+    // The second cutoff is cumulative: (25,000 + 21,050) x 12 on the annual table / 12 = 4,418.33, less the first cutoff's 2,604.17.
+    expect(pay.taxSecond).toBe(p(1_814.16));
+    expect(pay.tax).toBe(p(4_418.33));
     expect(pay.first.takeHome).toBe(p(22_395.83)); // 25,000 - 2,604.17
-    expect(pay.second.takeHome).toBe(p(21_235.83)); // 25,000 + 2,000 - 1,814.17 - 1,750 - 1,250 - 200 - 750
+    expect(pay.second.takeHome).toBe(p(21_235.84)); // 25,000 + 2,000 - 1,814.16 - 1,750 - 1,250 - 200 - 750
     expect(pay.second.lines.map((l) => l.label)).toEqual(["Basic pay", "Income tax", "SSS", "PhilHealth", "Pag-IBIG", "SSS PenBoost", "Allowance"]);
     expect(pay.first.lines.map((l) => l.label)).toEqual(["Basic pay", "Income tax"]);
-    expect(pay.takeHome).toBe(p(50_000 + 2_000 - 3_200 - 750 - 4_418.34));
+    expect(pay.takeHome).toBe(p(50_000 + 2_000 - 3_200 - 750 - 4_418.33));
     expect(pay.first.takeHome + pay.second.takeHome).toBe(pay.takeHome);
   });
 
   it("takes SSS PenBoost before tax, at the amount typed on its line", () => {
     const t: PayslipTemplate = { ...defaultTemplate("second"), effectiveMonth: ym("2026-01"), lines: defaultTemplate("second").lines.map((l) => (l.source === "penboost" ? { ...l, amountOverride: p(500) } : l)) };
     const pay = buildMonthPay(salaryFor(), settings, [], [t]);
-    // second taxable 21,800 - 500 = 21,300 -> 511,200 -> 22,500 + 111,200 x 20% = 44,740 -> /24 = 1,864.17
-    expect(pay.taxSecond).toBe(p(1_864.17));
-    expect(pay.second.takeHome).toBe(p(27_000 - 1_864.17 - 3_200 - 500));
+    // cumulative: (25,000 + 21,300) x 12 = 555,600 -> 22,500 + 155,600 x 20% = 53,620 / 12 = 4,468.33, less 2,604.17
+    expect(pay.taxSecond).toBe(p(1_864.16));
+    expect(pay.second.takeHome).toBe(p(27_000 - 1_864.16 - 3_200 - 500));
   });
 
   it("takes regular SS, the MPF part (PenBoost) and Pag-IBIG from the official tables when no amount is set", () => {
@@ -68,7 +69,7 @@ describe("payslip builder", () => {
   it("lets a tax override replace that cutoff's tax line", () => {
     const pay = buildMonthPay(salaryFor(), { ...settings, taxOverrideFirst: p(2_000) }, []);
     expect(pay.first.takeHome).toBe(p(23_000));
-    expect(pay.second.takeHome).toBe(p(21_235.83)); // second is unchanged
+    expect(pay.second.takeHome).toBe(p(21_235.84)); // second is unchanged apart from the rounding of the cumulative figure
   });
 
   it("takes the savings plan and other deduction from every cutoff", () => {
@@ -100,9 +101,9 @@ describe("payslip builder", () => {
   it("includes a taxable monthly allowance in taxable income", () => {
     const taxable: Allowance = { ...allowance2, id: "t", taxable: true, amount: p(5_000) };
     const pay = buildMonthPay(salaryFor([taxable]), settings, []);
-    // second taxable 25,000 + 5,000 - 3,200 - 750 = 26,050 -> 625,200 -> 22,500 + 225,200 x 20% = 67,540 -> /24 = 2,814.17
-    expect(pay.taxSecond).toBe(p(2_814.17));
-    expect(pay.tax).toBe(p(2_604.17 + 2_814.17));
+    // cumulative: (25,000 + 26,050) x 12 = 612,600 -> 22,500 + 212,600 x 20% = 65,020 / 12 = 5,418.33, less 2,604.17
+    expect(pay.taxSecond).toBe(p(2_814.16));
+    expect(pay.tax).toBe(p(2_604.17 + 2_814.16));
   });
 
   it("places a bonus on its cutoff, de minimis on its own line, and taxes the leftover inside that cutoff's income tax", () => {
@@ -122,7 +123,7 @@ describe("payslip builder", () => {
 
   it("adds nothing to tax when the whole bonus is tax-free", () => {
     const bonus: BonusPayment = { ruleId: "r", name: "Gift", kind: "custom", month: ym("2027-03"), cutoff: "second", gross: p(10_000), deMinimis: p(0), exempt: p(10_000), net: p(10_000), tax: p(0), received: false, splits: [] };
-    expect(buildMonthPay(salaryFor(), settings, [bonus]).taxSecond).toBe(p(1_814.17));
+    expect(buildMonthPay(salaryFor(), settings, [bonus]).taxSecond).toBe(p(1_814.16));
   });
 
   it("uses a custom template from its effective month, and the default before it", () => {

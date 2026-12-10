@@ -1052,3 +1052,13 @@ html:has(.v13),.v13,.v13 *{scrollbar-width:thin;scrollbar-color:rgba(127,140,165
 .v13 .v-hol b{font:800 14px var(--font-display),system-ui,sans-serif}
 .v13 .v-hol i{font-style:normal;color:var(--muted)}
 .v13 .v-hol.v-off b,.v13 .v-hol.v-off>span:first-of-type{text-decoration:line-through;color:var(--muted)}
+/* rev-100: the raise wizard. Four choices two by two, a full-width switch, and the month field drawn like the amount beside it. */
+.v13 .v-wzhead{align-items:flex-start}
+.v13 .v-wzcard .v-choice{grid-template-columns:1fr 1fr}
+@media(max-width:479px){.v13 .v-wzcard .v-choice{grid-template-columns:1fr}}
+.v13 .v-wzcard .v-seg.v-span{display:flex;width:100%}
+.v13 .v-wzcard .v-seg.v-span>button{flex:1}
+.v13 .v-wzcard .v-two{align-items:start}
+.v13 .v-wzcard .v-two>div.v-field{position:relative;padding-top:18px}
+.v13 .v-wzcard .v-two>div.v-field>.v-flab{position:absolute;top:11px;left:9px;z-index:1;padding:0 5px;background:var(--surface)}
+.v13 .v-wzcard .v-two>div.v-field .v-pickbtn{min-height:52px;background:transparent;border:2px solid var(--line);border-radius:10px;font:800 18px/24px var(--font-display),system-ui,sans-serif}
