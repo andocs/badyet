@@ -176,6 +176,13 @@ export function cardPeriods({ today, statementDay, dueDay, anchors, txns, owedNo
 
 const PERIOD_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
+/** What "Pay in full" means: what is left of the last statement, otherwise everything owed (`month` is then null). */
+export function cardDue(periods: readonly BillingPeriod[], owed: number): { amount: number; end: IsoDate | null; month: string | null } {
+  const last = periods[1];
+  if (last && last.remaining > 0) return { amount: last.remaining, end: last.end, month: PERIOD_MONTHS[Number(last.end.slice(5, 7)) - 1]! };
+  return { amount: Math.max(0, owed), end: null, month: null };
+}
+
 /** The months the billing picker offers: the running one, and every earlier one that has a statement, a payment or a charge. */
 export function periodOptions(periods: readonly BillingPeriod[]): { value: string; label: string }[] {
   return periods

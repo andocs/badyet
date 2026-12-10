@@ -16,7 +16,7 @@ import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
 import { SlideSwitch } from '~/components/SlideSwitch';
 import { Stepper } from '~/components/Stepper';
 import { Amount, Bar, Chip } from '~/components/ui';
-import { Dropdown } from '~/components/Dropdown';
+import { BudgetMonthBar, BudgetMonthSheet } from '~/components/BudgetMonthSheet';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
@@ -91,7 +91,7 @@ export function CardBilling({ card, onEdit, onPay }: { card: Card; onEdit: () =>
   return (
     <View style={{ gap: 10 }}>
       {usage}
-      <Dropdown label="Billing period" value={p.end} options={periodOptions(card.periods)} onChange={(v) => setEnd(v)} />
+      <StatementPicker periods={card.periods} value={p.end} onChange={setEnd} />
       <View style={box}>
         <View style={s.two}>
           {stat(p.open ? 'Charged' : 'Statement', p.open ? p.spent : p.statement, c.ink)}
@@ -116,6 +116,30 @@ export function CardBilling({ card, onEdit, onPay }: { card: Card; onEdit: () =>
       <Charged p={p} />
       {actions}
     </View>
+  );
+}
+
+/** The billing period as a month: arrows step one statement, tapping the name opens the months that have one. */
+function StatementPicker({ periods, value, onChange }: { periods: BillingPeriod[]; value: string; onChange: (end: string) => void }) {
+  const [open, setOpen] = useState(false);
+  // Newest first, so "previous" is the next one in the list.
+  const options = periodOptions(periods);
+  const at = options.findIndex((o) => o.value === value);
+  const endOf = (month: string) => options.find((o) => o.value.slice(0, 7) === month)?.value;
+  return (
+    <>
+      <BudgetMonthBar
+        label={options[at]?.label.replace(' statement', '') ?? ''}
+        prevDisabled={at < 0 || at >= options.length - 1}
+        nextDisabled={at <= 0}
+        onPrev={() => onChange(options[at + 1]!.value)}
+        onNext={() => onChange(options[at - 1]!.value)}
+        onOpen={() => setOpen(true)}
+      />
+      {open ? (
+        <BudgetMonthSheet title="Pick a statement" value={value.slice(0, 7)} enabled={(m) => endOf(m) !== undefined} onPick={(m) => { onChange(endOf(m)!); setOpen(false); }} onClose={() => setOpen(false)} />
+      ) : null}
+    </>
   );
 }
 

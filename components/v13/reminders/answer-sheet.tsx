@@ -104,11 +104,10 @@ export function AnswerSheet({ item, ctx, onSnooze, onClose, onBusy }: { item: Re
       body = (
         <>
           {question("Did the pay arrive?")}
+          {bonus ? <p className="v-sm v-remnote">Includes <b>{ask.bonuses.join(", ")}</b>.</p> : null}
           <Rounds answers={[
-            ...(bonus ? [{ label: "Yes", icon: "ok" as const, onClick: () => go("part") }] : [
-              { label: "Yes, all of it", icon: "ok" as const, onClick: () => go("acct") },
-              { label: "Other amount", icon: "edit" as const, onClick: () => go("part", full) },
-            ]),
+            { label: "Yes, all of it", icon: "ok", onClick: () => go("acct") },
+            { label: "Other amount", icon: "edit", onClick: () => go("part", full) },
             { label: "Not yet", icon: "later", onClick: () => onSnooze() },
           ]} />
         </>
@@ -117,7 +116,7 @@ export function AnswerSheet({ item, ctx, onSnooze, onClose, onBusy }: { item: Re
       body = (
         <>
           {question(step === "part" ? "How much, and which account?" : "Where did it arrive?")}
-          {step === "part" && bonus ? <p className="v-sm v-remnote">This pay includes <b>{ask.bonuses.join(", ")}</b>. Type the actual take-home from your payslip.</p> : null}
+          {step === "part" && bonus ? <p className="v-sm v-remnote">The expected amount includes <b>{ask.bonuses.join(", ")}</b>. Change it to the actual take-home.</p> : null}
           {step === "part" ? amountField("Take-home (₱)") : null}
           {fromStack("Went into")}
           <p className="v-xs v-muted v-remnote">The account is remembered for the next payday.</p>

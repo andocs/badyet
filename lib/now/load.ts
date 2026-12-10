@@ -32,6 +32,8 @@ import { bonusesLanding, payRecorded, PAY_MERCHANT, PAYDAY_PROMPT_DAYS, type Bon
 import { lastPayday, nextPayday } from "@/lib/domain/dates";
 import { cutoffSettingsFromPaydays } from "@/lib/engine/months";
 import { buildNowView, currentCutoff, manilaDate, type NowCategory, type NowLine, type NowTxn, type NowView } from "./summary";
+import { arrivalTakeHome } from "@/lib/pay/arrival";
+import { loadSalary } from "@/lib/salary/load";
 
 export interface AccountCard {
   id: string;
@@ -105,6 +107,9 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
   const paid = lastPayday(today, cutoffs);
   const coming = nextPayday(today, cutoffs);
 
+  // The arrival question needs the full payslip (layout and bonuses). Asked for alongside the rest, only in the days it can show.
+  const payslipData = daysSince(paid.date, today) < PAYDAY_PROMPT_DAYS ? loadSalary(supabase) : null;
+
   const [events, allowances, assumptions, pay, groups, cats, lineRows, alloc, accts, anchors, periodTxns, paidRes, poolEntryRes, overrideRes, planExtra, labelExtra, listExtra, editRes, nowExtra, bonusRuleRes, { plans, planOf }, lending] = await Promise.all([
     supabase.from("salary_events").select("id, effective_month, kind, pct_bp, new_base, allowance_id, one_off_amount, one_off_taxable, status"),
     supabase.from("allowances").select("id, payslip_cutoff, name, amount, frequency, pay_month, taxable, starts_on, ends_on"),
@@ -129,7 +134,7 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
     supabase.from("payslip_month_edits").select("month, cutoff, source, label, amount"),
     // The rev-36 settings: without that update there is no remembered pay account and the panel shows everything.
     supabase.from("user_settings").select("pay_account_id, now_categories").maybeSingle(),
-    supabase.from("bonus_rules").select("name, recurrence, pay_month, once_on, payslip_cutoff"),
+    supabase.from("bonus_rules").select("name, recurrence, pay_month, once_on, payslip_cutoff").is("archived_at", null),
     loadPlans(supabase),
     loadLending(supabase),
   ]);
@@ -266,6 +271,9 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
     };
   });
 
+  const salary = await payslipData;
+  const arrived = salary && !payRecorded(rows<{ kind: string; status: string; merchant: string | null }>(paidRes)) ? arrivalTakeHome(salary.input, paid.month, cutoffOf(paid.which)) : null;
+
   return {
     kind: "ready",
     today,
@@ -275,9 +283,9 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
     settleOpen,
     nextPay: { date: nextPayDate, amount: nextPayMonth.pay[nextPayCutoff].takeHome, cutoff: nextPayCutoff },
     payday:
-      daysSince(paid.date, today) < PAYDAY_PROMPT_DAYS && !payRecorded(rows<{ kind: string; status: string; merchant: string | null }>(paidRes))
+      arrived !== null
         ? {
-            amount: monthRun(paid.month).pay[cutoffOf(paid.which)].takeHome,
+            amount: arrived,
             cutoff: cutoffOf(paid.which),
             bonuses: bonusesLanding(rows<BonusRuleLite>(bonusRuleRes), paid.month, cutoffOf(paid.which)),
             accountId: payAccountId,

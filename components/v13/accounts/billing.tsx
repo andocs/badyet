@@ -30,10 +30,10 @@ export function Billing({ periods, head, actions }: { periods: BillingPeriod[]; 
       <div className="v-stack">
         {head}
         <section className="v-card v-stack" aria-labelledby="bp" style={{ gap: 10 }}>
-          <h2 id="bp">Billing periods</h2>
-          <div className="v-field">
-            <span className="v-flab">Billing period</span>
-            <Pick label="Billing period" value={p.end} options={periodOptions(periods)} onChange={(v) => setEnd(v)} />
+          <div className="v-row v-sp v-wrap">
+            <h2 id="bp">Billing periods</h2>
+            {/* Boxed, so the picker is as wide as its words and sits level with the heading. */}
+            <div><Pick label="Billing period" value={p.end} options={periodOptions(periods)} onChange={(v) => setEnd(v)} /></div>
           </div>
           <div className="v-stat3">
             <div><small>{p.open ? "Charged" : "Statement"}</small><b><Money value={money(p.open ? p.spent : p.statement)} /></b></div>
