@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-100
-- **Gate:** waiting
-- **Next action:** Owner confirms shipping rev-100.
-- **User to-do now:** Run 20261231000900_payslip_taxable_lines.sql in Supabase (after 000800 and 000700 if not yet run). Check the year tax card against a real payslip. Check the 2027 holiday list; add Eid dates when proclaimed.
+- **Active slice / milestone:** none: rev-100 merged to main
+- **Gate:** none
+- **Next action:** Nothing pending. Owner reports any further revisions.
+- **User to-do now:** Check a real payslip: 2nd cutoff tax should now match your company's method. Confirm yearly taxed allowance tax timing (1st vs 2nd cutoff). Run the 2027 holiday list check; add Eid dates when proclaimed. Delete old branches rev/98, rev/99, rev/100 when ready.
 
 ## 3. Execution log
 
@@ -59,6 +59,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 18:59 | rev-99 | Merged to main as PR #17 (), main deploy ; OTA published. Branch not deleted. | -
 - 2026-12-10 19:00 | rev-99 | Correction to the entry above: merged as PR #17 (c10ae92), main deploy success, OTA published (group 196dd441-990b-478b-a2aa-a7fb873d7e1a). | c10ae92
 - 2026-12-10 19:15 | rev-100 | Committed on rev/100-events-wizard-allowances; not pushed. | c59015d
+- 2026-12-10 19:43 | rev-100 | Merged to main as PR #18 (4c443f1), main deploy success; OTA published (group 930ebc68-71f3-4ed2-914b-4fd8f79f34f3). Branch not deleted. | 4c443f1
+- 2026-12-10 19:44 | rev-100 | Deleted merged branches rev/98-payslip-save, rev/99-wizard-past-months, rev/100-events-wizard-allowances (local and origin) at owner request. | -
+- 2026-12-10 19:52 | rev-101 | First cutoff now on the BIR semi-monthly table (Jan 2023 revision, from the owner's image). Second cutoff stays cumulative. Checks PASS. | -
 
 ## 4. Open questions
 
@@ -221,7 +224,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | rev-97 | Pay arrival, saved payslips, year-end tax | rev-96 | sequential | approved | rev/97-payslips-tax |
 | rev-98 | Payslip builder save controls | - | sequential | approved | rev/98-payslip-save |
 | rev-99 | Wizard past months | - | sequential | approved | rev/99-wizard-past-months |
-| rev-100 | Events bug, wizard layout, allowance sheet | - | sequential | awaiting gate | rev/100-events-wizard-allowances |
+| rev-100 | Events bug, wizard layout, allowance sheet | - | sequential | approved | rev/100-events-wizard-allowances |
 
 
 Approved scope 2026-12-08 (web + phone; reminders in-app only, no phone notifications)
