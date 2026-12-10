@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { contributionsOnSlips, firstPaidMonth, taxOnSlips } from '@/lib/salary/preview';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppSwitch } from '~/components/AppSwitch';
 import { Dropdown } from '~/components/Dropdown';
@@ -103,12 +104,17 @@ export function RaiseWizard({
 
   const view = useMemo(() => {
     if (!after) return null;
-    const pay = (i: SalaryInput) => buildMonthPay(salaryAt(i, month), i.settings, [], i.templates);
-    return { b: pay(input), a: pay(after), effect: eventEffect(input, after, month) };
-  }, [after, input, month]);
+    // The month it is first paid: a yearly allowance waits for its pay month.
+    const paidIn = firstPaidMonth(month, kind === 'allowance' && alFreq === 'yearly' ? alMonth : null);
+    const pay = (i: SalaryInput) => buildMonthPay(salaryAt(i, paidIn), i.settings, [], i.templates);
+    return { b: pay(input), a: pay(after), paidIn, effect: eventEffect(input, after, month) };
+  }, [after, input, month, kind, alFreq, alMonth]);
 
   const monthly = kind !== 'adjustment' && !(kind === 'allowance' && alFreq === 'yearly');
-  const extra = view && monthly ? money(Math.max(0, view.effect.perMonth)) : money(0);
+  const change = view ? view.a.takeHome - view.b.takeHome : 0;
+  const extra = view && monthly ? money(Math.max(0, change)) : money(0);
+  const startsOn = input.events.find((e) => e.kind === 'start')?.effectiveMonth;
+  const beforeStart = (kind === 'merit' || kind === 'promotion') && !!startsOn && month < startsOn;
   const canPlace = monthly && month > thisMonth;
   const lineOf = (id: string) => placeable.find((l) => l.id === id);
   const placed = allocs.reduce((t, a) => {
@@ -325,11 +331,11 @@ export function RaiseWizard({
               <Text style={muted}>A one-off is taxed on top of your regular year{taxable ? '' : ' (you marked it as not taxed)'}. Your payroll may withhold differently.</Text>
             ) : (
               <Text style={bold}>
-                Income tax {view.a.tax >= view.b.tax ? 'up' : 'down'} {peso(money(Math.abs(view.a.tax - view.b.tax)), hide)} a month, to {peso(view.a.tax, hide)}.
+                In {label(view.paidIn)}, income tax {taxOnSlips(view.a) >= taxOnSlips(view.b) ? 'goes up' : 'goes down'} {peso(money(Math.abs(taxOnSlips(view.a) - taxOnSlips(view.b))), hide)}, to {peso(taxOnSlips(view.a), hide)}.
               </Text>
             )}
             <Text style={muted}>
-              SSS {peso(view.a.sss, hide)} · PhilHealth {peso(view.a.philhealth, hide)} · Pag-IBIG {peso(view.a.pagibig, hide)} a month.
+              {contributionsOnSlips(view.a).map((x) => `${x.label} ${peso(x.amount, hide)}`).join(' · ')} that month.
             </Text>
           </View>
         ) : (
@@ -346,11 +352,13 @@ export function RaiseWizard({
             </Text>
             <Text style={{ color: c.accentText, fontFamily: fonts.bodyBold, fontSize: 14 }}>{label(month)}</Text>
           </View>
-          {view && monthly ? (
+          {view ? (
             <Text style={muted}>
-              {peso(view.effect.perMonth, hide)} a month. 5-year total {peso(view.effect.total, hide)}.
+              {peso(money(change), hide)} {monthly ? 'a month' : kind === 'adjustment' ? 'once' : 'once a year'} (1st cutoff {peso(money(view.a.first.takeHome - view.b.first.takeHome), hide)}, 2nd {peso(money(view.a.second.takeHome - view.b.second.takeHome), hide)}).
+              {kind === 'adjustment' ? '' : ` Over five years from ${label(month)}: ${peso(view.effect.total, hide)}.`}
             </Text>
           ) : null}
+          {beforeStart ? <Text style={muted}>This is before your starting salary ({label(startsOn!)}), so it does not change any payslip.</Text> : null}
           {overPlaced ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 14 }}>The budget top-ups are more than the extra take-home. Go back and lower them.</Text> : null}
         </View>
       ) : null}

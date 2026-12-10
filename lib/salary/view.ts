@@ -1,3 +1,4 @@
+import { firstPaidMonth } from "./preview";
 import type { YearMonth } from "@/lib/domain/dates";
 import { addMonths, monthParts } from "@/lib/domain/dates";
 import { sub, sum, ZERO, type Money } from "@/lib/domain/money";
@@ -41,17 +42,24 @@ export interface EventRow {
   event: SalaryEvent;
   /** Change in monthly take-home from the month before the event; null for the start event and one-offs. */
   delta: Money | null;
+  per: "month" | "year";
 }
 
-/** Each event with its effect on monthly take-home (regular pay, expected events counted). */
+/**
+ * Each event with what it alone adds to take-home: the month it is first paid, with it and without it. Comparing with the month
+ * before would count everything else that changed then (the whole salary, in its first month).
+ */
 export function eventRows(input: SalaryInput): EventRow[] {
   return [...input.events]
     .sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth) || a.id.localeCompare(b.id))
     .map((event) => {
-      if (event.kind === "start" || event.kind === "adjustment") return { event, delta: null };
-      const after = buildMonthPay(salaryAt(input, event.effectiveMonth), input.settings, [], input.templates).takeHome;
-      const before = buildMonthPay(salaryAt(input, addMonths(event.effectiveMonth, -1)), input.settings, [], input.templates).takeHome;
-      return { event, delta: sub(after, before) };
+      if (event.kind === "start" || event.kind === "adjustment") return { event, delta: null, per: "month" as const };
+      const allowance = event.kind === "allowance" ? input.allowances.find((x) => x.id === event.allowanceId) : undefined;
+      const yearly = allowance?.frequency === "yearly";
+      const month = firstPaidMonth(event.effectiveMonth, yearly ? (allowance!.payMonth ?? 1) : null);
+      const without = { ...input, events: input.events.filter((e) => e.id !== event.id), allowances: input.allowances.filter((x) => x !== allowance) };
+      const pay = (i: SalaryInput) => buildMonthPay(salaryAt(i, month), i.settings, [], i.templates).takeHome;
+      return { event, delta: sub(pay(input), pay(without)), per: yearly ? ("year" as const) : ("month" as const) };
     });
 }
 

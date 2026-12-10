@@ -8,7 +8,8 @@ import { otherDeductionDrafts } from "@/lib/pay/other-deduction";
 import { eventRows, regularRange, salaryAt, yearRows, yearOf } from "@/lib/salary/view";
 import { createClient } from "@/lib/supabase/server";
 import { Money } from "@/components/v13/money";
-import { AllowanceControls, EventActions, ExpectedPill, OptimisticItem, ProjectedRaises } from "@/components/v13/salary/controls";
+import { AllowanceRow } from "@/components/v13/salary/allowance-row";
+import { EventActions, ExpectedPill, OptimisticItem, ProjectedRaises } from "@/components/v13/salary/controls";
 import { PayslipBuilder } from "@/components/v13/salary/payslip-builder";
 import { OtherDeductionCard } from "@/components/v13/salary/other-deduction";
 import { SavingsPlanCard } from "@/components/v13/salary/savings-plan";
@@ -103,23 +104,23 @@ function Timeline({ data }: { data: Awaited<ReturnType<typeof loadSalary>> }) {
           <section className="v-card" aria-labelledby="evh">
             <div className="v-row v-sp"><h2 id="evh">Events</h2><Link className="v-btn v-sm" href="/pay/new">Add with the wizard</Link></div>
             <div>
-              {events.map(({ event: e, delta }) => (
+              {events.map(({ event: e, delta, per }) => (
                 <OptimisticItem key={e.id} className="v-ev" initial={{ gone: false, status: e.status, cutoff: "second" }}>
                   <div className="v-when">{MON[Number(e.effectiveMonth.slice(5)) - 1]}<small>{e.effectiveMonth.slice(0, 4)}</small></div>
                   <div className="v-grow">
-                    <div className="v-evt"><b>{{ start: "Start", merit: "Merit raise", promotion: "Promotion", allowance: "Allowance change", adjustment: "One-off adjustment" }[e.kind]}</b><ExpectedPill /></div>
-                    <div className="v-sm v-muted v-one">
+                    <div className="v-evt"><b>{e.kind === "allowance" ? (input.allowances.find((x) => x.id === e.allowanceId)?.name ?? "Allowance") : { start: "Start", merit: "Merit raise", promotion: "Promotion", adjustment: "One-off adjustment" }[e.kind]}</b><ExpectedPill /></div>
+                    <div className="v-sm v-muted">
                       {e.kind === "merit" && e.pctBp != null ? `+${e.pctBp / 100}%` : null}
                       {e.newBase != null ? <>{e.kind === "merit" ? " → " : ""}base <Money value={e.newBase} /> a month</> : null}
                       {e.kind === "promotion" && (e.newBase == null) ? "Promotion" : null}
                       {e.kind === "adjustment" && e.oneOffAmount != null ? <><Money value={e.oneOffAmount} /> once{e.oneOffTaxable ? ", taxed" : ""}</> : null}
-                      {e.kind === "allowance" ? "A new allowance (see Recurring allowances)" : null}
+                      {e.kind === "allowance" ? `Allowance · ${input.allowances.find((x) => x.id === e.allowanceId)?.taxable ? "taxed" : "not taxed"}` : null}
                     </div>
                   </div>
                   {delta !== null ? (
                     <div className={`v-delta v-num ${delta >= 0 ? "v-pos" : "v-neg"}`} style={{ textAlign: "right" }}>
                       <Money value={delta} signed />
-                      <div className="v-xs v-muted" style={{ font: "600 12px var(--font-body)" }}>a month</div>
+                      <div className="v-xs v-muted" style={{ font: "600 12px var(--font-body)" }}>a {per}</div>
                     </div>
                   ) : <span className="v-pill">{e.kind === "start" ? "start" : "once"}</span>}
                   <EventActions id={e.id} kind={e.kind} />
@@ -133,17 +134,9 @@ function Timeline({ data }: { data: Awaited<ReturnType<typeof loadSalary>> }) {
             <div className="v-row v-sp"><h2 id="alh">Recurring allowances</h2><Link className="v-btn v-sm" href="/pay/new?kind=allowance">+ Add</Link></div>
             <div>
               {input.allowances.length === 0 ? <p className="v-muted v-sm">No allowances yet.</p> : null}
-              {input.allowances.map((al) => (
-                <OptimisticItem key={al.id} className="v-alw" initial={{ gone: false, status: "confirmed", cutoff: al.payslipCutoff }}>
-                  <div className="v-grow">
-                    <b className="v-one">{al.name}</b>
-                    <div className="v-sm v-muted v-one"><Money value={al.amount} /> · {al.frequency === "monthly" ? "every month" : `once a year, in ${MON[(al.payMonth ?? 1) - 1]}`} · from {label(al.startsOn)}{al.endsOn ? ` to ${label(al.endsOn)}` : ""} · {al.taxable ? "taxed" : "not taxed"}</div>
-                  </div>
-                  <AllowanceControls id={al.id} name={al.name} />
-                </OptimisticItem>
-              ))}
+              {input.allowances.map((al) => <AllowanceRow key={al.id} allowance={al} />)}
             </div>
-            <p className="v-xs v-muted" style={{ margin: "10px 0 0" }}>Taxed ones add to your taxable pay. You choose that when you add one; to change it, remove it and add it again. The cutoff you pick here is what the payslip builder uses.</p>
+            <p className="v-xs v-muted" style={{ margin: "10px 0 0" }}>Tap one to change or remove it. Taxed ones add to your taxable pay.</p>
           </section>
           <section className="v-card" aria-labelledby="prj">
             <h2 id="prj">Projected raises</h2>

@@ -112,18 +112,23 @@ export default function Salary() {
               <Text style={[s.h2, { color: c.ink, fontFamily: fonts.display }]}>Events</Text>
               <SmallBtn label="+ Raise" accent onPress={() => setOpen({ kind: 'raise', initial: null })} />
             </View>
-            {eventRows(input).map(({ event: e, delta }) => (
+            {eventRows(input).map(({ event: e, delta, per }) => (
               <Pressable key={e.id} onPress={() => setOpen({ kind: 'event', e, delta })} accessibilityRole="button" style={row}>
                 <View style={s.when}>
                   <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 14 }}>{MON[Number(e.effectiveMonth.slice(5)) - 1]}</Text>
                   <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 11 }}>{e.effectiveMonth.slice(0, 4)}</Text>
                 </View>
                 <Text style={{ flex: 1, color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>
-                  {KIND[e.kind] ?? e.kind}
+                  {e.kind === 'allowance' ? (input.allowances.find((x) => x.id === e.allowanceId)?.name ?? 'Allowance') : (KIND[e.kind] ?? e.kind)}
                   {e.kind === 'merit' && e.pctBp != null ? ` +${e.pctBp / 100}%` : ''}
                   {e.status === 'expected' ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}> expected</Text> : null}
                 </Text>
-                {delta !== null ? <Amount value={delta} signed style={{ color: delta >= 0 ? c.accentText : c.err }} /> : null}
+                {delta !== null ? (
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Amount value={delta} signed style={{ color: delta >= 0 ? c.accentText : c.err }} />
+                    <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 11 }}>a {per}</Text>
+                  </View>
+                ) : null}
                 <Text style={{ color: c.muted, fontSize: 18 }}>›</Text>
               </Pressable>
             ))}
