@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { payProgress, type BillingPeriod } from "@/lib/cards/billing";
+import { payProgress, periodOptions, type BillingPeriod } from "@/lib/cards/billing";
 import { formatPesos, money } from "@/lib/domain/money";
 import { shortDate } from "@/lib/now/format";
 import { Money } from "@/components/v13/money";
+import { Pick } from "@/components/v13/pick";
 
 const SLICE_COLORS = ["#4A7FE8", "#C08A12", "#12987A", "#64748B"];
 
@@ -30,12 +31,9 @@ export function Billing({ periods, head, actions }: { periods: BillingPeriod[]; 
         {head}
         <section className="v-card v-stack" aria-labelledby="bp" style={{ gap: 10 }}>
           <h2 id="bp">Billing periods</h2>
-          <div className="v-chips" role="group" aria-label="Statement">
-            {periods.map((x, i) => (
-              <button key={x.end} type="button" className="v-btn v-sm v-pchip" aria-pressed={x.end === p.end} onClick={() => setEnd(x.end)}>
-                {i === 0 ? `Running · to ${shortDate(x.end)}` : `${shortDate(x.end)} statement`}
-              </button>
-            ))}
+          <div className="v-field">
+            <span className="v-flab">Billing period</span>
+            <Pick label="Billing period" value={p.end} options={periodOptions(periods)} onChange={(v) => setEnd(v)} />
           </div>
           <div className="v-stat3">
             <div><small>{p.open ? "Charged" : "Statement"}</small><b><Money value={money(p.open ? p.spent : p.statement)} /></b></div>
@@ -95,8 +93,8 @@ function Charged({ p }: { p: BillingPeriod }) {
       {total === 0 ? (
         <p className="v-sm v-muted" style={{ margin: 0 }}>Nothing charged in this period.</p>
       ) : (
-        <div className="v-donutrow">
-          <svg width="130" height="130" viewBox="0 0 150 150" role="img" aria-label={words}>
+        <div className="v-donutrow v-big-donut">
+          <svg width="220" height="220" viewBox="0 0 150 150" role="img" aria-label={words}>
             {slices.map((s, i) => {
               const before = slices.slice(0, i).reduce((a, x) => a + x.amount, 0);
               return (

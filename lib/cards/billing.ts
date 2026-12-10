@@ -173,3 +173,13 @@ export function cardPeriods({ today, statementDay, dueDay, anchors, txns, owedNo
   }
   return out;
 }
+
+const PERIOD_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** The months the billing picker offers: the running one, and every earlier one that has a statement, a payment or a charge. */
+export function periodOptions(periods: readonly BillingPeriod[]): { value: string; label: string }[] {
+  return periods
+    .map((p, i) => ({ p, i }))
+    .filter(({ p, i }) => i === 0 || p.statement > 0 || p.payments.length > 0 || p.charges.count > 0)
+    .map(({ p, i }) => ({ value: p.end as string, label: `${PERIOD_MONTHS[Number(p.end.slice(5, 7)) - 1]} ${p.end.slice(0, 4)}${i === 0 ? " · running" : " statement"}` }));
+}

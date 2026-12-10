@@ -110,7 +110,7 @@ export default function Reminders() {
       </View>
       {empty ? <Notice>Nothing to remind you about.</Notice> : null}
       {now.payday
-        ? row('payday', 'cash-outline', 'Pay arrived?', `${now.payday.cutoff === 'first' ? '1st' : '2nd'} cutoff · ${peso(now.payday.amount, hide)}`, 'To confirm', true, true, () => setOpen({ kind: 'pay' }))
+        ? row('payday', 'cash-outline', 'Pay arrived?', `${now.payday.cutoff === 'first' ? '1st' : '2nd'} cutoff · ${peso(now.payday.amount, hide)}`, 'To confirm', false, true, () => setOpen({ kind: 'pay' }))
         : null}
       {now.dueLoans.map((loan) => {
         const badge = dueBadge(loan, today);

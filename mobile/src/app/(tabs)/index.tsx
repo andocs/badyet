@@ -17,7 +17,7 @@ import { cardReminders } from '@/lib/cards/reminders';
 import { ReminderBell } from '~/components/Reminders';
 import { manilaDate, type Bill, type Envelope, type NowTxn, type NowView } from '@/lib/now/summary';
 import { BillSheet } from '~/components/BillSheet';
-import { PanelSheet, PaydayCard } from '~/components/Payday';
+import { PanelSheet } from '~/components/Payday';
 import { AccountTile } from '~/components/AccountTile';
 import { GmailBanner } from '~/components/GmailBanner';
 import { stableColor } from '@/lib/accounts/order';
@@ -96,7 +96,6 @@ function Today() {
       <PaydayBanner date={data.nextPay.date} amount={data.nextPay.amount} today={today} next={data.nextPay.cutoff} />
       <GmailBanner />
       <HeldNotice />
-      {data.payday ? <PaydayCard payday={data.payday} accounts={data.accounts} onSaved={reload} /> : null}
       <Hero view={view} today={today} />
       <Recent txns={view.recent} today={today} pending={view.pendingCount} />
       <AccountsRow accounts={data.accounts} total={data.total} />

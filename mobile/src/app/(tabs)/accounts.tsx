@@ -84,6 +84,9 @@ export default function Accounts() {
   const all = data ? [...data.spending, ...data.funds] : [];
   const open = all.find((a) => a.id === openId) ?? null;
   const card = cards.data?.cards.find((x) => x.id === openId) ?? null;
+  // What "Pay in full" pays: what is left of the last statement, or everything owed when no statement is waiting.
+  const statement = card?.periods[1];
+  const cardDue = !card ? undefined : statement && statement.remaining > 0 ? { amount: statement.remaining, label: `Left on the ${shortDate(statement.end)} statement` } : { amount: Math.max(0, card.owed), label: 'Owed now' };
   // The toast comes after the sheet is gone: a native modal draws above it.
   const toast = useToast();
   const done = (message: string) => {
@@ -148,7 +151,7 @@ export default function Accounts() {
       {open && !sheet && !(card && open.kind === 'credit') ? <AccountDetailSheet a={open} onClose={() => setOpenId(null)} onReconcile={() => setSheet('reconcile')} onEditAccount={() => setSheet('edit')} onSaved={done} /> : null}
       {open && sheet === 'edit' ? <EditAccountSheet a={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
       {open && sheet === 'reconcile' ? <ReconcileSheet a={open} onClose={() => setSheet(null)} onSaved={done} /> : null}
-      {open && sheet === 'pay' ? <MoveSheet accounts={all} from={open} to={open.id} onClose={() => setSheet(null)} onSaved={done} /> : null}
+      {open && sheet === 'pay' ? <MoveSheet accounts={all} from={open} to={open.id} due={cardDue} onClose={() => setSheet(null)} onSaved={done} /> : null}
       {sheet === 'transfer' ? <TransferSheet accounts={all} onClose={() => setSheet(null)} onSaved={done} /> : null}
       {sheet === 'add' ? <AddAccountSheet onClose={() => setSheet(null)} onSaved={done} /> : null}
     </Screen>

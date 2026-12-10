@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holidayDay, holidayRows, nextHoliday } from "./view";
+import { holidayDay, holidayPage, holidayRows, nextHoliday } from "./view";
 
 describe("the holiday list", () => {
   const changes = [{ date: "2027-03-20", kind: "add" as const, name: "Eid'l Fitr" }, { date: "2026-12-24", kind: "remove" as const, name: null }];
@@ -13,5 +13,14 @@ describe("the holiday list", () => {
     expect(nextHoliday("2026-12-10", [])?.date).toBe("2026-12-24");
     expect(nextHoliday("2026-12-10", changes)?.date).toBe("2026-12-25");
     expect(holidayDay("2026-12-24")).toBe("Thu 24 Dec");
+  });
+});
+
+describe("holiday pages", () => {
+  const rows = holidayRows(2026, []);
+  it("shows five at a time, opening on the page with the next day", () => {
+    expect(holidayPage(rows, null, "2026-12-10")).toMatchObject({ pages: 4, page: 2, from: 11, to: 15, total: 18 });
+    expect(holidayPage(rows, 99, "2026-12-10")).toMatchObject({ page: 3, from: 16, to: 18 });
+    expect(holidayPage(rows, 0, "2026-12-10").shown).toHaveLength(5);
   });
 });

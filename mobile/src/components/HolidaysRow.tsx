@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { applyHolidayChanges, saveHoliday, type HolidayChange } from '@/lib/holidays/store';
-import { holidayDay, holidayRows, holidayYears, nextHoliday, type HolidayRow } from '@/lib/holidays/view';
+import { holidayDay, holidayPage, holidayRows, holidayYears, HOLIDAYS_PER_PAGE, nextHoliday, type HolidayRow } from '@/lib/holidays/view';
 import { DateInput } from '~/components/DateInput';
 import { MonthStepper } from '~/components/MonthStepper';
 import { SaveDeleteRow } from '~/components/SaveDeleteRow';
@@ -45,6 +45,13 @@ export function HolidaysRow() {
 
   const years = holidayYears(changes);
   const rows = holidayRows(year, changes);
+  // null = the page holding the next holiday.
+  const [page, setPage] = useState<number | null>(null);
+  const list = holidayPage(rows, page, today);
+  const toYear = (y: number) => {
+    setYear(y);
+    setPage(null);
+  };
   const next = nextHoliday(today, changes);
   const show = (to: Open) => {
     setProblem(null);
@@ -59,6 +66,8 @@ export function HolidaysRow() {
     setRound((n) => n + 1);
     setName('');
     setYear(Number(input.date.slice(0, 4)));
+    // Jump to the page with the day just added.
+    if (input.action === 'add') setPage(Math.floor(holidayRows(Number(input.date.slice(0, 4)), changes).filter((h) => h.date < input.date).length / HOLIDAYS_PER_PAGE));
     setOpen('list');
     toast(done);
   };
@@ -79,10 +88,10 @@ export function HolidaysRow() {
       {open === 'list' ? (
         <Sheet title="Holidays" icon="calendar-outline" onClose={() => show(null)} footer={<SaveDeleteRow onSave={() => show('add')} saveLabel="+ Add holiday" />}>
           <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>Paydays move to the working day before; card due dates to the next working day.</Text>
-          <MonthStepper label={String(year)} prevLabel="Previous year" nextLabel="Next year" prevDisabled={year <= years[0]!} nextDisabled={year >= years[years.length - 1]!} onPrev={() => setYear(year - 1)} onNext={() => setYear(year + 1)} />
+          <MonthStepper label={String(year)} prevLabel="Previous year" nextLabel="Next year" prevDisabled={year <= years[0]!} nextDisabled={year >= years[years.length - 1]!} onPrev={() => toYear(year - 1)} onNext={() => toYear(year + 1)} />
           <View>
             {rows.length === 0 ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 13 }}>No holidays listed for this year yet.</Text> : null}
-            {rows.map((h) => {
+            {list.shown.map((h) => {
               const off = h.state === 'off';
               const struck = off ? ({ textDecorationLine: 'line-through', color: c.muted } as const) : null;
               return (
@@ -96,6 +105,7 @@ export function HolidaysRow() {
               );
             })}
           </View>
+          {list.pages > 1 ? <MonthStepper label={`${list.from}–${list.to} of ${list.total}`} prevLabel="Previous holidays" nextLabel="More holidays" prevDisabled={list.page === 0} nextDisabled={list.page >= list.pages - 1} onPrev={() => setPage(list.page - 1)} onNext={() => setPage(list.page + 1)} /> : null}
           <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Eid’l Fitr and Eid’l Adha are announced later: add them here.</Text>
         </Sheet>
       ) : null}

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { saveHolidayAction } from "@/app/(v13)/settings/actions";
 import type { HolidayChange } from "@/lib/holidays/store";
-import { holidayDay, holidayRows, holidayYears, type HolidayRow } from "@/lib/holidays/view";
+import { holidayDay, holidayPage, holidayRows, holidayYears, HOLIDAYS_PER_PAGE, type HolidayRow } from "@/lib/holidays/view";
 import { useToast } from "./feedback";
 import { DatePicker } from "./pickers";
 import { SalaryDialog } from "./salary/salary-dialog";
@@ -22,6 +22,10 @@ export function HolidaysCard({ changes, today }: { changes: HolidayChange[]; tod
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const rows = holidayRows(year, changes);
+  // null = the page holding the next holiday.
+  const [page, setPage] = useState<number | null>(null);
+  const list = holidayPage(rows, page, today);
+  const toYear = (y: number) => { setYear(y); setPage(null); };
 
   const save = (input: { date: string; action: "add" | "off" | "reset"; name?: string }, done: string) => {
     setError(null);
@@ -34,6 +38,8 @@ export function HolidaysCard({ changes, today }: { changes: HolidayChange[]; tod
         setDate("");
         setName("");
         setYear(Number(input.date.slice(0, 4)));
+        // Stay where you are, or jump to the page with the day just added.
+        if (input.action === "add") setPage(Math.floor(holidayRows(Number(input.date.slice(0, 4)), changes).filter((h) => h.date < input.date).length / HOLIDAYS_PER_PAGE));
         toast(done);
       }
     });
@@ -49,13 +55,13 @@ export function HolidaysCard({ changes, today }: { changes: HolidayChange[]; tod
         <button type="button" className="v-btn v-sm v-pri" style={{ whiteSpace: "nowrap" }} onClick={() => { setError(null); setAdding(true); }}>+ Add holiday</button>
       </div>
       <div className="v-row v-sp">
-        <button type="button" className="v-iconbtn v-s" aria-label="Previous year" disabled={year <= years[0]!} onClick={() => setYear(year - 1)}>‹</button>
+        <button type="button" className="v-iconbtn v-s" aria-label="Previous year" disabled={year <= years[0]!} onClick={() => toYear(year - 1)}>‹</button>
         <b className="v-disp" style={{ fontSize: 17 }}>{year}</b>
-        <button type="button" className="v-iconbtn v-s" aria-label="Next year" disabled={year >= years[years.length - 1]!} onClick={() => setYear(year + 1)}>›</button>
+        <button type="button" className="v-iconbtn v-s" aria-label="Next year" disabled={year >= years[years.length - 1]!} onClick={() => toYear(year + 1)}>›</button>
       </div>
       <div className="v-hols">
         {rows.length === 0 ? <div className="v-xs v-muted">No holidays listed for this year yet.</div> : null}
-        {rows.map((h) => (
+        {list.shown.map((h) => (
           <button key={h.date} type="button" className={`v-hol ${h.state === "off" ? "v-off" : ""}`} onClick={() => { setError(null); setOpen(h); }}>
             <b>{holidayDay(h.date)}</b>
             <span>{h.name}</span>
@@ -64,6 +70,13 @@ export function HolidaysCard({ changes, today }: { changes: HolidayChange[]; tod
           </button>
         ))}
       </div>
+      {list.pages > 1 ? (
+        <div className="v-row v-sp">
+          <button type="button" className="v-iconbtn v-s" aria-label="Previous holidays" disabled={list.page === 0} onClick={() => setPage(list.page - 1)}>‹</button>
+          <span className="v-xs v-muted">{list.from}–{list.to} of {list.total}</span>
+          <button type="button" className="v-iconbtn v-s" aria-label="More holidays" disabled={list.page >= list.pages - 1} onClick={() => setPage(list.page + 1)}>›</button>
+        </div>
+      ) : null}
       <div className="v-xs v-muted">Built-in days come from the yearly proclamation. Eid’l Fitr and Eid’l Adha are announced later: add them here.</div>
 
       <SalaryDialog open={adding} onClose={() => setAdding(false)} title="Add holiday">

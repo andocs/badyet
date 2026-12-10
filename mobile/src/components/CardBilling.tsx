@@ -1,9 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppSwitch } from '~/components/AppSwitch';
 import Svg, { Circle, G, Text as SvgText } from 'react-native-svg';
-import { cycleInfo, daysBetween, ordinal, payProgress, type BillingPeriod } from '@/lib/cards/billing';
+import { cycleInfo, daysBetween, ordinal, payProgress, periodOptions, type BillingPeriod } from '@/lib/cards/billing';
 import type { Card } from '@/lib/cards/load';
 import { DEFAULT_WARN_PCT, DUE_SOON } from '@/lib/cards/reminders';
 import { parseCardSettings, saveCardSettings } from '@/lib/cards/save';
@@ -16,6 +16,7 @@ import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
 import { SlideSwitch } from '~/components/SlideSwitch';
 import { Stepper } from '~/components/Stepper';
 import { Amount, Bar, Chip } from '~/components/ui';
+import { Dropdown } from '~/components/Dropdown';
 import { useHide } from '~/lib/hide';
 import { peso } from '~/lib/money';
 import { supabase } from '~/lib/supabase';
@@ -41,7 +42,7 @@ export function CardBilling({ card, onEdit, onPay }: { card: Card; onEdit: () =>
   const actions = (
     <View style={s.two}>
       <Pressable onPress={onPay} accessibilityRole="button" style={[s.btn, { backgroundColor: c.accent }]}>
-        <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>Record a payment</Text>
+        <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>Record payment</Text>
       </Pressable>
       <Pressable onPress={onEdit} accessibilityRole="button" style={[s.btn, { backgroundColor: c.soft }]}>
         <Text style={heading}>Card settings</Text>
@@ -90,11 +91,7 @@ export function CardBilling({ card, onEdit, onPay }: { card: Card; onEdit: () =>
   return (
     <View style={{ gap: 10 }}>
       {usage}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} accessibilityLabel="Statement, scroll sideways">
-        {card.periods.map((x, i) => (
-          <Chip key={x.end} label={i === 0 ? `Running · to ${shortDate(x.end)}` : `${shortDate(x.end)} statement`} on={x.end === p.end} onPress={() => setEnd(x.end)} />
-        ))}
-      </ScrollView>
+      <Dropdown label="Billing period" value={p.end} options={periodOptions(card.periods)} onChange={(v) => setEnd(v)} />
       <View style={box}>
         <View style={s.two}>
           {stat(p.open ? 'Charged' : 'Statement', p.open ? p.spent : p.statement, c.ink)}

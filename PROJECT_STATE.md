@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-90 built on branch, waiting for approval to publish
+- **Active slice / milestone:** rev-94 built, not committed
 - **Gate:** waiting
-- **Next action:** Owner applies supabase/migrations/20261231000600_holiday_changes.sql, then says to commit, push and publish rev-93.
+- **Next action:** Owner reviews the rev-94 changes, then commit, push and OTA on request.
 - **User to-do now:** Check the 2027 holiday list against the Official Gazette; add Eid dates in Settings when proclaimed.
 
 ## 3. Execution log
@@ -66,6 +66,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 08:37 | rev-93 | Holiday editor mockup ready for approval: docs/mockups/holidays/index.html (web Settings card, phone Settings row and sheets). | -
 - 2026-12-10 08:47 | rev-93 | Holiday editor built on web and phone (uncommitted). tsc and lint clean, web 871 and phone 206 tests pass; screens checked on sample data. Saving untested until the migration is applied. | -
 - 2026-12-10 08:51 | rev-93 | Owner applied the holiday_changes migration. Committing, pushing, publishing OTA. | -
+- 2026-12-10 08:52 | rev-93 | Pushed 3a45929; OTA published (group 285c88fc-2ae7-44a6-9142-ecca64470137, runtime 1.1.0); Vercel preview OK. Not merged to main. | -
+- 2026-12-10 10:26 | rev-94 | UI changes (uncommitted): pay card off phone Now (green reminder only), Record payment with Pay in full or partial, web account panel icon buttons, bigger web donut, billing period picker with months that have data, holidays five per page, new phone reconcile icon. Web 872 and phone 206 tests pass; screens checked on sample data. | -
 
 ## 4. Open questions
 
@@ -99,7 +101,6 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - [x] Q28: rev-37 plan design -> A plan replaces the whole budget (copied, then edited); start and end picked as cutoffs; no overlaps
 - [x] Q29: REMIND USER: capture rule with only one of 'Money leaves'/'Money arrives in' set ignores that account and saves ordinary spending/income (captureRun place(), decide()). Fix offered with matching the source and rule editor layouts. -> Approved: fix as part of rev-59 build
 - [x] Q30: lib/capture/email.test.ts holds what looks like a real Grab receipt (card digits, places) in the public repo: replace with made-up data? -> Replaced the Grab receipt details (3 files). Other real-looking bank and delivery email samples remain: ask.
-- [ ] Q31: Which PH holidays apply: regular and special non-working both assumed
 
 ## 5. Token & usage ledger
 
@@ -807,3 +808,4 @@ _None yet._
 
 ## Resolved questions
 
+- Q31: Which PH holidays apply: regular and special non-working both assumed -> Built-in PH list (regular and special non-working) plus the owner's editable list (2026-12-10)

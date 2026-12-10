@@ -62,3 +62,7 @@
 .v13 .v-remic.v-r-target{background:#7A3FB8}
 .v13 .v-rempop{align-items:stretch;text-align:center;gap:10px}
 .v13 .v-rempop .v-remic{width:56px;height:56px;font-size:24px;align-self:center}
+/* the charges donut is big enough for a five or six figure total, centred over its legend */
+.v13 .v-donutrow.v-big-donut{flex-direction:column;align-items:center;gap:16px}
+.v13 .v-big-donut .v-legend{align-self:stretch;flex:none}
+.v13 .v-big-donut .v-donutsum{font-size:17px}
