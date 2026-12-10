@@ -1,3 +1,4 @@
+import { applyHolidayChanges } from "@/lib/holidays/store";
 import { monthEditsOf } from "@/lib/pay/month-edits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isoDate, type YearMonth } from "@/lib/domain/dates";
@@ -70,6 +71,8 @@ export async function loadSalary(supabase: SupabaseClient): Promise<SalaryData> 
     supabase.from("pay_settings").select("other_deductions").maybeSingle(),
     // "This month only" payslip changes; a database without that update has none.
     supabase.from("payslip_month_edits").select("month, cutoff, source, label, amount"),
+    // Your holiday changes, in force before any payday or cutoff is worked out.
+    applyHolidayChanges(supabase),
   ]);
 
   const ps = us.data as { first_payday_day: number; second_payday_day: number } | null;

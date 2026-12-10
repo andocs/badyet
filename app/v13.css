@@ -1043,3 +1043,11 @@ html:has(.v13),.v13,.v13 *{scrollbar-width:thin;scrollbar-color:rgba(127,140,165
 @media(min-width:760px){.v13 .v-fdlg.v-sdside .v-qa{max-height:100dvh;height:100dvh}}
 .v13 .v-spedit .v-spamt{width:146px}
 .v13 .v-spedit .v-spfund .v-pk{width:100%;max-width:none;min-width:0}
+
+/* Settings: the holiday list */
+.v13 .v-hols{display:flex;flex-direction:column}
+.v13 .v-hol{display:grid;grid-template-columns:96px minmax(0,1fr) auto 12px;gap:12px;align-items:center;width:100%;padding:11px 6px;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer}
+.v13 .v-hol:hover{background:var(--soft)}
+.v13 .v-hol b{font:800 14px var(--font-display),system-ui,sans-serif}
+.v13 .v-hol i{font-style:normal;color:var(--muted)}
+.v13 .v-hol.v-off b,.v13 .v-hol.v-off>span:first-of-type{text-decoration:line-through;color:var(--muted)}

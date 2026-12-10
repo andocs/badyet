@@ -7,6 +7,7 @@ import { BackgroundCard } from '~/components/BackgroundCard';
 import { GmailBanner } from '~/components/GmailBanner';
 import { GmailCard } from '~/components/GmailCard';
 import { AppSwitch } from '~/components/AppSwitch';
+import { HolidaysRow } from '~/components/HolidaysRow';
 import { AccountRow, ExportRow, GmailAlertCard, OfficeDaysRow, PaydaysRow } from '~/components/SettingsRows';
 import { UpdatesCard } from '~/components/UpdatesCard';
 import { useHide } from '~/lib/hide';
@@ -45,6 +46,7 @@ export default function Settings() {
       <GmailBanner />
       <AccountRow />
       <PaydaysRow />
+      <HolidaysRow />
       <OfficeDaysRow />
       <Card>
         <Label>Looks</Label>

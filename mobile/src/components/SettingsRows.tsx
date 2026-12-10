@@ -1,6 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import { isoDate, nextPayday } from '@/lib/domain/dates';
+import { cutoffSettingsFromPaydays } from '@/lib/engine/months';
+import { applyHolidayChanges } from '@/lib/holidays/store';
+import { holidayDay } from '@/lib/holidays/view';
+import { todayManila } from '@/lib/plans/validate';
 import { AppSwitch } from '~/components/AppSwitch';
 import { Dropdown } from '~/components/Dropdown';
 import { Sheet, SheetActions } from '~/components/Sheet';
@@ -78,10 +83,8 @@ export function PaydaysRow() {
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      void supabase
-        .from('user_settings')
-        .select('first_payday_day, second_payday_day')
-        .maybeSingle()
+      void applyHolidayChanges(supabase)
+        .then(() => supabase.from('user_settings').select('first_payday_day, second_payday_day').maybeSingle())
         .then(({ data }) => {
           if (!live || !data) return;
           setFirst(String(data.first_payday_day));
@@ -107,12 +110,12 @@ export function PaydaysRow() {
   const c = useTheme();
   return (
     <>
-      <RowCard label="Paydays" value={`${ord(a)} and ${ord(b)}`} onPress={() => setOpen(true)} hint="Change paydays" />
+      <RowCard label="Paydays" value={`${ord(a)} and ${ord(b)}`} note={`Next: ${holidayDay(nextPayday(isoDate(todayManila()), cutoffSettingsFromPaydays(a, b)).date)}`} onPress={() => setOpen(true)} hint="Change paydays" />
       {open ? (
         <Sheet title="Paydays" icon="calendar-outline" onClose={() => setOpen(false)}>
           <Dropdown label="First payday" value={first} options={DAYS} onChange={setFirst} />
           <Dropdown label="Second payday" value={second} options={DAYS} onChange={setSecond} />
-          <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Cutoffs run payday to payday: paid the {ord(a)} covers the {ord(a + 1)} to the {ord(Math.max(1, b - 1))}.</Text>
+          <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Cutoffs run payday to payday: paid the {ord(a)} covers the {ord(a + 1)} to the {ord(Math.max(1, b - 1))}. A payday on a weekend or holiday is paid the working day before.</Text>
           <SheetActions onSave={save} busy={busy} problem={problem} saveLabel="Save paydays" />
         </Sheet>
       ) : null}

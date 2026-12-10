@@ -1,3 +1,4 @@
+import { applyHolidayChanges } from "@/lib/holidays/store";
 import { loadReimbursements, reimbursementOverrides } from "@/lib/budget/reimburse";
 import { settledDays } from "@/lib/budget/pools";
 import { loadLending } from "@/lib/lending/load";
@@ -94,7 +95,7 @@ const daysSince = (from: string, to: string) => Math.round((Date.parse(`${to}T00
 
 export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
   const today = isoDate(todayManila());
-  const { data: s } = await supabase.from("user_settings").select("first_payday_day, second_payday_day, office_days, rto_amount").maybeSingle();
+  const [{ data: s }] = await Promise.all([supabase.from("user_settings").select("first_payday_day, second_payday_day, office_days, rto_amount").maybeSingle(), applyHolidayChanges(supabase)]);
   const settings = (s as SettingsRow | null) ?? { first_payday_day: 10, second_payday_day: 25, office_days: [1, 2], rto_amount: 0 };
   const paydays = { first: settings.first_payday_day, second: settings.second_payday_day };
   const { period, budgetMonth } = currentCutoff(today, paydays);

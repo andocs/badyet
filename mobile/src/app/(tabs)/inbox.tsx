@@ -7,6 +7,7 @@ import { AppSwitch } from '~/components/AppSwitch';
 import { PressScale } from '~/components/PressScale';
 import { DEFAULT_CUTOFFS, isoDate, type CutoffSettings } from '@/lib/domain/dates';
 import { cutoffSettingsFromPaydays } from '@/lib/engine/months';
+import { applyHolidayChanges } from '@/lib/holidays/store';
 import { money } from '@/lib/domain/money';
 import { relativeDay, timeLabel } from '@/lib/now/format';
 import { isRefundRow, needsCategory, NO_PURCHASE, purchaseOptions, refundEffect, refundLabel } from '@/lib/refunds/forms';
@@ -425,10 +426,8 @@ export default function Inbox() {
   const [cutoffs, setCutoffs] = useState<CutoffSettings>(DEFAULT_CUTOFFS);
   useEffect(() => {
     let live = true;
-    void supabase
-      .from('user_settings')
-      .select('first_payday_day, second_payday_day')
-      .maybeSingle()
+    void applyHolidayChanges(supabase)
+      .then(() => supabase.from('user_settings').select('first_payday_day, second_payday_day').maybeSingle())
       .then(({ data: d }) => {
         if (live && d) setCutoffs(cutoffSettingsFromPaydays(Number(d.first_payday_day), Number(d.second_payday_day)));
       });

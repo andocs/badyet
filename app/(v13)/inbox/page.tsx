@@ -1,3 +1,4 @@
+import { applyHolidayChanges } from "@/lib/holidays/store";
 import { HELD_COLUMNS, type HeldRow } from "@/lib/capture/held";
 import { transferHoldUntil, type HoldAccount } from "@/lib/capture/hold";
 import { SOURCE_INFO, isSource } from "@/lib/capture/sources";
@@ -60,6 +61,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<Re
   // All activity: found in the database, so search and filters cover the whole history.
   let found = supabase.from("transactions").select(cols).neq("status", "ignored");
   if (filter.date) {
+    await applyHolidayChanges(supabase);
     const s = (await supabase.from("user_settings").select("first_payday_day, second_payday_day").maybeSingle()).data as { first_payday_day: number; second_payday_day: number } | null;
     const range = dateRange(filter.date, today, { first: s?.first_payday_day ?? 10, second: s?.second_payday_day ?? 25 })!;
     const { gte, lt } = manilaBounds(range);

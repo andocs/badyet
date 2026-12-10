@@ -17,6 +17,26 @@ export const PH_HOLIDAYS: readonly string[] = [
 
 export const BUILT_IN_HOLIDAYS: ReadonlySet<string> = new Set(PH_HOLIDAYS);
 
+const NAMES: Record<string, string> = {
+  "01-01": "New Year's Day", "04-09": "Araw ng Kagitingan", "05-01": "Labor Day", "06-12": "Independence Day", "08-21": "Ninoy Aquino Day",
+  "11-01": "All Saints' Day", "11-02": "All Souls' Day", "11-30": "Bonifacio Day", "12-08": "Immaculate Conception", "12-24": "Christmas Eve",
+  "12-25": "Christmas Day", "12-30": "Rizal Day", "12-31": "Last day of the year",
+};
+/** The days that move with the calendar. */
+const MOVING: Record<string, string> = {
+  "2026-02-17": "Chinese New Year", "2026-04-02": "Maundy Thursday", "2026-04-03": "Good Friday", "2026-04-04": "Black Saturday", "2026-08-31": "National Heroes Day",
+  "2027-02-06": "Chinese New Year", "2027-03-25": "Maundy Thursday", "2027-03-26": "Good Friday", "2027-03-27": "Black Saturday", "2027-08-30": "National Heroes Day",
+};
+export const holidayName = (date: string): string => MOVING[date] ?? NAMES[date.slice(5)] ?? "Holiday";
+
+let active: ReadonlySet<string> = BUILT_IN_HOLIDAYS;
+/** The list in force: the built-in days with your changes, once they have been loaded. */
+export const activeHolidays = (): ReadonlySet<string> => active;
+
+export function setHolidayChanges(changes: readonly { date: string; kind: "add" | "remove" }[]): void {
+  active = holidaySet(changes);
+}
+
 /** The built-in list with the user's own changes: days added, and built-in days they say are working days after all. */
 export function holidaySet(changes: readonly { date: string; kind: "add" | "remove" }[] = []): ReadonlySet<string> {
   if (changes.length === 0) return BUILT_IN_HOLIDAYS;
@@ -30,13 +50,13 @@ export function holidaySet(changes: readonly { date: string; kind: "add" | "remo
 
 const DAY = 86_400_000;
 
-export function isWorkingDay(date: string, holidays: ReadonlySet<string> = BUILT_IN_HOLIDAYS): boolean {
+export function isWorkingDay(date: string, holidays: ReadonlySet<string> = activeHolidays()): boolean {
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   return weekday !== 0 && weekday !== 6 && !holidays.has(date);
 }
 
 /** The date itself when it is a working day, otherwise the next working day after it. */
-export function laterWorkingDay(date: string, holidays: ReadonlySet<string> = BUILT_IN_HOLIDAYS): string {
+export function laterWorkingDay(date: string, holidays: ReadonlySet<string> = activeHolidays()): string {
   let at = Date.parse(`${date}T00:00:00Z`);
   let day = date;
   for (let i = 0; i < 31 && !isWorkingDay(day, holidays); i += 1) {
@@ -47,7 +67,7 @@ export function laterWorkingDay(date: string, holidays: ReadonlySet<string> = BU
 }
 
 /** The date itself when it is a working day, otherwise the closest working day before it. */
-export function earlierWorkingDay(date: string, holidays: ReadonlySet<string> = BUILT_IN_HOLIDAYS): string {
+export function earlierWorkingDay(date: string, holidays: ReadonlySet<string> = activeHolidays()): string {
   let at = Date.parse(`${date}T00:00:00Z`);
   let day = date;
   for (let i = 0; i < 31 && !isWorkingDay(day, holidays); i += 1) {

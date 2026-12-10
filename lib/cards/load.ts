@@ -1,3 +1,4 @@
+import { applyHolidayChanges } from "@/lib/holidays/store";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addMonths, makeDate, monthOf, type IsoDate } from "@/lib/domain/dates";
 import { money } from "@/lib/domain/money";
@@ -51,7 +52,7 @@ async function paymentSources(supabase: SupabaseClient, rows: readonly TxnRow[])
 
 /** Your credit cards with their billing periods. `goalsReady` is false until the card-goals migration has been run. */
 export async function loadCards(supabase: SupabaseClient, today: IsoDate): Promise<{ cards: Card[]; goalsReady: boolean }> {
-  const acct = await supabase.from("accounts").select("id, name, credit_limit, statement_day, due_day").eq("kind", "credit").is("archived_at", null).order("sort").order("created_at");
+  const [acct] = await Promise.all([supabase.from("accounts").select("id, name, credit_limit, statement_day, due_day").eq("kind", "credit").is("archived_at", null).order("sort").order("created_at"), applyHolidayChanges(supabase)]);
   if (acct.error) throw new Error("Could not load your cards.");
   const accounts = (acct.data ?? []) as AccountRow[];
   if (accounts.length === 0) return { cards: [], goalsReady: true };

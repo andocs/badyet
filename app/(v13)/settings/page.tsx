@@ -4,18 +4,30 @@ import { HideAmounts } from "@/components/hide-amounts";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ExportData, NotificationsCard, PaydaysCard } from "@/components/v13/settings";
 import { createClient } from "@/lib/supabase/server";
+import { HolidaysCard } from "@/components/v13/holidays-card";
+import { isoDate, nextPayday, paydayOn } from "@/lib/domain/dates";
+import { cutoffSettingsFromPaydays } from "@/lib/engine/months";
+import { applyHolidayChanges } from "@/lib/holidays/store";
+import { holidayDay } from "@/lib/holidays/view";
+import { todayManila } from "@/lib/plans/validate";
 
 export const metadata = { title: "Settings · Bad(yet)" };
 
 export default async function Settings() {
   const supabase = await createClient();
   if (!supabase) return <p className="v-main">Supabase is not configured.</p>;
-  const [s, rulesRes, catRes] = await Promise.all([
+  const [s, rulesRes, catRes, holidays] = await Promise.all([
     supabase.from("user_settings").select("first_payday_day, second_payday_day, notif_capture_enabled").maybeSingle(),
     supabase.from("merchant_rules").select("id, pattern, category_id").order("created_at"),
     supabase.from("categories").select("id, name, archived_at").order("sort"),
+    applyHolidayChanges(supabase),
   ]);
   const row = (s.data as { first_payday_day: number; second_payday_day: number; notif_capture_enabled: boolean } | null) ?? { first_payday_day: 10, second_payday_day: 25, notif_capture_enabled: false };
+  const today = todayManila();
+  const cutoffs = cutoffSettingsFromPaydays(row.first_payday_day, row.second_payday_day);
+  const coming = nextPayday(isoDate(today), cutoffs);
+  const nominal = paydayOn(coming.month, coming.which, { firstStartDay: cutoffs.firstStartDay, secondStartDay: cutoffs.secondStartDay }).date;
+  const nextNote = `Next payday: ${holidayDay(coming.date)}.${nominal === coming.date ? "" : ` The ${Number(nominal.slice(8))} is not a working day.`}`;
   const cat = new Map(((catRes.data ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
   const rules = ((rulesRes.data ?? []) as { id: string; pattern: string; category_id: string }[]).map((r) => ({ id: r.id, pattern: r.pattern, category: cat.get(r.category_id) ?? "a category" }));
 
@@ -23,7 +35,8 @@ export default async function Settings() {
     <main className="v-main">
       <div className="v-narrow v-stack">
         <div><h1>Settings</h1><div className="v-lbl">Plain and short. Everything about money lives in Plan.</div></div>
-        <PaydaysCard first={row.first_payday_day} second={row.second_payday_day} />
+        <PaydaysCard first={row.first_payday_day} second={row.second_payday_day} nextNote={nextNote} />
+        <HolidaysCard changes={holidays} today={today} />
         <section className="v-card v-stack" aria-labelledby="tx">
           <h2 id="tx">Tax and contributions</h2>
           <div className="v-row v-sp v-top"><div><b>Tables in use</b><div className="v-xs v-muted">Income tax: the 2023 TRAIN schedule. SSS: 5% of the monthly salary credit (SSS schedule effective January 2025, ₱250 to ₱1,750). Pag-IBIG: 2% of up to ₱10,000 (₱200 at most). PhilHealth: 2.5% of base, between ₱10,000 and ₱100,000. Type your own amount in the payslip builder to override any of them.</div></div><span className="v-pill v-ok">Applied to every year</span></div>

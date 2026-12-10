@@ -11,8 +11,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-90 built on branch, waiting for approval to publish
 - **Gate:** waiting
-- **Next action:** rev-93: mock up the editable holiday list in Settings (web and phone) for approval, then migration and UI; commit and publish when the owner asks.
-- **User to-do now:** Check the 2027 holiday list against the Official Gazette; add Eid dates when proclaimed.
+- **Next action:** Owner applies supabase/migrations/20261231000600_holiday_changes.sql, then says to commit, push and publish rev-93.
+- **User to-do now:** Check the 2027 holiday list against the Official Gazette; add Eid dates in Settings when proclaimed.
 
 ## 3. Execution log
 
@@ -62,6 +62,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 01:35 | rev-92 | Committed 116e33f on rev/92-phone-web-polish, pushed; OTA published to preview (update group a24a95bf-6d28-49f8-aef1-c19b163670c7, runtime 1.1.0). | -
 - 2026-12-10 08:27 | rev-93 | Paydays and card due dates move earlier off weekends and PH holidays (built-in 2026-2027 list from Proclamations 1006 and 1427); cutoffs follow the shifted pay; pay prompt starts on payday itself and is in phone Reminders and bell. Web 869 and phone 206 tests pass, emulator checked. Uncommitted. | -
 - 2026-12-10 08:31 | rev-93 | Owner: card due dates move LATER (paydays stay earlier). Applied; committing, pushing and publishing OTA on branch rev/92-phone-web-polish. | -
+- 2026-12-10 08:33 | rev-93 | Pushed d813f35, OTA published (group ad24ef43-88a1-487f-9f2b-5819bfb28104, runtime 1.1.0), Vercel preview OK. | -
+- 2026-12-10 08:37 | rev-93 | Holiday editor mockup ready for approval: docs/mockups/holidays/index.html (web Settings card, phone Settings row and sheets). | -
+- 2026-12-10 08:47 | rev-93 | Holiday editor built on web and phone (uncommitted). tsc and lint clean, web 871 and phone 206 tests pass; screens checked on sample data. Saving untested until the migration is applied. | -
+- 2026-12-10 08:51 | rev-93 | Owner applied the holiday_changes migration. Committing, pushing, publishing OTA. | -
 
 ## 4. Open questions
 
