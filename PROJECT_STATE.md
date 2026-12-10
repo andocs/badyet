@@ -11,8 +11,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-98 Payslip save controls
 - **Gate:** waiting
-- **Next action:** Owner approves updated docs/mockups/rev-98/all.html; then build rev-98.
-- **User to-do now:** Run migrations 20261231000700_bonus_taxable.sql and 20261231000800_month_edits_all_lines.sql in Supabase (if not done). Reopen the phone app and try rev-95 to 97. Check the year tax card against a real payslip. Check the 2027 holiday list; add Eid dates when proclaimed.
+- **Next action:** Owner confirms shipping rev-98 (needs migration 20261231000900).
+- **User to-do now:** Run 20261231000900_payslip_taxable_lines.sql in Supabase (after 000800 and 000700 if not yet run). Check the year tax card against a real payslip. Check the 2027 holiday list; add Eid dates when proclaimed.
 
 ## 3. Execution log
 
@@ -67,6 +67,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 17:48 | rev-98 | Owner: no inline new-line row; Add line (sheet) and Save per payslip, Save is a dropdown on planned; month navigation instead of dropdown. Mockups redone. | -
 - 2026-12-10 18:03 | rev-98 | Owner changes: Add line beside Save payslip; sheet layout; bonus subtitles (non-taxable vs de minimis); phone month dropdown stays, fewer switches, month settings removed. Mockups redone. | -
 - 2026-12-10 18:17 | rev-98 | Owner changes: (de minimis) titles; phone Tax pill, no repeat tick, month navigation and monthly total hero, Save payslip dropdown on phone cards. Phone screenshots recaptured; found take-home overflow from rev-97. | -
+- 2026-12-10 18:29 | rev-98 | Committed on rev/98-payslip-save; not pushed. | f9a8199
 
 ## 4. Open questions
 
