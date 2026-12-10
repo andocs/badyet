@@ -11,8 +11,8 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-96 Bonus form
 - **Gate:** waiting
-- **Next action:** Owner approves docs/mockups/rev-96/all.html (phone Kind: 3 pills, none for one-offs); then build rev-96.
-- **User to-do now:** Force-close and reopen the phone app (up to twice) and try the rev-95 changes. Check the 2027 holiday list; add Eid dates when proclaimed.
+- **Next action:** Owner decides: ship rev-96 (apply the bonus_taxable migration), then rev-97 mockups.
+- **User to-do now:** Run supabase/migrations/20261231000700_bonus_taxable.sql in the Supabase SQL editor. Try rev-95 on the phone. Check the 2027 holiday list; add Eid dates when proclaimed.
 
 ## 3. Execution log
 
@@ -58,6 +58,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 13:35 | rev-95 | Built payment dropdown, billing picker move, phone statement month picker, bonus in pay total. Checks pass. Not committed; reconcile icon pending. | -
 - 2026-12-10 13:42 | rev-95 | Committed locally on rev/95-accounts-polish; not pushed, no OTA. | 488b4e6
 - 2026-12-10 13:51 | rev-95 | Merged to main as PR #14 (37e431a), main deploy success; OTA published (group 0fe99abe-ee50-4604-a028-87ee3e5a75d2, runtime 1.1.0). Branch rev/95-accounts-polish not deleted. | 37e431a
+- 2026-12-10 14:05 | rev-96 | Committed on rev/96-bonus-form; not pushed. Migration bonus_taxable to be applied by owner. | 645c2fa
 
 ## 4. Open questions
 
