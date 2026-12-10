@@ -4,8 +4,8 @@ import { fromRatio, min, money, mulBp, sub, ZERO, type Money } from "@/lib/domai
 import { cipGross } from "@/lib/domain/windfall";
 import type { PayProfile } from "@/lib/pay/compute";
 import { CIP_COMPONENT_DENOMINATOR, CIP_MULTIPLIER_DENOMINATOR, computeEvents, type WindfallEvent, EXEMPTION_CAP } from "@/lib/windfall/compute";
-import { TAX_ROWS } from "@/lib/pay/tax-table";
-import { buildMonthPay, cutoffIncomeTax, type PayslipTemplate } from "./payslip";
+import { regularTaxSeries } from "./chain";
+import type { PayslipTemplate } from "./payslip";
 import type { MonthSalary } from "./salary";
 import type { Assumptions, BonusInstance, BonusRule, BonusSplit, PayCutoff, PaySettings } from "./types";
 
@@ -114,6 +114,7 @@ export function planBonuses(
   for (const year of years) {
     const landings = landingsIn(rules.filter((r) => r.recurrence === "yearly" || r.onceOn), instances, year);
     const events: WindfallEvent[] = [];
+    const planned: { l: ReturnType<typeof landingsIn>[number]; gross: Money; deMinimis: Money; exempt: Money; room: Money; received: boolean; taxFree: boolean; payment: BonusPayment }[] = [];
     landings.forEach((l, i) => {
       const received = l.instance?.status === "received" && l.instance.grossActual != null;
       const gross = received ? (l.instance!.grossActual as Money) : grossFor(l.rule, year, l.instance, salaryOf, assumptions, l.month);
@@ -131,35 +132,42 @@ export function planBonuses(
         cipMultiplierNum: null,
         deMinimis,
       });
-      if (!wanted.has(l.month)) return;
       const profile = profileFor(salaryOf(l.month), settings);
       const results = computeEvents(profile, events);
       const result = results.at(-1)!;
       const room = money(Math.max(0, EXEMPTION_CAP - results.reduce((t, r) => t + r.exempt, 0)));
-      // The bonus's taxable part (after its de minimis and the yearly tax-free cap) is taxed on top of that cutoff's regular taxable
-      // pay, the same way the payslip does it, so this figure and the payslip agree.
-      const regular = buildMonthPay(salaryOf(l.month), settings, [], templates);
-      const regularTaxable = l.rule.payslipCutoff === "first" ? regular.taxableFirst : regular.taxableSecond;
-      const bonusTaxable = money(Math.max(0, result.gross - result.deMinimis - result.exempt));
-      const slipTax = sub(cutoffIncomeTax(TAX_ROWS, money(regularTaxable + bonusTaxable)), cutoffIncomeTax(TAX_ROWS, regularTaxable));
-      const net = received && l.instance!.netActual != null ? (l.instance!.netActual as Money) : sub(result.gross, slipTax);
-      out.push({
-        ruleId: l.rule.id,
-        name: l.rule.name,
-        kind: l.rule.kind,
-        month: l.month,
-        cutoff: l.rule.payslipCutoff,
-        gross: result.gross,
-        deMinimis: taxFree ? ZERO : result.deMinimis,
-        exempt: result.exempt,
-        taxFree,
-        room,
-        net,
-        tax: sub(result.gross, net),
-        received: l.instance?.status === "received",
-        splits: l.instance?.splits ?? l.rule.splits,
+      planned.push({
+        l, gross: result.gross, deMinimis: result.deMinimis, exempt: result.exempt, room, received, taxFree,
+        payment: { ruleId: l.rule.id, name: l.rule.name, kind: l.rule.kind, month: l.month, cutoff: l.rule.payslipCutoff, gross: result.gross, deMinimis: result.deMinimis, exempt: result.exempt, taxFree, room, net: ZERO, tax: ZERO, received: l.instance?.status === "received", splits: l.instance?.splits ?? l.rule.splits },
       });
     });
+    // Each bonus's tax is what the year's cumulative withholding adds on its cutoff: the year with every bonus, less the year without this one.
+    const yearMonths = Array.from({ length: 12 }, (_, k) => `${year}-${String(k + 1).padStart(2, "0")}` as YearMonth);
+    const every = planned.map((p) => p.payment);
+    const withAll = regularTaxSeries(salaryOf, settings, templates, yearMonths, every);
+    for (const p of planned) {
+      if (!wanted.has(p.l.month)) continue;
+      const withoutThis = regularTaxSeries(salaryOf, settings, templates, yearMonths, every.filter((x) => x !== p.payment));
+      const cut = p.l.rule.payslipCutoff;
+      const slipTax = sub(withAll.get(p.l.month)![cut], withoutThis.get(p.l.month)![cut]);
+      const net = p.received && p.l.instance!.netActual != null ? (p.l.instance!.netActual as Money) : sub(p.gross, slipTax);
+      out.push({
+        ruleId: p.l.rule.id,
+        name: p.l.rule.name,
+        kind: p.l.rule.kind,
+        month: p.l.month,
+        cutoff: cut,
+        gross: p.gross,
+        deMinimis: p.taxFree ? ZERO : p.deMinimis,
+        exempt: p.exempt,
+        taxFree: p.taxFree,
+        room: p.room,
+        net,
+        tax: sub(p.gross, net),
+        received: p.l.instance?.status === "received",
+        splits: p.l.instance?.splits ?? p.l.rule.splits,
+      });
+    }
   }
   return out.sort((a, b) => a.month.localeCompare(b.month));
 }

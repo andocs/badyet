@@ -7,7 +7,9 @@ import { completeSetup } from "@/app/(v13)/setup/actions";
 import { ACCOUNT_KINDS } from "@/lib/accounts/v13";
 import { addMonths, type YearMonth } from "@/lib/domain/dates";
 import { money, parsePesos } from "@/lib/domain/money";
+import { regularTaxSeries } from "@/lib/engine/chain";
 import { buildMonthPay } from "@/lib/engine/payslip";
+import { monthsBetween } from "@/lib/engine/projection";
 import { DEFAULT_ASSUMPTIONS, DEFAULT_PAY_SETTINGS } from "@/lib/engine/rows";
 import { resolveSalaryTimeline } from "@/lib/engine/salary";
 import { V13Icon } from "./icons";
@@ -92,7 +94,10 @@ export function SetupWizard({ thisMonth, rerun, existing }: { thisMonth: YearMon
   const take = useMemo(() => {
     if (baseV === undefined || baseV <= 0) return null;
     const salary = resolveSalaryTimeline([{ id: "s", effectiveMonth: start, kind: "start", newBase: baseV, status: "confirmed" }], [], DEFAULT_ASSUMPTIONS, [start], { includeExpected: true })[0]!;
-    return buildMonthPay(salary, { ...DEFAULT_PAY_SETTINGS, sssOverride: sssV ?? null, pagibigOverride: piV ?? null }, []);
+    const settingsNow = { ...DEFAULT_PAY_SETTINGS, sssOverride: sssV ?? null, pagibigOverride: piV ?? null };
+    const salaryOf = (m: YearMonth) => resolveSalaryTimeline([{ id: "s", effectiveMonth: start, kind: "start", newBase: baseV, status: "confirmed" }], [], DEFAULT_ASSUMPTIONS, [m], { includeExpected: true })[0]!;
+    const series = regularTaxSeries(salaryOf, settingsNow, [], monthsBetween(start, start), []);
+    return buildMonthPay(salary, settingsNow, [], [], undefined, series.get(start));
   }, [baseV, start, sssV, piV]);
 
   const active = lines.filter((l) => l.on);

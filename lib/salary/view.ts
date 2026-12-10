@@ -1,4 +1,5 @@
 import { firstPaidMonth } from "./preview";
+import { payForMonth } from "@/lib/engine/projection";
 import type { YearMonth } from "@/lib/domain/dates";
 import { addMonths, monthParts } from "@/lib/domain/dates";
 import { sub, sum, ZERO, type Money } from "@/lib/domain/money";
@@ -34,7 +35,7 @@ export function salaryAt(input: SalaryInput, month: YearMonth, includeExpected =
 export function regularRange(input: SalaryInput, start: YearMonth, count: number, includeExpected = true): RegularMonth[] {
   return monthRange(start, count).map((month) => {
     const salary = salaryAt(input, month, includeExpected);
-    return { month, salary, pay: buildMonthPay(salary, input.settings, [], input.templates) };
+    return { month, salary, pay: payForMonth(input, month, { includeExpected, withBonuses: false }) };
   });
 }
 
@@ -58,7 +59,7 @@ export function eventRows(input: SalaryInput): EventRow[] {
       const yearly = allowance?.frequency === "yearly";
       const month = firstPaidMonth(event.effectiveMonth, yearly ? (allowance!.payMonth ?? 1) : null);
       const without = { ...input, events: input.events.filter((e) => e.id !== event.id), allowances: input.allowances.filter((x) => x !== allowance) };
-      const pay = (i: SalaryInput) => buildMonthPay(salaryAt(i, month), i.settings, [], i.templates).takeHome;
+      const pay = (i: SalaryInput) => payForMonth(i, month, { includeExpected: true, withBonuses: false }).takeHome;
       return { event, delta: sub(pay(input), pay(without)), per: yearly ? ("year" as const) : ("month" as const) };
     });
 }
@@ -82,7 +83,7 @@ export function yearRows(input: SalaryInput, years: readonly number[]): YearRow[
   return years.map((year) => {
     const dec = `${year}-12` as YearMonth;
     const salary = salaryAt(input, dec);
-    const pay = buildMonthPay(salary, input.settings, [], input.templates);
+    const pay = payForMonth(input, dec, { includeExpected: true, withBonuses: false });
     const months = monthRange(`${year}-01` as YearMonth, 12);
     const bonuses: BonusPayment[] = planBonuses(input.bonusRules, input.bonusInstances, (m) => salaryAt(input, m), input.settings, input.assumptions, months, input.templates);
     return {
@@ -114,12 +115,12 @@ export function eventEffect(before: SalaryInput, after: SalaryInput, from: YearM
   const total = (input: SalaryInput) => {
     const salaryOf = (m: YearMonth) => salaryAt(input, m);
     const bonuses = planBonuses(input.bonusRules, input.bonusInstances, salaryOf, input.settings, input.assumptions, range, input.templates);
-    const regular = sum(range.map((m) => buildMonthPay(salaryOf(m), input.settings, [], input.templates).takeHome));
+    const regular = sum(range.map((m) => payForMonth(input, m, { includeExpected: true, withBonuses: false }).takeHome));
     return { regular, bonus: sum(bonuses.map((b) => b.net)) };
   };
   const a = total(after);
   const b = total(before);
-  const pay = (i: SalaryInput) => buildMonthPay(salaryAt(i, from), i.settings, [], i.templates).takeHome;
+  const pay = (i: SalaryInput) => payForMonth(i, from, { includeExpected: true, withBonuses: false }).takeHome;
   return { perMonth: sub(pay(after), pay(before)), total: sub((a.regular + a.bonus) as Money, (b.regular + b.bonus) as Money), bonusPart: sub(a.bonus, b.bonus) };
 }
 
