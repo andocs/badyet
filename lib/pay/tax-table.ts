@@ -16,3 +16,16 @@ export const TAX_ROWS: readonly TaxRow[] = [
 ];
 
 // PhilHealth lives in ./philhealth.ts (2.5% employee share with a 10,000 floor and 100,000 ceiling).
+
+/**
+ * The BIR withholding table for a semi-monthly pay period (revised, effective 1 January 2023). Used for the first cutoff, which is
+ * one semi-monthly pay. Amounts in centavos; each bracket's tax is its fixed part plus the rate over its lower bound.
+ */
+export const SEMI_MONTHLY_ROWS: readonly TaxRow[] = [
+  { lower: p(0), upper: p(10_417), fixed: p(0), rateBp: 0 },
+  { lower: p(10_417), upper: p(16_667), fixed: p(0), rateBp: 1500 },
+  { lower: p(16_667), upper: p(33_333), fixed: p(937.5), rateBp: 2000 },
+  { lower: p(33_333), upper: p(83_333), fixed: p(4_270.7), rateBp: 2500 },
+  { lower: p(83_333), upper: p(333_333), fixed: p(16_770.7), rateBp: 3000 },
+  { lower: p(333_333), upper: null, fixed: p(91_770.7), rateBp: 3500 },
+];

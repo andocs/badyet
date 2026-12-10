@@ -3,7 +3,7 @@ import { findBracket, taxPerCutoff, type TaxRow } from "@/lib/domain/pay";
 import { divRound, fromRatio, money, mulBp, sub, sum, ZERO, type Money } from "@/lib/domain/money";
 import { pagibigEmployee, sssMpf, sssRegular } from "@/lib/pay/contributions";
 import { philhealthMonthly } from "@/lib/pay/philhealth";
-import { TAX_ROWS } from "@/lib/pay/tax-table";
+import { SEMI_MONTHLY_ROWS, TAX_ROWS } from "@/lib/pay/tax-table";
 import type { BonusPayment } from "./bonus";
 import type { MonthSalary } from "./salary";
 import { NAMED_SOURCES, type PayCutoff, type PaySettings } from "./types";
@@ -135,6 +135,14 @@ export function cutoffIncomeTax(rows: readonly TaxRow[], cutoffTaxable: Money): 
   return cutoffTaxable <= 0 ? ZERO : taxPerCutoff(rows, money(cutoffTaxable * 24));
 }
 
+/** Income tax on one semi-monthly pay's taxable amount, from the BIR semi-monthly table. Rounded once. */
+export function semiMonthlyIncomeTax(taxable: Money): Money {
+  if (taxable <= 0) return ZERO;
+  const row = findBracket(SEMI_MONTHLY_ROWS, taxable);
+  if (!row) return ZERO;
+  return fromRatio(BigInt(row.fixed) * 10_000n + (BigInt(taxable) - BigInt(row.lower)) * BigInt(row.rateBp), 10_000n);
+}
+
 /**
  * Extra tax on one-time taxable amounts (yearly taxable allowances, taxable one-offs): taxed at the marginal rate on top of the
  * regular year (regular monthly taxable x 12) and landing in the month they are paid.
@@ -252,7 +260,8 @@ export function buildMonthPay(
     ...salary.allowances.filter((a) => a.allowance.taxable && a.allowance.frequency === "yearly").map((a) => a.amount),
     ...salary.oneOffs.filter((o) => o.taxable).map((o) => o.amount),
   ]);
-  const taxFirst = cutoffIncomeTax(rows, taxableFirst);
+  // The first cutoff is one semi-monthly pay, so it is taxed on the BIR semi-monthly table, not the annual one.
+  const taxFirst = semiMonthlyIncomeTax(taxableFirst);
   // The second cutoff is cumulative: the month's taxable pay (both cutoffs) is put on the annual table, divided by 12, and the first
   // cutoff's tax taken off. So overtime on either cutoff is taxed at the rate the month's pay reaches, not at the 24x rate of one cutoff.
   const monthTaxable = money(taxableFirst + taxableSecond);
