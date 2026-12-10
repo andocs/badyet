@@ -65,11 +65,15 @@ export interface CutoffInput {
   priorYtdTaxable: number;
   priorYtdTax: number;
   currentTaxable: number;
+  /** The tax actually withheld on this cutoff (a corrected payslip, or a tax override). When given it is the tax, not the formula. */
+  actualWithheld?: number;
 }
 
 export interface CutoffResult {
   ytdTaxable: number;
   ytdTaxDue: number;
+  /** The year-to-date tax withheld, to carry to the next cutoff. Equals ytdTaxDue unless tax was withheld differently. */
+  ytdWithheld: number;
   taxThisCutoff: number;
   /** Set at the last cutoff of the year only: the year-end "Tax adjustment for BIR" line. */
   birAdjustment?: number;
@@ -79,12 +83,13 @@ export interface CutoffResult {
 }
 
 export function cutoffWithholding(input: CutoffInput): CutoffResult {
-  const { year, n, priorYtdTaxable, priorYtdTax, currentTaxable } = input;
+  const { year, n, priorYtdTaxable, priorYtdTax, currentTaxable, actualWithheld } = input;
   const ytdTaxable = priorYtdTaxable + currentTaxable;
   const avg = ytdTaxable / n;
   const ytdTaxDue = roundHalfUp(n * semiMonthlyTax(year, avg), 2);
-  const taxThisCutoff = roundHalfUp(ytdTaxDue - priorYtdTax, 2);
-  const result: CutoffResult = { ytdTaxable, ytdTaxDue, taxThisCutoff };
+  const taxThisCutoff = actualWithheld !== undefined ? roundHalfUp(actualWithheld, 2) : roundHalfUp(ytdTaxDue - priorYtdTax, 2);
+  const ytdWithheld = roundHalfUp(priorYtdTax + taxThisCutoff, 2);
+  const result: CutoffResult = { ytdTaxable, ytdTaxDue, ytdWithheld, taxThisCutoff };
   if (taxThisCutoff < 0) result.warning = `Negative withholding (${taxThisCutoff}) at cutoff ${n}: a refund after over-withholding. Unverified.`;
   if (n === 24) {
     const birAdjustment = roundHalfUp(annualTax(year, ytdTaxable), 2) - ytdTaxDue;

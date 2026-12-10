@@ -3,14 +3,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { addMonths, isoDate, type YearMonth } from '@/lib/domain/dates';
 import { money, parsePesos } from '@/lib/domain/money';
-import { applyYearTax, savingsPlanPerCutoff, taxBreakdown, type PayslipLineSpec } from '@/lib/engine/payslip';
+import { applyYearTax, savingsPlanPerCutoff, type PayslipLineSpec } from '@/lib/engine/payslip';
 import { backdatedStart, payForMonth, yearTax } from '@/lib/engine/projection';
 import { isActual } from '@/lib/pay/status';
 import { todayManila } from '@/lib/plans/validate';
 import { YearTaxCard } from '~/components/YearTaxCard';
 import type { Allowance, PayCutoff, PayslipEdit } from '@/lib/engine/types';
 import { MAX_OTHER_DEDUCTIONS, otherDeductionDrafts, type OtherDeductionDraft } from '@/lib/pay/other-deduction';
-import { TAX_ROWS } from '@/lib/pay/tax-table';
 import { salaryAt, type SalaryInput } from '@/lib/salary/view';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BudgetMonthBar, BudgetMonthSheet } from '~/components/BudgetMonthSheet';
@@ -31,7 +30,6 @@ type Open = { k: 'line'; target: LineTarget } | { k: 'month' } | { k: 'plan' } |
 
 const NECESSARY = new Set(['income_tax', 'sss', 'philhealth', 'pagibig', 'penboost']);
 const CUT = { first: '1st', second: '2nd' } as const;
-const whole = (m: number) => `₱${Math.round(m / 100).toLocaleString('en-PH')}`;
 
 /** A pill like the web's: the cutoff, or Both. */
 function Pill({ text }: { text: string }) {
@@ -131,13 +129,6 @@ export function PayslipBuilder({ input: given, thisMonth, paydays, funds, groups
     setProblem(null);
     setMenu(false);
   };
-  const working = useMemo(
-    () => (['first', 'second'] as const).map((k) => {
-      const taxable = k === 'first' ? pay.taxableFirst : pay.taxableSecond;
-      return { cutoff: k, taxable, ...taxBreakdown(TAX_ROWS, money(Number(taxable) * 24)) };
-    }),
-    [pay],
-  );
   const total = (kind: 'earning' | 'deduction') => money([...pay.first.lines, ...pay.second.lines].filter((l) => l.kind === kind).reduce((t, l) => t + Number(l.amount), 0));
 
   const slip = pay[cut];
@@ -377,37 +368,18 @@ export function PayslipBuilder({ input: given, thisMonth, paydays, funds, groups
         {taxOpen ? (
           <View style={{ gap: 12 }}>
             <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Each cutoff is taxed on its own pay: taxable pay × 24, then the year&apos;s tax ÷ 24.</Text>
-            {working.map((w) => (
-              <View key={w.cutoff} style={{ gap: 4 }}>
-                <View style={s.between}>
-                  <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 13, flex: 1 }}>
-                    {CUT[w.cutoff]} cutoff: taxable pay {peso(w.taxable, hide)} × 24
+            <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Each cutoff is worked from January: the year&apos;s taxable pay so far is averaged over the cutoffs so far, taken on the semi-monthly table and multiplied back by the cutoffs so far. This cutoff&apos;s tax is that total less the tax withheld before it.</Text>
+            {(['first', 'second'] as const).map((k) => {
+              const ch = pay.chain?.[k];
+              return ch ? (
+                <View key={k} style={s.between}>
+                  <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12, flex: 1 }}>
+                    {CUT[k]} cutoff {ch.n}: taxable to date {peso(ch.ytdTaxable, hide)} · due to date {peso(ch.ytdTaxDue, hide)} · withheld before {peso(ch.priorWithheld, hide)}{ch.actual ? ' · corrected' : ''}
                   </Text>
-                  <Amount value={money(Number(w.taxable) * 24)} style={{ fontSize: 13 }} />
+                  <Amount value={k === 'first' ? pay.taxFirst : pay.taxSecond} style={{ fontSize: 13 }} />
                 </View>
-                <View style={s.tr}>
-                  {['Bracket', 'Amount in it', 'Rate', 'Tax'].map((h, k) => (
-                    <Text key={h} style={[k === 0 ? s.c0 : s.c1, { color: c.muted, fontFamily: fonts.bodyBold, fontSize: 11, textAlign: k === 0 ? 'left' : 'right' }]}>{h}</Text>
-                  ))}
-                </View>
-                {w.steps.map((st) => {
-                  const zero = st.amountIn === 0;
-                  const tone = { color: zero ? c.muted : c.ink, fontFamily: st.hit ? fonts.bodyBold : fonts.body, fontSize: 11 };
-                  return (
-                    <View key={st.lower} style={[s.tr, { borderTopColor: c.line, borderTopWidth: 1, paddingTop: 4 }]}>
-                      <Text style={[s.c0, tone]}>{whole(Number(st.lower))} to {st.upper === null ? 'and above' : whole(Number(st.upper))}</Text>
-                      <Text style={[s.c1, tone, { textAlign: 'right' }]}>{zero ? '—' : peso(st.amountIn, hide)}</Text>
-                      <Text style={[s.c1, tone, { textAlign: 'right' }]}>{st.rateBp / 100}%</Text>
-                      <Text style={[s.c1, tone, { textAlign: 'right' }]}>{zero ? '—' : peso(st.tax, hide)}</Text>
-                    </View>
-                  );
-                })}
-                <View style={s.between}>
-                  <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12, flex: 1 }}>Tax for the year ÷ 24 = withheld this cutoff</Text>
-                  <Amount value={w.cutoff === 'first' ? pay.taxFirst : pay.taxSecond} style={{ fontSize: 13 }} />
-                </View>
-              </View>
-            ))}
+              ) : null;
+            })}
             {pay.oneTimeTaxable > 0 ? <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>The 2nd cutoff also carries tax on {peso(pay.oneTimeTaxable, hide)} of one-time taxable pay, at the marginal rate.</Text> : null}
             <View style={s.between}>
               <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>Withheld this month</Text>

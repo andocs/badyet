@@ -50,7 +50,21 @@ export interface Payslip {
   takeHome: Money;
 }
 
+/** One cutoff's place in the year's cumulative withholding (see lib/pay/withholding). */
+export interface ChainCutoff {
+  /** Cutoff number in the year (Jan 1-15 = 1). */
+  n: number;
+  ytdTaxable: Money;
+  ytdTaxDue: Money;
+  /** The year-to-date tax withheld before this cutoff. */
+  priorWithheld: Money;
+  /** Whether this cutoff's tax is a corrected or overridden amount, not the formula. */
+  actual: boolean;
+}
+
 export interface MonthPay {
+  /** The cumulative withholding of each cutoff, when the month was worked from January. */
+  chain?: { first: ChainCutoff; second: ChainCutoff };
   month: YearMonth;
   sss: Money;
   philhealth: Money;
@@ -188,7 +202,7 @@ export function buildMonthPay(
   templates: readonly PayslipTemplate[] = [],
   rows: readonly TaxRow[] = TAX_ROWS,
   /** The cumulative regular tax of each cutoff (lib/engine/projection regularTaxSeries). Without it the month is worked on its own. */
-  regular?: { first: Money; second: Money },
+  regular?: { first: Money; second: Money; chain?: { first: ChainCutoff; second: ChainCutoff } },
 ): MonthPay {
   const { base } = salary;
   // The SSS table splits your share in two: regular SS is the SSS line, and the MPF part is the SSS PenBoost line.
@@ -336,7 +350,7 @@ export function buildMonthPay(
 
   const first = build("first");
   const second = build("second");
-  return { month: salary.month, sss, philhealth, pagibig, tax, taxFirst, taxSecond, taxableFirst, taxableSecond, regularTaxable, oneTimeTaxable: (oneTimeFirst + oneTimeSecond) as Money, first, second, takeHome: (first.takeHome + second.takeHome) as Money };
+  return { chain: regular?.chain, month: salary.month, sss, philhealth, pagibig, tax, taxFirst, taxSecond, taxableFirst, taxableSecond, regularTaxable, oneTimeTaxable: (oneTimeFirst + oneTimeSecond) as Money, first, second, takeHome: (first.takeHome + second.takeHome) as Money };
 }
 
 /** The year's tax true-up on December's second payslip: positive is money back, negative is more tax. */

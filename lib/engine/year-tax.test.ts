@@ -32,9 +32,9 @@ describe("the year's tax", () => {
     expect(Math.abs(yearTax(input, 2027).difference)).toBeLessThan(p(5));
   });
 
-  it("a corrected income tax on one payslip does not move the year's chain yet (known gap)", () => {
-    const over = { ...settings, monthEdits: [edit({ source: "income_tax", label: "Income tax", amount: p(30_000) })] };
-    expect(yearTax({ ...input, settings: over }, 2027).difference).toBe(yearTax(input, 2027).difference);
+  it("a corrected income tax on one payslip is the tax on that payslip; the chain catches up later", () => {
+    const pay = month([edit({ source: "income_tax", label: "Income tax", amount: p(30_000) })], "2027-03");
+    expect(pay.first.lines.find((l) => l.source === "income_tax")!.amount).toBe(p(30_000));
   });
 
   it("takes the shortfall when less was withheld", () => {
