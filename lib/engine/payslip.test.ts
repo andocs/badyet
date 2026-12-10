@@ -117,7 +117,7 @@ describe("payslip builder", () => {
     expect(withBonus.taxableFirst).toBe(p(30_000));
     expect(withBonus.first.takeHome).toBe(p(25_000 + 70_000 - 3_604.17));
     expect(withBonus.second.takeHome).toBe(base.second.takeHome);
-    expect(withBonus.first.lines.map((l) => [l.label, l.amount])).toEqual([["Basic pay", p(25_000)], ["Income tax", p(3_604.17)], ["CIP", p(65_000)], ["CIP de minimis", p(5_000)]]);
+    expect(withBonus.first.lines.map((l) => [l.label, l.amount])).toEqual([["Basic pay", p(25_000)], ["Income tax", p(3_604.17)], ["CIP", p(65_000)], ["CIP (de minimis)", p(5_000)]]);
   });
 
   it("adds nothing to tax when the whole bonus is tax-free", () => {

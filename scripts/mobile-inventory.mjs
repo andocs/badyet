@@ -32,7 +32,7 @@ const SHEETS = [
   ["card-pay", "/accounts", ["Night card", "Record payment"]],
   ["holidays", "/settings", "Holidays"],
   ["night-card", "/accounts", "Night card"], ["line-dropdown", "/plan/budget", ["Groceries", "Category"]], ["dest-add", "/plan/bonuses", "+ Destination"],
-  ["transfer", "/accounts", "Transfer"], ["month-picker", "/plan/budget", "November 2026"], ["payslip-tab", "/plan/salary", "Payslip builder"], ["payslip-tax", "/plan/salary", ["Payslip builder", "Change Income tax"]], ["payslip-add-line", "/plan/salary", ["Payslip builder", "+ Add a line"]],
+  ["transfer", "/accounts", "Transfer"], ["month-picker", "/plan/budget", "November 2026"], ["payslip-tab", "/plan/salary", "Payslip builder"], ["payslip-second", "/plan/salary", ["Payslip builder", "2nd cutoff"]], ["payslip-tax", "/plan/salary", ["Payslip builder", "Change Income tax"]], ["payslip-add-line", "/plan/salary", ["Payslip builder", "+ Add line"]],
   ["savings-plan-edit", "/plan/salary", ["Payslip builder", "Edit"]], ["inbox-item-sheet", "/inbox", "Change Coffee shop"], ["inbox-filter", "/inbox", ["All", "Filter"]], ["fund-edit", "/plan/funds", "Emergency"], ["bonus-line", "/plan/bonuses", "13th month"], ["raise-wizard", "/plan/salary", "+ Raise"], ["rule-new", "/rules", "+ Rule"], ["reminder-list", "/reminders", "Ben"],
 ];
 const PKG = "com.docoats.badyet";

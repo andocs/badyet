@@ -3,7 +3,7 @@ import { monthParts } from "@/lib/domain/dates";
 import { fromRatio, min, money, mulBp, sub, ZERO, type Money } from "@/lib/domain/money";
 import { cipGross } from "@/lib/domain/windfall";
 import type { PayProfile } from "@/lib/pay/compute";
-import { CIP_COMPONENT_DENOMINATOR, CIP_MULTIPLIER_DENOMINATOR, computeEvents, type WindfallEvent } from "@/lib/windfall/compute";
+import { CIP_COMPONENT_DENOMINATOR, CIP_MULTIPLIER_DENOMINATOR, computeEvents, type WindfallEvent, EXEMPTION_CAP } from "@/lib/windfall/compute";
 import { TAX_ROWS } from "@/lib/pay/tax-table";
 import { buildMonthPay, cutoffIncomeTax, type PayslipTemplate } from "./payslip";
 import type { MonthSalary } from "./salary";
@@ -22,6 +22,8 @@ export interface BonusPayment {
   exempt: Money;
   /** The whole bonus is marked non-taxable: no tax, and none of the cap used. */
   taxFree?: boolean;
+  /** What is left of the yearly tax-free cap after this payment. */
+  room?: Money;
   /** What reaches you (gross minus the tax it adds). */
   net: Money;
   tax: Money;
@@ -131,7 +133,9 @@ export function planBonuses(
       });
       if (!wanted.has(l.month)) return;
       const profile = profileFor(salaryOf(l.month), settings);
-      const result = computeEvents(profile, events).at(-1)!;
+      const results = computeEvents(profile, events);
+      const result = results.at(-1)!;
+      const room = money(Math.max(0, EXEMPTION_CAP - results.reduce((t, r) => t + r.exempt, 0)));
       // The bonus's taxable part (after its de minimis and the yearly tax-free cap) is taxed on top of that cutoff's regular taxable
       // pay, the same way the payslip does it, so this figure and the payslip agree.
       const regular = buildMonthPay(salaryOf(l.month), settings, [], templates);
@@ -149,6 +153,7 @@ export function planBonuses(
         deMinimis: taxFree ? ZERO : result.deMinimis,
         exempt: result.exempt,
         taxFree,
+        room,
         net,
         tax: sub(result.gross, net),
         received: l.instance?.status === "received",

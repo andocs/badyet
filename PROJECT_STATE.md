@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-97 Pay and tax
+- **Active slice / milestone:** rev-98 Payslip save controls
 - **Gate:** waiting
-- **Next action:** Owner confirms shipping rev-96 and rev-97 together.
-- **User to-do now:** Run in Supabase SQL editor: 20261231000700_bonus_taxable.sql and 20261231000800_month_edits_all_lines.sql. Check the 2027 holiday list; add Eid dates when proclaimed.
+- **Next action:** Owner approves updated docs/mockups/rev-98/all.html; then build rev-98.
+- **User to-do now:** Run migrations 20261231000700_bonus_taxable.sql and 20261231000800_month_edits_all_lines.sql in Supabase (if not done). Reopen the phone app and try rev-95 to 97. Check the year tax card against a real payslip. Check the 2027 holiday list; add Eid dates when proclaimed.
 
 ## 3. Execution log
 
@@ -62,6 +62,11 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 14:21 | rev-96 | Owner: ship rev-96 together with the remaining revisions. | 645c2fa
 - 2026-12-10 14:32 | rev-97 | Owner: one Edit payslip button replaces Other amount; reuse the payslip builder (no separate slip screen); nicer year card. Mockups redone. | -
 - 2026-12-10 14:50 | rev-97 | Committed on rev/97-payslips-tax (includes rev-96); not pushed. | 2f14476
+- 2026-12-10 14:56 | rev-97 | rev-96 and rev-97 merged to main as PR #15 (2c46b44), main deploy success; OTA published (group 2a25cabd-7987-449d-a521-a2901dc03f82, runtime 1.1.0). rev/* branches not deleted. | 2c46b44
+- 2026-12-10 16:10 | rev-97 | Deleted merged branches rev/95-accounts-polish and rev/96-bonus-form (local) and rev/95, rev/97 (origin) at owner request. | -
+- 2026-12-10 17:48 | rev-98 | Owner: no inline new-line row; Add line (sheet) and Save per payslip, Save is a dropdown on planned; month navigation instead of dropdown. Mockups redone. | -
+- 2026-12-10 18:03 | rev-98 | Owner changes: Add line beside Save payslip; sheet layout; bonus subtitles (non-taxable vs de minimis); phone month dropdown stays, fewer switches, month settings removed. Mockups redone. | -
+- 2026-12-10 18:17 | rev-98 | Owner changes: (de minimis) titles; phone Tax pill, no repeat tick, month navigation and monthly total hero, Save payslip dropdown on phone cards. Phone screenshots recaptured; found take-home overflow from rev-97. | -
 
 ## 4. Open questions
 
@@ -221,7 +226,8 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | rev-91 | Phone follows the web, screen by screen | rev-90 | phone emulator, made-up data | pushed, OTA published | rev/91-phone-web-parity |
 | rev-95 | Accounts and billing polish | - | sequential | approved | rev/95-accounts-polish |
 | rev-96 | Bonus form and bonus cards | - | sequential | approved | rev/96-bonus-form |
-| rev-97 | Pay arrival, saved payslips, year-end tax | rev-96 | sequential | awaiting gate | rev/97-payslips-tax |
+| rev-97 | Pay arrival, saved payslips, year-end tax | rev-96 | sequential | approved | rev/97-payslips-tax |
+| rev-98 | Payslip builder save controls | - | sequential | awaiting gate | rev/98-payslip-save |
 
 
 Approved scope 2026-12-08 (web + phone; reminders in-app only, no phone notifications)
@@ -276,6 +282,13 @@ Goal: Correct pay total, payslips treated as actual after pay date, tax recalcul
 Acceptance: reminder has one Edit payslip button (replaces Other amount) opening the existing payslip builder on that month, and returns to pick the account after saving; phone pay arrived sheet matches web; a cutoff is actual on and after its adjusted pay date, planned before; every line of a month can be changed with Save for this month only, including one-month added lines; year tax card (refund, short, on track, month grid) on web and phone; the difference is applied to the second December cutoff; next payday on Now includes bonuses.
 Pages: Pay arrived (web), Pay arrived (phone), Payslip builder (web), Payslip builder (phone)
 Risks: tax math; migration on payslip_month_edits.
+
+
+### rev-98: Payslip builder save controls
+Goal: Simpler payslip builder: save per payslip, add line in a sheet, month navigation, clearer bonus lines.
+Acceptance: + Add line and Save payslip on each payslip (dropdown only when planned); no Revert/Standard layout, no This month only tickbox, no phone month settings; web month arrows; phone month arrows and monthly total hero; bonus lines show non-taxable, (de minimis) and taxable or under-cap amounts, no empty line; recurring added earnings can be taxable; one-month bonus change respects the cap; phone take-home no longer overflows; phone add line has Type at top with pill headings.
+Pages: Payslip builder (web), Payslip builder (phone)
+Risks: migration on payslip_lines and payslip_month_edits; phone saving changes from per-sheet to Save payslip.
 
 ## Decisions & architecture
 
@@ -832,6 +845,11 @@ _None yet._
   Decisions: no separate saved-payslip table; actual = past its pay date, corrected through one-month changes. Year grid shows Actual and Planned. Cutof…
   Deviations: other deductions' and savings plan changes are per month only through the same one-month path; budget screens without bonuses do not includ…
   Follow-ups: owner applies both migrations.
+- rev-98 (2026-12-10): Payslip builder: Add line and Save payslip per cutoff, month navigation, clearer bonus lines, taxable recurring earnings -> docs/changelog/rev-98.md
+  Delivered: each payslip has + Add line (sheet) and Save payslip (dropdown only when planned), web and phone; web month arrows; phone month arrows and …
+  Pages: Payslip builder (web, phone)
+  Decisions: phone changes wait for Save payslip; paid payslips cannot have layout lines moved or removed; basic pay and tax split between cutoffs can n…
+  Follow-ups: owner applies 20261231000900.
 
 ## UI inventory
 
@@ -839,8 +857,8 @@ _None yet._
 |---|---|---|---|---|---|---|---|
 | Now | - | rev-91 | mobile/src/app/(tabs)/index.tsx | - | docs/mockups/phone-rev91/index.html | payday banner, carousel, hero eye | - |
 | Reminders | - | rev-91 | mobile/src/app/reminders.tsx | - | docs/mockups/phone-rev91/index.html | answer sheet | - |
-| Payslip builder (phone) | - | rev-91, rev-97 | mobile/src/components/PayslipBuilder.tsx | - | docs/mockups/phone-rev91/index.html | month picker, line sheets | approximate (from source) |
-| Payslip builder (web) | /pay?tab=payslip | rev-97 | components/v13/salary/payslip-builder.tsx | docs/ui/snapshots/payslip.html | docs/mockups/rev-97/all.html | hero, save menu, line modal, side panel | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
+| Payslip builder (phone) | - | rev-98 | mobile/src/components/PayslipBuilder.tsx | - | docs/mockups/rev-98/all.html | month picker, line sheets | approximate (from source) |
+| Payslip builder (web) | /pay?tab=payslip | rev-97, rev-98 | components/v13/salary/payslip-builder.tsx | docs/ui/snapshots/payslip.html | docs/mockups/rev-98/all.html | hero, save menu, line modal, side panel | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
 | Card billing (web) | /accounts/10000000-0000-4000-8000-000000000006 | rev-95 | components/v13/accounts/billing.tsx | docs/ui/snapshots/card.html | docs/mockups/rev-95/card-after.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
 | Accounts (web) | /accounts?a=10000000-0000-4000-8000-000000000006 + click button.v-acard[aria-label='Night card, show details'] | rev-95 | app/(v13)/accounts/page.tsx | docs/ui/snapshots/accounts-card.html | docs/mockups/rev-95/accounts-after.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark (state: button.v-acard[aria-label='Night card, show details']) 2026-12-10 |
 | Account sheet (phone) | - | rev-95 | mobile/src/components/AccountDetailSheet.tsx | - | docs/mockups/rev-95/mobile.html | - | approximate (from source) |
@@ -865,3 +883,6 @@ _None yet._
 - Q39: Cutoffs earlier this year without a saved payslip? -> Use computed values; any cutoff can be opened and corrected. (2026-12-10, rev-97 Pay and tax)
 - Q40: rev-97: how does Edit payslip open the builder? -> The existing builder UI as it is, nothing hidden. Phone builder mockup dropped. (2026-12-10, rev-97 Pay and tax)
 - Q41: rev-97: when is a payslip actual? -> After its pay date (holiday and weekend adjusted) it is actual; before, planned. No separate saving step. (2026-12-10, rev-97 Pay and tax)
+- Q42: Payslip builder: how should saving work now that paid cutoffs are actual? -> Remove the This month only tickbox. One Save: paid cutoff changes save for that month with no question; planned changes ask this month or from this month on. (2026-12-10)
+- Q43: Payslip builder: Revert to standard layout? -> Delete it completely. (2026-12-10)
+- Q44: rev-98: Fix untaxed recurring earnings? -> Yes: Taxable choice for recurring lines (one database update). (2026-12-10, rev-98 Payslip save controls)
