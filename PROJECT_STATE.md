@@ -11,7 +11,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - **Phase:** 3 Revisions
 - **Active slice / milestone:** rev-95
 - **Gate:** waiting
-- **Next action:** Owner picks reconcile icon number (docs/mockups/rev-95/reconcile-icons.html, 0-10); apply in mobile/src/components/AccountDetailSheet.tsx, then rev-95 records, commit and gate.
+- **Next action:** Owner decides: push, merge and phone update for rev-95; then rev-96 mockups (bonus form).
 - **User to-do now:** Check the 2027 holiday list against the Official Gazette; add Eid dates in Settings when proclaimed.
 
 ## 3. Execution log
@@ -56,6 +56,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 10:26 | rev-94 | UI changes (uncommitted): pay card off phone Now (green reminder only), Record payment with Pay in full or partial, web account panel icon buttons, bigger web donut, billing period picker with months that have data, holidays five per page, new phone reconcile icon. Web 872 and phone 206 tests pass; screens checked on sample data. | -
 - 2026-12-10 10:35 | rev-94 | Committed 41fabc0, OTA published (group bafad8f8-d576-4ce0-ada5-824a88912668), merged to main as PR #13 (78e6a5a); main deploy status checked; all rev/* branches deleted locally and on origin. | -
 - 2026-12-10 13:35 | rev-95 | Built payment dropdown, billing picker move, phone statement month picker, bonus in pay total. Checks pass. Not committed; reconcile icon pending. | -
+- 2026-12-10 13:42 | rev-95 | Committed locally on rev/95-accounts-polish; not pushed, no OTA. | 488b4e6
 
 ## 4. Open questions
 
@@ -253,9 +254,9 @@ RULES: web layout; the pill spans the full width.
 
 ### rev-95: Accounts and billing polish
 Goal: Faster card payment and billing controls; mobile matches web; pay total correct.
-Acceptance: web panel Record payment is a green dropdown (full or partial); web billing period picker sits top right level with the Billing periods header; mobile billing period dropdown is a month picker; mobile reconcile icon is the circle-check from the rev-91 mockup; Did the pay arrive total includes the cutoff's bonuses (web and mobile).
-Pages: web Accounts, web card page, mobile account sheet, mobile card billing, web and mobile pay arrived.
-Risks: month picker must only offer months that have statements; bonus total must match the payslip builder.
+Acceptance: web panel Record payment is a green dropdown (full or partial); web billing period picker sits top right level with the Billing periods header; mobile billing period dropdown is a month picker; mobile reconcile icon is the compare icon; Did the pay arrive total includes the cutoff's bonuses (web and mobile).
+Pages: Accounts (web), Card billing (web), Account sheet (phone), Pay arrived (web), Pay arrived (phone)
+Risks: phone changes not yet tried on a device.
 
 
 ### rev-96: Bonus form and bonus cards
@@ -825,6 +826,9 @@ _None yet._
 | Payslip builder (web) | - | rev-91 | components/v13/salary/payslip-builder.tsx | - | docs/mockups/web-payslip/index.html | hero, save menu, line modal, side panel | - |
 | Card billing (web) | /accounts/10000000-0000-4000-8000-000000000006 | rev-95 | components/v13/accounts/billing.tsx | docs/ui/snapshots/card.html | docs/mockups/rev-95/card-after.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
 | Accounts (web) | /accounts?a=10000000-0000-4000-8000-000000000006 + click button.v-acard[aria-label='Night card, show details'] | rev-95 | app/(v13)/accounts/page.tsx | docs/ui/snapshots/accounts-card.html | docs/mockups/rev-95/accounts-after.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark (state: button.v-acard[aria-label='Night card, show details']) 2026-12-10 |
+| Account sheet (phone) | - | rev-95 | mobile/src/components/AccountDetailSheet.tsx | - | docs/mockups/rev-95/mobile.html | - | approximate (from source) |
+| Pay arrived (web) | - | rev-95 | components/v13/reminders/answer-sheet.tsx | - | - | - | not captured |
+| Pay arrived (phone) | - | rev-95 | mobile/src/components/Payday.tsx | - | - | - | not captured |
 
 ## Resolved questions
 
