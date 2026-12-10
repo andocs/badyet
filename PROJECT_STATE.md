@@ -66,6 +66,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 20:03 | rev-102 | Merged to main as PR #20 (8f5fd53), main deploy success; OTA published (group 1a46d035-4713-4ca0-afab-7cf5a98fe31b). | 8f5fd53
 - 2026-12-10 21:22 | rev-103 | Merged to main as PR #21 (bf00779), main deploy success; OTA published (group b25134ce-e54b-448e-8c93-ce78ce6dffaf). | bf00779
 - 2026-12-10 21:33 | rev-104 | Merged to main as PR #22 (caf9d65), main deploy success; OTA published. | caf9d65
+- 2026-12-10 21:45 | rev-105 | Merged to main as PR #23 (8a6405e), main deploy success; OTA published (group 58205119-552f-4092-81f8-21d50c0308c0). | 8a6405e
 
 ## 4. Open questions
 
@@ -890,6 +891,8 @@ _None yet._
   Decisions: the BIR adjustment still uses the formula's ytd tax due (spec), so a correction moves tax between months rather than changing the year tota…
 - rev-105 (2026-12-10): The cumulative withholding is used everywhere: salary timeline and year table, bonus tax, setup preview -> docs/changelog/rev-105.md
   Delivered: the cumulative chain moved to lib/engine/chain.ts (reads salaries through a lookup). Timeline (year table, event amounts, five-year effect,…
+- rev-106 (2026-12-10): Remaining gaps: old per-cutoff tax path removed; negative withholding warning logged and shown; tests moved to the cumulative chain -> docs/changelog/rev-106.md
+  Delivered: the month builder no longer has the old per-cutoff tax path: without the chain a month carries no tax (no screen uses that). Negative withh…
 
 ## UI inventory
 

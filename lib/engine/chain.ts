@@ -47,7 +47,8 @@ export function regularTaxSeries(salaryOf: (m: YearMonth) => MonthSalary, settin
       const n = (month - 1) * 2 + (cutoff === "first" ? 1 : 2);
       const fixed = correction(cutoff);
       const r = cutoffWithholding({ year: y, n, priorYtdTaxable: ytdTaxable, priorYtdTax: ytdTax, currentTaxable: Number(cutoff === "first" ? pay.taxableFirst : pay.taxableSecond) / 100, ...(fixed !== null ? { actualWithheld: fixed } : {}) });
-      chain[cutoff] = { n, ytdTaxable: money(Math.round(r.ytdTaxable * 100)), ytdTaxDue: money(Math.round(r.ytdTaxDue * 100)), priorWithheld: money(Math.round(ytdTax * 100)), actual: fixed !== null };
+      if (r.warning) console.warn(`[withholding] ${m} ${cutoff}: ${r.warning}`);
+      chain[cutoff] = { n, ytdTaxable: money(Math.round(r.ytdTaxable * 100)), ytdTaxDue: money(Math.round(r.ytdTaxDue * 100)), priorWithheld: money(Math.round(ytdTax * 100)), actual: fixed !== null, ...(r.warning ? { warning: r.warning } : {}) };
       ytdTaxable = r.ytdTaxable;
       ytdTax = r.ytdWithheld;
       tax[cutoff] = money(Math.round(r.taxThisCutoff * 100));

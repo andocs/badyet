@@ -210,7 +210,7 @@ export function PayslipBuilder({ input, paydays, month, months, today, fromPay =
             const k = pay.chain?.[c];
             return k ? (
               <div key={c} className="v-row v-sp v-sm" style={{ padding: "4px 0", gap: 12 }}>
-                <span>{c === "first" ? "1st" : "2nd"} cutoff {k.n}: taxable to date <Money value={k.ytdTaxable} /> · tax due to date <Money value={k.ytdTaxDue} /> · withheld before <Money value={k.priorWithheld} />{k.actual ? " · corrected" : ""}</span>
+                <span>{c === "first" ? "1st" : "2nd"} cutoff {k.n}: taxable to date <Money value={k.ytdTaxable} /> · tax due to date <Money value={k.ytdTaxDue} /> · withheld before <Money value={k.priorWithheld} />{k.actual ? " · corrected" : ""}{k.warning ? <> · <b>{k.warning}</b></> : null}</span>
                 <b><Money value={c === "first" ? pay.taxFirst : pay.taxSecond} /></b>
               </div>
             ) : null;
