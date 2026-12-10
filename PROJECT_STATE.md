@@ -65,6 +65,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 19:54 | rev-101 | Merged to main as PR #19 (06594e7), main deploy success; OTA published (group 538232c4-73f3-4d8d-ad11-818e33f9f9eb). | 06594e7
 - 2026-12-10 20:03 | rev-102 | Merged to main as PR #20 (8f5fd53), main deploy success; OTA published (group 1a46d035-4713-4ca0-afab-7cf5a98fe31b). | 8f5fd53
 - 2026-12-10 21:22 | rev-103 | Merged to main as PR #21 (bf00779), main deploy success; OTA published (group b25134ce-e54b-448e-8c93-ce78ce6dffaf). | bf00779
+- 2026-12-10 21:33 | rev-104 | Merged to main as PR #22 (caf9d65), main deploy success; OTA published. | caf9d65
 
 ## 4. Open questions
 
@@ -887,6 +888,8 @@ _None yet._
 - rev-104 (2026-12-10): Withholding gaps: corrected payslip tax feeds the year-to-date figures; income tax working shows the new method -> docs/changelog/rev-104.md
   Delivered: a corrected income-tax line (or a tax override) is the tax actually withheld on that cutoff; the year-to-date figures carry it, so later cu…
   Decisions: the BIR adjustment still uses the formula's ytd tax due (spec), so a correction moves tax between months rather than changing the year tota…
+- rev-105 (2026-12-10): The cumulative withholding is used everywhere: salary timeline and year table, bonus tax, setup preview -> docs/changelog/rev-105.md
+  Delivered: the cumulative chain moved to lib/engine/chain.ts (reads salaries through a lookup). Timeline (year table, event amounts, five-year effect,…
 
 ## UI inventory
 

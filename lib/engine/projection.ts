@@ -1,6 +1,6 @@
 import type { YearMonth } from "@/lib/domain/dates";
 import { addMonths, monthParts } from "@/lib/domain/dates";
-import { cutoffWithholding } from "@/lib/pay/withholding";
+import { regularTaxSeries as chainSeries, type RegularTax } from "./chain";
 import { money, sub, type Money } from "@/lib/domain/money";
 import { evaluateBudget, type BudgetMonth } from "./budget";
 import type { PlanSpan } from "./plans";
@@ -108,57 +108,13 @@ export function monthsBetween(from: YearMonth, to: YearMonth): YearMonth[] {
   return out;
 }
 
-export interface RegularTax {
-  /** Income tax on each cutoff's regular pay (before one-time amounts), from the cumulative chain. */
-  first: Money;
-  second: Money;
-  chain: { first: ChainCutoff; second: ChainCutoff };
-  /** December's year-end line, set on the last cutoff of the year only: positive = more tax, negative = back to you. */
-  birAdjustment: Money | null;
-}
+export type { RegularTax } from "./chain";
 
-/**
- * Regular income tax for each cutoff from January, one cutoff after another (lib/pay/withholding): the year-to-date figures carry
- * from cutoff to cutoff. `months` must run from January with no gaps. `bonuses` are the year's planned bonuses (their taxable part
- * joins the month it is paid); pass them so the chain and the payslips agree.
- */
+/** The chain for a run of months from January, with salaries read from the input. */
 export function regularTaxSeries(input: PayInput, months: readonly YearMonth[], opts: { includeExpected: boolean }, bonuses: readonly BonusPayment[] = []): Map<YearMonth, RegularTax> {
   const salaries = resolveSalaryTimeline(input.events, input.allowances, input.assumptions, months, opts);
-  const salaryOf = new Map(months.map((m, i) => [m, salaries[i]!]));
-  const templates = input.templates ?? [];
-  const out = new Map<YearMonth, RegularTax>();
-  let year = 0;
-  let ytdTaxable = 0;
-  let ytdTax = 0;
-  for (const m of months) {
-    const correction = (cutoff: PayCutoff): number | null => {
-      const edit = (input.settings.monthEdits ?? []).find((e) => e.month === m && e.cutoff === cutoff && e.source === "income_tax");
-      if (edit) return edit.amount === null ? null : Number(edit.amount) / 100;
-      const override = cutoff === "first" ? input.settings.taxOverrideFirst : input.settings.taxOverrideSecond;
-      return override === null || override === undefined ? null : Number(override) / 100;
-    };
-    const { year: y, month } = monthParts(m);
-    if (y !== year) {
-      year = y;
-      ytdTaxable = 0;
-      ytdTax = 0;
-    }
-    const pay = buildMonthPay(salaryOf.get(m)!, input.settings, bonuses.filter((b) => b.month === m), templates);
-    const chain = {} as { first: ChainCutoff; second: ChainCutoff };
-    const tax: RegularTax = { first: 0 as Money, second: 0 as Money, birAdjustment: null, chain };
-    for (const cutoff of ["first", "second"] as const) {
-      const n = (month - 1) * 2 + (cutoff === "first" ? 1 : 2);
-      const fixed = correction(cutoff);
-      const r = cutoffWithholding({ year: y, n, priorYtdTaxable: ytdTaxable, priorYtdTax: ytdTax, currentTaxable: Number(cutoff === "first" ? pay.taxableFirst : pay.taxableSecond) / 100, ...(fixed !== null ? { actualWithheld: fixed } : {}) });
-      chain[cutoff] = { n, ytdTaxable: money(Math.round(r.ytdTaxable * 100)), ytdTaxDue: money(Math.round(r.ytdTaxDue * 100)), priorWithheld: money(Math.round(ytdTax * 100)), actual: fixed !== null };
-      ytdTaxable = r.ytdTaxable;
-      ytdTax = r.ytdWithheld;
-      tax[cutoff] = money(Math.round(r.taxThisCutoff * 100));
-      if (r.birAdjustment !== undefined) tax.birAdjustment = money(Math.round(r.birAdjustment * 100));
-    }
-    out.set(m, tax);
-  }
-  return out;
+  const byMonth = new Map(months.map((m, i) => [m, salaries[i]!]));
+  return chainSeries((m) => byMonth.get(m)!, input.settings, input.templates ?? [], months, bonuses);
 }
 
 /** One month's pay as the payslip shows it, with the cumulative regular tax from January. */
