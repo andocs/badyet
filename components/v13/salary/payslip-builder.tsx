@@ -9,12 +9,11 @@ import { addMonths, type IsoDate, type YearMonth } from "@/lib/domain/dates";
 import { money, parsePesos, type Money as MoneyValue } from "@/lib/domain/money";
 import { planBonuses } from "@/lib/engine/bonus";
 import { payForMonth } from "@/lib/engine/projection";
-import { applyYearTax, taxBreakdown, templateFor, type Payslip, type PayslipLineSpec, type PayslipTemplate } from "@/lib/engine/payslip";
+import { applyYearTax, templateFor, type Payslip, type PayslipLineSpec, type PayslipTemplate } from "@/lib/engine/payslip";
 import { backdatedStart, yearTax } from "@/lib/engine/projection";
 import { type PayCutoff, type PayslipEdit } from "@/lib/engine/types";
 import { isActual } from "@/lib/pay/status";
 import { SSS_REGULAR_MAX_MSC, sssMonthlySalaryCredit } from "@/lib/pay/contributions";
-import { TAX_ROWS } from "@/lib/pay/tax-table";
 import { salaryAt, type SalaryInput } from "@/lib/salary/view";
 import { Money } from "../money";
 import { MonthPicker } from "../pickers";
@@ -89,12 +88,7 @@ export function PayslipBuilder({ input, paydays, month, months, today, fromPay =
   const pay = useMemo(() => {
     const worked = payForMonth({ ...eff, settings, templates: [...eff.templates.filter((t) => t.effectiveMonth !== month), ...templates] }, month, { includeExpected: true, withBonuses: true });
     return month.endsWith("-12") ? applyYearTax(worked, tax.difference) : worked;
-  }, [salary, settings, bonuses, templates, month, tax]);
-  // Each cutoff's tax is worked on its own taxable pay x 24.
-  const working = useMemo(
-    () => (["first", "second"] as const).map((c) => ({ cutoff: c, taxable: c === "first" ? pay.taxableFirst : pay.taxableSecond, ...taxBreakdown(TAX_ROWS, money(((c === "first" ? pay.taxableFirst : pay.taxableSecond) * 24) as number)) })),
-    [pay],
-  );
+  }, [eff, salary, settings, bonuses, templates, month, tax]);
 
   const update = (cutoff: PayCutoff, key: string, change: Partial<PayslipLineSpec>) =>
     setDrafts((d) => ({ ...d, [cutoff]: d[cutoff].map((x) => (x.key === key ? { ...x, spec: { ...x.spec, ...change } } : x)) }));
@@ -211,31 +205,16 @@ export function PayslipBuilder({ input, paydays, month, months, today, fromPay =
             <summary style={{ cursor: "pointer", fontWeight: 800, fontFamily: "var(--font-display)", fontSize: 18, minHeight: 32 }}>Income tax working</summary>
             
         <div style={{ marginTop: 10 }}>
-          <p className="v-xs v-muted" style={{ margin: "0 0 8px" }}>Each cutoff is taxed on its own pay: taxable pay (base and taxable allowances, less the SSS, PhilHealth, Pag-IBIG and PenBoost taken in that cutoff) × 24, then the year&apos;s tax ÷ 24.</p>
-          {working.map((w) => (
-            <div key={w.cutoff} style={{ marginBottom: 12 }}>
-              <div className="v-row v-sp v-sm" style={{ padding: "4px 0" }}>
-                <b>{w.cutoff === "first" ? "1st" : "2nd"} cutoff: taxable pay <span className="amt">{fmt(w.taxable)}</span> × 24</b>
-                <b><Money value={money((w.taxable * 24) as number)} /></b>
+          <p className="v-xs v-muted" style={{ margin: "0 0 8px" }}>Each cutoff is worked from January: the year&apos;s taxable pay so far is averaged over the cutoffs so far, taken on the semi-monthly table and multiplied back by the cutoffs so far. This cutoff&apos;s tax is that total less the tax withheld before it.</p>
+          {(["first", "second"] as const).map((c) => {
+            const k = pay.chain?.[c];
+            return k ? (
+              <div key={c} className="v-row v-sp v-sm" style={{ padding: "4px 0", gap: 12 }}>
+                <span>{c === "first" ? "1st" : "2nd"} cutoff {k.n}: taxable to date <Money value={k.ytdTaxable} /> · tax due to date <Money value={k.ytdTaxDue} /> · withheld before <Money value={k.priorWithheld} />{k.actual ? " · corrected" : ""}</span>
+                <b><Money value={c === "first" ? pay.taxFirst : pay.taxSecond} /></b>
               </div>
-              <div className="v-scrollx">
-                <table className="v-br v-stacktable">
-                  <thead><tr><th>Bracket</th><th>Amount in it</th><th>Rate</th><th>Tax</th></tr></thead>
-                  <tbody>
-                    {w.steps.map((st) => (
-                      <tr key={st.lower} className={st.hit ? "v-hit" : ""} style={st.amountIn === 0 ? { color: "var(--muted)" } : undefined}>
-                        <td data-label="Bracket">{fmt(st.lower)} to {st.upper === null ? "and above" : fmt(st.upper)}</td>
-                        <td data-label="Amount in it" className="v-num">{st.amountIn === 0 ? "—" : <Money value={st.amountIn} />}</td>
-                        <td data-label="Rate" className="v-num">{st.rateBp / 100}%</td>
-                        <td data-label="Tax" className="v-num">{st.amountIn === 0 ? "—" : <Money value={st.tax} />}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="v-row v-sp v-sm" style={{ padding: "6px 0" }}><span>Tax for the year ÷ 24 = withheld this cutoff</span><b><Money value={w.cutoff === "first" ? pay.taxFirst : pay.taxSecond} /></b></div>
-            </div>
-          ))}
+            ) : null;
+          })}
           {pay.oneTimeTaxable > 0 ? <p className="v-xs v-muted" style={{ margin: 0 }}>The 2nd cutoff also carries tax on {fmt(pay.oneTimeTaxable)} of one-time taxable pay, at the marginal rate.</p> : null}
           <div className="v-row v-sp v-sm"><span>Withheld this month</span><b><Money value={pay.tax} /></b></div>
         </div>

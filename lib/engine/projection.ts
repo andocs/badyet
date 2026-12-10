@@ -7,7 +7,7 @@ import type { PlanSpan } from "./plans";
 import { savingsCredits, planBonuses, type BonusPayment } from "./bonus";
 import { allocateFunds, type FundMonth } from "./funds";
 import { monthRange } from "./months";
-import { applyYearTax, buildMonthPay, taxBreakdown, type MonthPay, type PayslipTemplate } from "./payslip";
+import { applyYearTax, buildMonthPay, taxBreakdown, type ChainCutoff, type MonthPay, type PayslipTemplate } from "./payslip";
 import { TAX_ROWS } from "@/lib/pay/tax-table";
 import { resolveSalaryTimeline, type MonthSalary } from "./salary";
 import type {
@@ -112,6 +112,7 @@ export interface RegularTax {
   /** Income tax on each cutoff's regular pay (before one-time amounts), from the cumulative chain. */
   first: Money;
   second: Money;
+  chain: { first: ChainCutoff; second: ChainCutoff };
   /** December's year-end line, set on the last cutoff of the year only: positive = more tax, negative = back to you. */
   birAdjustment: Money | null;
 }
@@ -130,6 +131,12 @@ export function regularTaxSeries(input: PayInput, months: readonly YearMonth[], 
   let ytdTaxable = 0;
   let ytdTax = 0;
   for (const m of months) {
+    const correction = (cutoff: PayCutoff): number | null => {
+      const edit = (input.settings.monthEdits ?? []).find((e) => e.month === m && e.cutoff === cutoff && e.source === "income_tax");
+      if (edit) return edit.amount === null ? null : Number(edit.amount) / 100;
+      const override = cutoff === "first" ? input.settings.taxOverrideFirst : input.settings.taxOverrideSecond;
+      return override === null || override === undefined ? null : Number(override) / 100;
+    };
     const { year: y, month } = monthParts(m);
     if (y !== year) {
       year = y;
@@ -137,12 +144,15 @@ export function regularTaxSeries(input: PayInput, months: readonly YearMonth[], 
       ytdTax = 0;
     }
     const pay = buildMonthPay(salaryOf.get(m)!, input.settings, bonuses.filter((b) => b.month === m), templates);
-    const tax: RegularTax = { first: 0 as Money, second: 0 as Money, birAdjustment: null };
+    const chain = {} as { first: ChainCutoff; second: ChainCutoff };
+    const tax: RegularTax = { first: 0 as Money, second: 0 as Money, birAdjustment: null, chain };
     for (const cutoff of ["first", "second"] as const) {
       const n = (month - 1) * 2 + (cutoff === "first" ? 1 : 2);
-      const r = cutoffWithholding({ year: y, n, priorYtdTaxable: ytdTaxable, priorYtdTax: ytdTax, currentTaxable: Number(cutoff === "first" ? pay.taxableFirst : pay.taxableSecond) / 100 });
+      const fixed = correction(cutoff);
+      const r = cutoffWithholding({ year: y, n, priorYtdTaxable: ytdTaxable, priorYtdTax: ytdTax, currentTaxable: Number(cutoff === "first" ? pay.taxableFirst : pay.taxableSecond) / 100, ...(fixed !== null ? { actualWithheld: fixed } : {}) });
+      chain[cutoff] = { n, ytdTaxable: money(Math.round(r.ytdTaxable * 100)), ytdTaxDue: money(Math.round(r.ytdTaxDue * 100)), priorWithheld: money(Math.round(ytdTax * 100)), actual: fixed !== null };
       ytdTaxable = r.ytdTaxable;
-      ytdTax = r.ytdTaxDue;
+      ytdTax = r.ytdWithheld;
       tax[cutoff] = money(Math.round(r.taxThisCutoff * 100));
       if (r.birAdjustment !== undefined) tax.birAdjustment = money(Math.round(r.birAdjustment * 100));
     }
