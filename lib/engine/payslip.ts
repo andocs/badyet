@@ -187,6 +187,8 @@ export function buildMonthPay(
   bonuses: readonly BonusPayment[],
   templates: readonly PayslipTemplate[] = [],
   rows: readonly TaxRow[] = TAX_ROWS,
+  /** The cumulative regular tax of each cutoff (lib/engine/projection regularTaxSeries). Without it the month is worked on its own. */
+  regular?: { first: Money; second: Money },
 ): MonthPay {
   const { base } = salary;
   // The SSS table splits your share in two: regular SS is the SSS line, and the MPF part is the SSS PenBoost line.
@@ -261,12 +263,12 @@ export function buildMonthPay(
   const oneTimeFirst = yearlyTaxable("first");
   const oneTimeSecond = sum([yearlyTaxable("second"), ...salary.oneOffs.filter((o) => o.taxable).map((o) => o.amount)]);
   // The first cutoff is one semi-monthly pay, so it is taxed on the BIR semi-monthly table, not the annual one.
-  const regularFirstTax = semiMonthlyIncomeTax(taxableFirst);
+  const regularFirstTax = regular ? regular.first : semiMonthlyIncomeTax(taxableFirst);
   // The second cutoff is cumulative: the month's taxable pay (both cutoffs) is put on the annual table, divided by 12, and the first
   // cutoff's regular tax taken off. So overtime on either cutoff is taxed at the rate the month's pay reaches, not at the 24x rate of one cutoff.
   const monthTaxable = money(taxableFirst + taxableSecond);
   const monthTax = monthTaxable <= 0 ? ZERO : divRound(taxBreakdown(rows, money(monthTaxable * 12)).annualTax, 12);
-  const cumulativeSecond = monthTax > regularFirstTax ? sub(monthTax, regularFirstTax) : ZERO;
+  const cumulativeSecond = regular ? regular.second : monthTax > regularFirstTax ? sub(monthTax, regularFirstTax) : ZERO;
   const taxFirst = (regularFirstTax + oneTimeIncomeTax(rows, regularTaxable, oneTimeFirst)) as Money;
   const taxSecond = (cumulativeSecond + oneTimeIncomeTax(rows, regularTaxable, oneTimeSecond)) as Money;
   const tax = (taxFirst + taxSecond) as Money;
@@ -340,7 +342,7 @@ export function buildMonthPay(
 /** The year's tax true-up on December's second payslip: positive is money back, negative is more tax. */
 export function applyYearTax(pay: MonthPay, difference: Money): MonthPay {
   if (difference === 0) return pay;
-  const line: PayslipLine = { kind: difference > 0 ? "earning" : "deduction", label: difference > 0 ? "Year-end tax refund" : "Year-end tax", source: "year_tax", amount: money(Math.abs(difference)) };
+  const line: PayslipLine = { kind: difference > 0 ? "earning" : "deduction", label: difference > 0 ? "Year-end tax refund" : "Tax adjustment for BIR", source: "year_tax", amount: money(Math.abs(difference)) };
   const second = slip("second", [...pay.second.lines, line]);
   return { ...pay, second, takeHome: (pay.first.takeHome + second.takeHome) as Money };
 }

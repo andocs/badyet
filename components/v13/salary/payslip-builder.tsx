@@ -8,7 +8,8 @@ import { changedKeys, editKey, strandedEdits, type BuilderLayout, type EditChang
 import { addMonths, type IsoDate, type YearMonth } from "@/lib/domain/dates";
 import { money, parsePesos, type Money as MoneyValue } from "@/lib/domain/money";
 import { planBonuses } from "@/lib/engine/bonus";
-import { applyYearTax, buildMonthPay, taxBreakdown, templateFor, type Payslip, type PayslipLineSpec, type PayslipTemplate } from "@/lib/engine/payslip";
+import { payForMonth } from "@/lib/engine/projection";
+import { applyYearTax, taxBreakdown, templateFor, type Payslip, type PayslipLineSpec, type PayslipTemplate } from "@/lib/engine/payslip";
 import { backdatedStart, yearTax } from "@/lib/engine/projection";
 import { type PayCutoff, type PayslipEdit } from "@/lib/engine/types";
 import { isActual } from "@/lib/pay/status";
@@ -86,7 +87,7 @@ export function PayslipBuilder({ input, paydays, month, months, today, fromPay =
   }, [input.settings, savedLayout, onScreen, pending, month]);
   const tax = useMemo(() => yearTax({ ...eff, settings }, year), [eff, settings, year]);
   const pay = useMemo(() => {
-    const worked = buildMonthPay(salary, settings, bonuses, templates);
+    const worked = payForMonth({ ...eff, settings, templates: [...eff.templates.filter((t) => t.effectiveMonth !== month), ...templates] }, month, { includeExpected: true, withBonuses: true });
     return month.endsWith("-12") ? applyYearTax(worked, tax.difference) : worked;
   }, [salary, settings, bonuses, templates, month, tax]);
   // Each cutoff's tax is worked on its own taxable pay x 24.

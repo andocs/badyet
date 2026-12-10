@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
+import { payForMonth } from '@/lib/engine/projection';
 import { contributionsOnSlips, firstPaidMonth, taxOnSlips } from '@/lib/salary/preview';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppSwitch } from '~/components/AppSwitch';
 import { Dropdown } from '~/components/Dropdown';
 import { addMonths, type YearMonth } from '@/lib/domain/dates';
 import { money, mulBp, parsePesos, sub } from '@/lib/domain/money';
-import { buildMonthPay } from '@/lib/engine/payslip';
 import type { Allowance, PayCutoff, SalaryEvent } from '@/lib/engine/types';
 import type { RaisePayload } from '@/lib/salary/event-input';
 import type { PlaceableLine } from '@/lib/salary/load';
-import { eventEffect, salaryAt, type SalaryInput } from '@/lib/salary/view';
+import { eventEffect, type SalaryInput } from '@/lib/salary/view';
 import { MonthInput } from '~/components/DateInput';
 import { SlideSwitch } from '~/components/SlideSwitch';
 import { Field, Input, Sheet } from '~/components/Sheet';
@@ -106,7 +106,7 @@ export function RaiseWizard({
     if (!after) return null;
     // The month it is first paid: a yearly allowance waits for its pay month.
     const paidIn = firstPaidMonth(month, kind === 'allowance' && alFreq === 'yearly' ? alMonth : null);
-    const pay = (i: SalaryInput) => buildMonthPay(salaryAt(i, paidIn), i.settings, [], i.templates);
+    const pay = (i: SalaryInput) => payForMonth(i, paidIn, { includeExpected: true, withBonuses: false });
     return { b: pay(input), a: pay(after), paidIn, effect: eventEffect(input, after, month) };
   }, [after, input, month, kind, alFreq, alMonth]);
 

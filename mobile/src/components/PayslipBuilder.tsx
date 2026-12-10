@@ -3,9 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { addMonths, isoDate, type YearMonth } from '@/lib/domain/dates';
 import { money, parsePesos } from '@/lib/domain/money';
-import { planBonuses } from '@/lib/engine/bonus';
-import { applyYearTax, buildMonthPay, savingsPlanPerCutoff, taxBreakdown, type PayslipLineSpec } from '@/lib/engine/payslip';
-import { backdatedStart, yearTax } from '@/lib/engine/projection';
+import { applyYearTax, savingsPlanPerCutoff, taxBreakdown, type PayslipLineSpec } from '@/lib/engine/payslip';
+import { backdatedStart, payForMonth, yearTax } from '@/lib/engine/projection';
 import { isActual } from '@/lib/pay/status';
 import { todayManila } from '@/lib/plans/validate';
 import { YearTaxCard } from '~/components/YearTaxCard';
@@ -104,7 +103,6 @@ export function PayslipBuilder({ input: given, thisMonth, paydays, funds, groups
   const [taxOpen, setTaxOpen] = useState(false);
 
   const salary = useMemo(() => salaryAt(input, month), [input, month]);
-  const bonuses = useMemo(() => planBonuses(input.bonusRules, input.bonusInstances, (m) => salaryAt(input, m), input.settings, input.assumptions, [month], input.templates), [input, month]);
   const saved = useMemo(() => layoutAt(input, month), [input, month]);
   // null = the cutoff is as saved.
   const [draft, setDraft] = useState<Record<PayCutoff, PayslipLineSpec[] | null>>({ first: null, second: null });
@@ -122,9 +120,9 @@ export function PayslipBuilder({ input: given, thisMonth, paydays, funds, groups
   const tax = useMemo(() => yearTax({ ...input, settings }, year), [input, settings, year]);
   const pay = useMemo(() => {
     const templates = [{ cutoff: 'first' as const, effectiveMonth: month, lines: specs.first }, { cutoff: 'second' as const, effectiveMonth: month, lines: specs.second }];
-    const worked = buildMonthPay(salary, settings, bonuses, templates);
+    const worked = payForMonth({ ...input, settings, templates: [...input.templates.filter((t) => t.effectiveMonth !== month), ...templates] }, month, { includeExpected: true, withBonuses: true });
     return month.endsWith('-12') ? applyYearTax(worked, tax.difference) : worked;
-  }, [salary, settings, bonuses, specs, month, tax]);
+  }, [input, settings, specs, month, tax]);
   const dirty = isDirty(saved as BuilderLayout, specs as BuilderLayout, pending, cut);
   const goMonth = (m: YearMonth) => {
     setMonth(m);

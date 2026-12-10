@@ -1,4 +1,4 @@
-import { divRound, max, min, mulBp, money, type Money } from "@/lib/domain/money";
+import { divRound, max, min, money, type Money } from "@/lib/domain/money";
 
 // PhilHealth, employed members: the premium is 5% of basic monthly salary, split equally with the employer,
 // so the employee pays 2.5%. Salary below 10,000 is treated as 10,000 and above 100,000 as 100,000, which
@@ -11,5 +11,7 @@ export const PHILHEALTH_CEILING: Money = money(10_000_000); // 100,000 pesos, in
 // The whole month's employee share (the app takes it in the 2nd cutoff, as the old sheet did).
 export function philhealthMonthly(annualBase: Money): Money {
   const monthlyBasic = divRound(annualBase, 12);
-  return mulBp(min(max(monthlyBasic, PHILHEALTH_FLOOR), PHILHEALTH_CEILING), PHILHEALTH_EMPLOYEE_BP);
+  // Truncated to the centavo, not rounded: the owner's payslips show PhilHealth cut down (₱1,434.12 on ₱57,365).
+  const share = min(max(monthlyBasic, PHILHEALTH_FLOOR), PHILHEALTH_CEILING);
+  return money(Number((BigInt(share) * BigInt(PHILHEALTH_EMPLOYEE_BP)) / 10_000n));
 }
