@@ -70,7 +70,7 @@ export async function loadSalary(supabase: SupabaseClient): Promise<SalaryData> 
     // The list of other deductions.
     supabase.from("pay_settings").select("other_deductions").maybeSingle(),
     // "This month only" payslip changes; a database without that update has none.
-    supabase.from("payslip_month_edits").select("month, cutoff, source, label, amount"),
+    supabase.from("payslip_month_edits").select("*"),
     // Which bonuses are non-taxable; a database without that update has them all taxable.
     supabase.from("bonus_rules").select("id, taxable"),
     // Your holiday changes, in force before any payday or cutoff is worked out.

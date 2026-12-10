@@ -5,7 +5,7 @@ import { formatPesos, money, parsePesos, type Money } from '@/lib/domain/money';
 import { planBonuses } from '@/lib/engine/bonus';
 import { buildMonthPay, savingsPlanPerCutoff } from '@/lib/engine/payslip';
 import type { Allowance, PayCutoff } from '@/lib/engine/types';
-import { editKey } from '@/lib/pay/month-edits';
+import { editKey, removeMonthEdits, saveMonthEdits } from '@/lib/pay/month-edits';
 import { saveOtherDeductions, type OtherDeductionDraft } from '@/lib/pay/other-deduction';
 import { saveSavingsPlan } from '@/lib/pay/savings-plan';
 import { salaryAt, type SalaryInput } from '@/lib/salary/view';
@@ -52,10 +52,11 @@ function computedAmount(input: SalaryInput, month: YearMonth, bonuses: Bonuses, 
 export type LineTarget =
   | { kind: 'spec'; cutoff: PayCutoff; index: number; shown: Money }
   | { kind: 'allowance'; cutoff: PayCutoff; allowance: Allowance; shown: Money }
+  | { kind: 'month'; cutoff: PayCutoff; source: string; label: string; shown: Money; edited: boolean }
   | { kind: 'new'; cutoff: PayCutoff };
 
 /** One payslip line: its amount, the cutoff it is paid in, and for your own lines a name and Remove. A new line also picks Deduction or Earning. */
-export function LineSheet({ input, month, bonuses, target, onClose, onSaved }: { input: SalaryInput; month: YearMonth; bonuses: Bonuses; target: LineTarget; onClose: () => void; onSaved: (message: string) => void }) {
+export function LineSheet({ input, month, bonuses, target, actual = false, onClose, onSaved }: { /** The cutoff is already paid, so changes start as for this month only. */ actual?: boolean; input: SalaryInput; month: YearMonth; bonuses: Bonuses; target: LineTarget; onClose: () => void; onSaved: (message: string) => void }) {
   const c = useTheme();
   const confirm = useConfirm();
   const { problem, busy, run } = useRun(() => onSaved(target.kind === 'new' ? 'Line added.' : 'Saved.'));
@@ -70,7 +71,11 @@ export function LineSheet({ input, month, bonuses, target, onClose, onSaved }: {
   const [amount, setAmount] = useState(target.kind === 'new' ? '' : formatPesos(target.shown, { symbol: false }));
   const [cutoff, setCutoff] = useState<PayCutoff>(target.cutoff);
   const [type, setType] = useState<'deduction' | 'earning'>('deduction');
-  const title = target.kind === 'new' ? 'New line' : target.kind === 'allowance' ? target.allowance.name : (spec?.label ?? 'Line');
+  const [scope, setScope] = useState<'month' | 'from'>(actual ? 'month' : 'from');
+  const [taxed, setTaxed] = useState(false);
+  const title = target.kind === 'new' ? 'New line' : target.kind === 'allowance' ? target.allowance.name : target.kind === 'month' ? target.label : (spec?.label ?? 'Line');
+  const added = target.kind === 'month' && target.source === 'extra';
+  const removeOne = (source: string, label: string) => run(() => removeMonthEdits(supabase, { month, lines: [{ cutoff: target.cutoff, source, label }] }));
 
   const withLine = (line: { kind: 'earning' | 'deduction'; label: string; amountOverride: Money | null; source: 'custom' }): Layout => {
     const next = layoutAt(input, month);
@@ -87,6 +92,20 @@ export function LineSheet({ input, month, bonuses, target, onClose, onSaved }: {
     setErr(null);
     const typed = amount.trim() === '' ? null : parsePesos(amount.trim());
     if (typed === undefined || (typed !== null && typed < 0)) return setErr('Enter an amount in pesos.');
+    if (target.kind === 'month') {
+      if (typed === null) return setErr('Enter an amount in pesos.');
+      const was = input.settings.monthEdits?.find((e) => e.month === month && e.source === target.source && e.label === target.label && e.cutoff === target.cutoff);
+      return void run(() => saveMonthEdits(supabase, { month, edits: [{ cutoff: target.cutoff, source: target.source, label: target.label, amount: typed, kind: was?.kind, taxable: was?.taxable }] }));
+    }
+    if (target.kind === 'new' && scope === 'month') {
+      if (!name.trim()) return setErr('Give the line a name.');
+      if (typed === null || typed <= 0) return setErr('Enter an amount above zero.');
+      return void run(() => saveMonthEdits(supabase, { month, edits: [{ cutoff, source: 'extra', label: name.trim(), amount: typed, kind: type, taxable: type === 'earning' && taxed }] }));
+    }
+    if (target.kind === 'allowance' && scope === 'month') {
+      if (typed === null) return setErr('Enter an amount in pesos.');
+      return void run(() => saveMonthEdits(supabase, { month, edits: [{ cutoff: target.cutoff, source: 'allowance', label: target.allowance.name, amount: typed }] }));
+    }
     if (target.kind === 'allowance') {
       if (typed === null || typed <= 0) return setErr('Enter an amount above zero.');
       return void run(async () => {
@@ -132,7 +151,17 @@ export function LineSheet({ input, month, bonuses, target, onClose, onSaved }: {
       <Field label="Amount (₱)">
         <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder={tax || computed !== null ? 'computed' : '0.00'} />
       </Field>
-      {!tax ? (
+      {target.kind === 'new' || target.kind === 'allowance' ? (
+        <Field label="Applies">
+          <SlideSwitch label="Applies" options={[{ value: 'month', label: 'This month' }, { value: 'from', label: target.kind === 'new' ? 'From now on' : 'Every month' }]} value={scope} onChange={(v) => setScope(v as 'month' | 'from')} />
+        </Field>
+      ) : null}
+      {target.kind === 'new' && scope === 'month' && type === 'earning' ? (
+        <Field label="Tax">
+          <SlideSwitch label="Tax" options={[{ value: 'no', label: 'Not taxed' }, { value: 'yes', label: 'Taxable' }]} value={taxed ? 'yes' : 'no'} onChange={(v) => setTaxed(v === 'yes')} />
+        </Field>
+      ) : null}
+      {!tax && target.kind !== 'month' ? (
         <Field label="Paid in the">
           <SlideSwitch label="Paid in the" options={CUTOFFS} value={cutoff} onChange={(v) => setCutoff(v as PayCutoff)} />
         </Field>
@@ -151,9 +180,13 @@ export function LineSheet({ input, month, bonuses, target, onClose, onSaved }: {
         </Field>
       ) : null}
       <Text style={note(c)}>
-        {tax ? 'Clear the box to go back to the computed amount. This month only.' : custom ? 'Saved from this month on.' : target.kind === 'spec' && cutoff === target.cutoff ? 'A typed amount is for this month only. Clear the box to go back to the computed amount.' : 'Moving it to the other cutoff changes both payslips.'}
+        {target.kind === 'month' || (scope === 'month' && (target.kind === 'new' || target.kind === 'allowance')) ? 'For this month only.' : tax ? 'Clear the box to go back to the computed amount. This month only.' : custom ? 'Saved from this month on.' : target.kind === 'spec' && cutoff === target.cutoff ? 'A typed amount is for this month only. Clear the box to go back to the computed amount.' : 'Moving it to the other cutoff changes both payslips.'}
       </Text>
-      <SaveRow onSave={save} busy={busy} problem={err ?? problem} saveLabel={target.kind === 'new' ? 'Add line' : 'Save'} side={target.kind === 'spec' && source === 'custom' ? { label: 'Remove', onPress: remove, danger: true } : undefined} />
+      <SaveRow onSave={save} busy={busy} problem={err ?? problem} saveLabel={target.kind === 'new' ? 'Add line' : 'Save'} side={
+          target.kind === 'spec' && source === 'custom' ? { label: 'Remove', onPress: remove, danger: true }
+          : target.kind === 'month' && (added || target.edited) ? { label: added ? 'Remove' : 'Usual amount', onPress: () => void removeOne(target.source, target.label), danger: added }
+          : undefined
+        } />
     </Sheet>
   );
 }

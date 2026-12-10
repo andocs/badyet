@@ -1,4 +1,6 @@
+import { todayManila } from "@/lib/plans/validate";
 import Link from "next/link";
+import { isoDate } from "@/lib/domain/dates";
 import type { YearMonth } from "@/lib/domain/dates";
 import { monthRange } from "@/lib/engine/months";
 import { loadSalary } from "@/lib/salary/load";
@@ -19,10 +21,10 @@ const label = (m: YearMonth) => `${MON[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
 
-export default async function Pay({ searchParams }: { searchParams: Promise<{ tab?: string; month?: string }> }) {
+export default async function Pay({ searchParams }: { searchParams: Promise<{ tab?: string; month?: string; from?: string }> }) {
   const supabase = await createClient();
   if (!supabase) return <p className="v-main">Supabase is not configured.</p>;
-  const { tab, month: monthParam } = await searchParams;
+  const { tab, month: monthParam, from } = await searchParams;
   const data = await loadSalary(supabase);
   const { input, thisMonth } = data;
   const hasStart = input.events.some((e) => e.kind === "start");
@@ -32,7 +34,8 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ ta
   const groups = (groupsRes.data ?? []) as { id: string; name: string }[];
   const plan = { bp: input.settings.savingsPlanBp, amount: input.settings.savingsPlanAmount ?? null, fundId: input.settings.savingsPlanFundId ?? null };
 
-  const months = monthRange(thisMonth, 60);
+  // Back to January of last year, so a paid payslip can be opened and corrected.
+  const months = monthRange(`${Number(thisMonth.slice(0, 4)) - 1}-01` as YearMonth, 84);
   const month = (months as string[]).includes(monthParam ?? "") ? (monthParam as YearMonth) : thisMonth;
   const isPayslip = tab === "payslip";
 
@@ -59,7 +62,7 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ ta
             </div>
             <SwapRegion>
             {isPayslip ? (
-              <PayslipBuilder key={month} input={input} paydays={data.paydays} month={month} months={months.map((m) => ({ value: m, label: label(m) }))}>
+              <PayslipBuilder key={month} input={input} paydays={data.paydays} today={isoDate(todayManila())} fromPay={from === "pay"} month={month} months={months.map((m) => ({ value: m, label: label(m) }))}>
                 <SavingsPlanCard plan={plan} funds={funds} base={salaryAt(input, thisMonth).base} />
                 <OtherDeductionCard items={otherDeductionDrafts(input.settings)} groups={groups} />
               </PayslipBuilder>

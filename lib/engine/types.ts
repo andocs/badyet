@@ -58,7 +58,13 @@ export interface OtherDeductionItem {
 }
 
 /** A payslip line's amount changed for one month ("This month only"). */
+/** Lines told apart by their name; for the others there is one per cutoff. */
+export const NAMED_SOURCES: ReadonlySet<string> = new Set(["custom", "allowance", "bonus", "de_minimis", "other_deduction", "extra"]);
+
 export interface PayslipEdit {
+  /** A line added for this month only (source "extra"): which side it is on, and whether it is taxed. */
+  kind?: "earning" | "deduction";
+  taxable?: boolean;
   month: YearMonth;
   cutoff: PayCutoff;
   source: string;

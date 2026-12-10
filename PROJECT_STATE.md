@@ -220,7 +220,7 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | rev-91 | Phone follows the web, screen by screen | rev-90 | phone emulator, made-up data | pushed, OTA published | rev/91-phone-web-parity |
 | rev-95 | Accounts and billing polish | - | sequential | approved | rev/95-accounts-polish |
 | rev-96 | Bonus form and bonus cards | - | sequential | approved | rev/96-bonus-form |
-| rev-97 | Pay arrival, saved payslips, year-end tax | rev-96 | sequential | building | rev/97-payslips-tax |
+| rev-97 | Pay arrival, saved payslips, year-end tax | rev-96 | sequential | awaiting gate | rev/97-payslips-tax |
 
 
 Approved scope 2026-12-08 (web + phone; reminders in-app only, no phone notifications)
@@ -825,6 +825,12 @@ _None yet._
   Decisions: no Taxable switch on the 13th month; existing bonuses start as Taxable; a non-taxable bonus shows on the payslip as a tax-free line.
   Deviations: phone changes not tried on a device or emulator.
   Follow-ups: owner applies the migration.
+- rev-97 (2026-12-10): Edit payslip from the pay reminder, actual or planned payslips, any line changeable for one month, year tax card with December true-up -> docs/changelog/rev-97.md
+  Delivered: reminder has Yes / Edit payslip / Not yet (web, phone); builder opens on that month and returns to pick the account; payslips are Actual fr…
+  Pages: Pay arrived (web, phone), Payslip builder (web, phone)
+  Decisions: no separate saved-payslip table; actual = past its pay date, corrected through one-month changes. Year grid shows Actual and Planned. Cutof…
+  Deviations: other deductions' and savings plan changes are per month only through the same one-month path; budget screens without bonuses do not includ…
+  Follow-ups: owner applies both migrations.
 
 ## UI inventory
 
@@ -832,13 +838,13 @@ _None yet._
 |---|---|---|---|---|---|---|---|
 | Now | - | rev-91 | mobile/src/app/(tabs)/index.tsx | - | docs/mockups/phone-rev91/index.html | payday banner, carousel, hero eye | - |
 | Reminders | - | rev-91 | mobile/src/app/reminders.tsx | - | docs/mockups/phone-rev91/index.html | answer sheet | - |
-| Payslip builder (phone) | - | rev-91 | mobile/src/components/PayslipBuilder.tsx | - | docs/mockups/phone-rev91/index.html | month picker, line sheets | - |
-| Payslip builder (web) | /pay?tab=payslip | rev-91, rev-97 | components/v13/salary/payslip-builder.tsx | docs/ui/snapshots/payslip.html | docs/mockups/rev-97/all.html | hero, save menu, line modal, side panel | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
+| Payslip builder (phone) | - | rev-91, rev-97 | mobile/src/components/PayslipBuilder.tsx | - | docs/mockups/phone-rev91/index.html | month picker, line sheets | approximate (from source) |
+| Payslip builder (web) | /pay?tab=payslip | rev-97 | components/v13/salary/payslip-builder.tsx | docs/ui/snapshots/payslip.html | docs/mockups/rev-97/all.html | hero, save menu, line modal, side panel | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
 | Card billing (web) | /accounts/10000000-0000-4000-8000-000000000006 | rev-95 | components/v13/accounts/billing.tsx | docs/ui/snapshots/card.html | docs/mockups/rev-95/card-after.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
 | Accounts (web) | /accounts?a=10000000-0000-4000-8000-000000000006 + click button.v-acard[aria-label='Night card, show details'] | rev-95 | app/(v13)/accounts/page.tsx | docs/ui/snapshots/accounts-card.html | docs/mockups/rev-95/accounts-after.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark (state: button.v-acard[aria-label='Night card, show details']) 2026-12-10 |
 | Account sheet (phone) | - | rev-95 | mobile/src/components/AccountDetailSheet.tsx | - | docs/mockups/rev-95/mobile.html | - | approximate (from source) |
-| Pay arrived (web) | / + click .v-bell, .v-remline:has-text('Pay arrived') | rev-95, rev-97 | components/v13/reminders/answer-sheet.tsx | docs/ui/snapshots/pay-arrived.html | docs/mockups/rev-97/all.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark (state: .v-bell > .v-remline:has-text('Pay arrived')) 2026-12-10 |
-| Pay arrived (phone) | - | rev-95 | mobile/src/components/Payday.tsx | - | - | - | not captured |
+| Pay arrived (web) | / + click .v-bell, .v-remline:has-text('Pay arrived') | rev-97 | components/v13/reminders/answer-sheet.tsx | docs/ui/snapshots/pay-arrived.html | docs/mockups/rev-97/all.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark (state: .v-bell > .v-remline:has-text('Pay arrived')) 2026-12-10 |
+| Pay arrived (phone) | - | rev-95, rev-97 | mobile/src/components/Payday.tsx | - | docs/mockups/rev-97/all.html | - | approximate (from source) |
 | Bonuses (web) | /bonuses | rev-96 | components/v13/bonuses/card.tsx | docs/ui/snapshots/bonuses.html | docs/mockups/rev-96/web-card-nontaxable.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
 | Bonus sheet (web) | /bonuses + click main button:has-text('+ Yearly') | rev-96 | components/v13/bonuses/rules.tsx | docs/ui/snapshots/bonuses-new.html | docs/mockups/rev-96/web-other-taxable.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark (state: main button:has-text('+ Yearly')) 2026-12-10 |
 | Bonuses (phone) | - | rev-96 | mobile/src/app/(tabs)/plan/bonuses.tsx | - | docs/mockups/rev-96/all.html | - | approximate (from source) |

@@ -62,7 +62,7 @@ export type NowData =
       /** The next payday's money: the payslip that lands then. */
       nextPay: { date: IsoDate; amount: Money; cutoff: "first" | "second" };
       /** "Has the pay arrived?": shown early in a cutoff until its pay is recorded. amount = this cutoff's take-home from the payslip. */
-      payday: { amount: Money; cutoff: "first" | "second"; bonuses: string[]; accountId: string | null } | null;
+      payday: { amount: Money; month: string; cutoff: "first" | "second"; bonuses: string[]; accountId: string | null } | null;
       /** Categories the Planned vs spent panel shows; null = all. */
       nowCategories: string[] | null;
       /** Loans whose expected day has arrived: each is asked about until you answer. */
@@ -107,8 +107,8 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
   const paid = lastPayday(today, cutoffs);
   const coming = nextPayday(today, cutoffs);
 
-  // The arrival question needs the full payslip (layout and bonuses). Asked for alongside the rest, only in the days it can show.
-  const payslipData = daysSince(paid.date, today) < PAYDAY_PROMPT_DAYS ? loadSalary(supabase) : null;
+  // The next payday and the arrival question need the full payslip (layout and bonuses). Asked for alongside the rest.
+  const payslipData = loadSalary(supabase);
 
   const [events, allowances, assumptions, pay, groups, cats, lineRows, alloc, accts, anchors, periodTxns, paidRes, poolEntryRes, overrideRes, planExtra, labelExtra, listExtra, editRes, nowExtra, bonusRuleRes, { plans, planOf }, lending] = await Promise.all([
     supabase.from("salary_events").select("id, effective_month, kind, pct_bp, new_base, allowance_id, one_off_amount, one_off_taxable, status"),
@@ -131,7 +131,7 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
     supabase.from("pay_settings").select("savings_plan_amount, savings_plan_fund_id").maybeSingle(),
     supabase.from("pay_settings").select("other_deduction_label").maybeSingle(),
     supabase.from("pay_settings").select("other_deductions").maybeSingle(),
-    supabase.from("payslip_month_edits").select("month, cutoff, source, label, amount"),
+    supabase.from("payslip_month_edits").select("*"),
     // The rev-36 settings: without that update there is no remembered pay account and the panel shows everything.
     supabase.from("user_settings").select("pay_account_id, now_categories").maybeSingle(),
     supabase.from("bonus_rules").select("name, recurrence, pay_month, once_on, payslip_cutoff").is("archived_at", null),
@@ -196,7 +196,6 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
   const monthRun = (month: string) => (month === budgetMonth ? run[0]! : run[1]!);
   const nextPayCutoff = cutoffOf(coming.which);
   const nextPayDate = coming.date;
-  const nextPayMonth = monthRun(coming.month);
 
   const accountRows = rows<AccountRow>(accts);
   const nameOf = new Map(accountRows.map((a) => [a.id, a.name]));
@@ -272,7 +271,7 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
   });
 
   const salary = await payslipData;
-  const arrived = salary && !payRecorded(rows<{ kind: string; status: string; merchant: string | null }>(paidRes)) ? arrivalTakeHome(salary.input, paid.month, cutoffOf(paid.which)) : null;
+  const arrived = daysSince(paid.date, today) < PAYDAY_PROMPT_DAYS && !payRecorded(rows<{ kind: string; status: string; merchant: string | null }>(paidRes)) ? arrivalTakeHome(salary.input, paid.month, cutoffOf(paid.which)) : null;
 
   return {
     kind: "ready",
@@ -281,11 +280,12 @@ export async function loadNow(supabase: SupabaseClient): Promise<NowData> {
     accounts,
     total: sum(accounts.filter((a) => a.kind !== "credit").map((a) => a.balance)),
     settleOpen,
-    nextPay: { date: nextPayDate, amount: nextPayMonth.pay[nextPayCutoff].takeHome, cutoff: nextPayCutoff },
+    nextPay: { date: nextPayDate, amount: arrivalTakeHome(salary.input, coming.month, nextPayCutoff), cutoff: nextPayCutoff },
     payday:
       arrived !== null
         ? {
             amount: arrived,
+            month: paid.month,
             cutoff: cutoffOf(paid.which),
             bonuses: bonusesLanding(rows<BonusRuleLite>(bonusRuleRes), paid.month, cutoffOf(paid.which)),
             accountId: payAccountId,

@@ -2,67 +2,75 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { Money } from '@/lib/domain/money';
 import { recordPay, saveNowCategories } from '@/lib/pay/payday';
-import { Body, Card, Chip } from '~/components/ui';
-import { Field, Input, Sheet, SheetActions } from '~/components/Sheet';
-import { useHide } from '~/lib/hide';
-import { peso } from '~/lib/money';
+import { Body, Chip } from '~/components/ui';
+import { Sheet, SheetActions } from '~/components/Sheet';
 import { supabase } from '~/lib/supabase';
 import { fonts, useTheme } from '~/lib/theme';
+import { CardStack, type StackAccount } from '~/components/CardStack';
+import { AnswerRow, AnswerShell } from '~/components/ReminderSheet';
 
-/** "Has the pay arrived?": records this cutoff's take-home as income on the account it went into (remembered for next time). */
-export function PaydayCard({ payday, accounts, onSaved, onNotYet }: {
-  payday: { amount: Money; cutoff: 'first' | 'second'; bonuses: string[]; accountId: string | null };
-  accounts: { id: string; name: string; kind: string }[];
+/** "Pay arrived?", answered as on the web: Yes, all of it / Edit payslip / Not yet, then the account it went into. */
+export function PaydaySheet({ payday, stack, first = 'ask', onEdit, onClose, onSaved }: {
+  payday: { amount: Money; month: string; cutoff: 'first' | 'second'; bonuses: string[]; accountId: string | null };
+  stack: StackAccount[];
+  /** 'acct' when coming back from the payslip builder. */
+  first?: 'ask' | 'acct';
+  onEdit: () => void;
+  onClose: () => void;
   onSaved: () => void;
-  /** In the Reminders sheet, "Not yet" closes the sheet; on Now it hides the card. */
-  onNotYet?: () => void;
 }) {
   const c = useTheme();
-  const { hide } = useHide();
-  const [hidden, setHidden] = useState(false);
-  const [account, setAccount] = useState<string | null>(payday.accountId);
-  const [typed, setTyped] = useState((payday.amount / 100).toFixed(2));
+  const own = stack.filter((a) => a.kind !== 'credit');
+  const [step, setStep] = useState(first);
+  const [account, setAccount] = useState<string | null>(() => (own.find((a) => a.id === payday.accountId) ?? own[0])?.id ?? null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (hidden) return null;
+  const note = { color: c.muted, fontFamily: fonts.body, fontSize: 13, textAlign: 'center' } as const;
 
   const save = async () => {
     if (!account) return setProblem('Pick the account the pay went into.');
     setBusy(true);
-    const r = await recordPay(supabase, { accountId: account, amount: typed });
+    const r = await recordPay(supabase, { accountId: account, amount: (payday.amount / 100).toFixed(2) });
     setBusy(false);
     if ('error' in r) return setProblem(r.error);
     onSaved();
   };
 
   return (
-    <Card>
-      <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 18 }}>Has the pay arrived?</Text>
-      <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 14 }}>
-        {payday.bonuses.length > 0
-          ? `Your payslip says ${peso(payday.amount, hide)}, including ${payday.bonuses.join(', ')}. Change it if a different amount came in.`
-          : `Your payslip says ${peso(payday.amount, hide)}. Change it if a different amount came in.`}
-      </Text>
-      <Field label="Went into">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {accounts.filter((a) => a.kind !== 'credit').map((a) => (
-            <Chip key={a.id} label={a.name} on={account === a.id} onPress={() => setAccount(a.id)} />
-          ))}
-        </View>
-      </Field>
-      <Field label="Take-home (₱)">
-        <Input value={typed} onChangeText={setTyped} keyboardType="decimal-pad" placeholder="0.00" />
-      </Field>
-      {problem ? <Text style={{ color: c.err, fontFamily: fonts.body, fontSize: 13 }}>{problem}</Text> : null}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Pressable onPress={() => void save()} disabled={busy} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
-          <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>{busy ? 'Saving…' : 'Yes, add it'}</Text>
-        </Pressable>
-        <Pressable onPress={onNotYet ?? (() => setHidden(true))} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.soft }}>
-          <Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>Not yet</Text>
-        </Pressable>
-      </View>
-    </Card>
+    <AnswerShell
+      icon="cash-outline"
+      title="Pay arrived?"
+      sub={`${payday.cutoff === 'first' ? '1st' : '2nd'} cutoff${payday.bonuses.length > 0 ? ` · with ${payday.bonuses.join(', ')}` : ''}`}
+      first={step === 'ask'}
+      label="coming in"
+      amount={payday.amount}
+      question={step === 'ask' ? 'Did the pay arrive?' : 'Where did it arrive?'}
+      onBack={() => setStep('ask')}
+      onClose={onClose}
+    >
+      {step === 'ask' ? (
+        <>
+          {payday.bonuses.length > 0 ? <Text style={note}>Includes {payday.bonuses.join(', ')}.</Text> : null}
+          <AnswerRow
+            items={[
+              { icon: 'checkmark', label: 'Yes, all of it', onPress: () => setStep('acct') },
+              { icon: 'document-text-outline', label: 'Edit payslip', onPress: onEdit },
+              { icon: 'time-outline', label: 'Not yet', onPress: onClose },
+            ]}
+          />
+        </>
+      ) : (
+        <>
+          {first === 'acct' ? <Text style={note}>From your payslip.</Text> : null}
+          {own.length > 0 ? <CardStack label="Went into" value={account} onChange={setAccount} accounts={own} /> : <Text style={note}>Add an account under Accounts first.</Text>}
+          <Text style={note}>The account is remembered for the next payday.</Text>
+          {problem ? <Text style={[note, { color: c.err }]}>{problem}</Text> : null}
+          <Pressable onPress={() => void save()} disabled={busy} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
+            <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>{busy ? 'Saving…' : 'Add the pay'}</Text>
+          </Pressable>
+        </>
+      )}
+    </AnswerShell>
   );
 }
 

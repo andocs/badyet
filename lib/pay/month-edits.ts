@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { YearMonth } from '@/lib/domain/dates';
 import { money } from '@/lib/domain/money';
-import type { PayCutoff, PayslipEdit } from '@/lib/engine/types';
+import { NAMED_SOURCES, type PayCutoff, type PayslipEdit } from '@/lib/engine/types';
 
 /**
  * "This month only" on the payslip builder: a line's amount changed for one month, leaving the saved layout alone. The web and the
@@ -10,7 +10,7 @@ import type { PayCutoff, PayslipEdit } from '@/lib/engine/types';
 export type Result = { ok: true } | { error: string };
 export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
 
-const SOURCES = ['income_tax', 'sss', 'philhealth', 'pagibig', 'penboost', 'custom'] as const;
+const SOURCES = ['income_tax', 'sss', 'philhealth', 'pagibig', 'penboost', 'custom', 'base_share', 'allowance', 'savings_plan', 'other_deduction', 'bonus', 'de_minimis', 'one_off', 'extra'] as const;
 type EditSource = (typeof SOURCES)[number];
 
 /** A line as the builder holds it. */
@@ -29,10 +29,13 @@ export interface EditChange {
   label: string;
   /** Centavos, or null for the calculated amount. */
   amount: number | null;
+  /** For a line added this month only. */
+  kind?: 'earning' | 'deduction';
+  taxable?: boolean;
 }
 
 /** Which line an edit belongs to. Your own lines are told apart by name; the others there is one of per cutoff. */
-export const editKey = (l: { cutoff: PayCutoff; source: string; label: string }): string => (l.source === 'custom' ? `${l.cutoff}|custom|${l.label}` : `${l.cutoff}|${l.source}`);
+export const editKey = (l: { cutoff: PayCutoff; source: string; label: string }): string => (NAMED_SOURCES.has(l.source) ? `${l.cutoff}|${l.source}|${l.label}` : `${l.cutoff}|${l.source}`);
 
 const shape = (lines: readonly BuilderLine[]) => JSON.stringify(lines.map((l) => [l.kind, l.source, l.label, l.shareBp ?? null]));
 
@@ -94,10 +97,13 @@ export async function saveMonthEdits(supabase: SupabaseClient, input: unknown): 
   for (const e of i.edits) {
     const amount = (e as { amount?: unknown }).amount ?? null;
     if (!isLine(e) || (amount !== null && (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 0 || amount > 10_000_000_000))) return { error: 'Check the amounts.' };
-    rows.push({ month, cutoff: e.cutoff, source: e.source, label: e.label, amount });
+    const { kind, taxable } = e as { kind?: unknown; taxable?: unknown };
+    const added = e.source === 'extra' ? { kind: kind === 'deduction' ? 'deduction' : 'earning', taxable: kind !== 'deduction' && taxable === true } : {};
+    rows.push({ month, cutoff: e.cutoff, source: e.source, label: e.label, amount, ...added });
   }
   const { error } = await supabase.from('payslip_month_edits').upsert(rows, { onConflict: 'user_id,month,cutoff,source,label' });
-  return error ? { error: missing(error.code) ? APPLY : 'Could not save that. Try again.' } : { ok: true };
+  // 23514 (check) and PGRST204 (column): the database does not know the new lines yet.
+  return error ? { error: missing(error.code) || error.code === '23514' || error.code === 'PGRST204' ? APPLY : 'Could not save that. Try again.' } : { ok: true };
 }
 
 /** Removes this month's change from the lines named. A table that is not there yet has nothing to remove. */
@@ -106,7 +112,7 @@ export async function removeMonthEdits(supabase: SupabaseClient, input: unknown)
   if (!i || typeof i.month !== 'string' || !MONTH.test(i.month) || !Array.isArray(i.lines) || !i.lines.every(isLine)) return { error: 'Nothing to remove.' };
   for (const l of i.lines) {
     let q = supabase.from('payslip_month_edits').delete().eq('month', `${i.month}-01`).eq('cutoff', l.cutoff).eq('source', l.source);
-    if (l.source === 'custom') q = q.eq('label', l.label);
+    if (NAMED_SOURCES.has(l.source)) q = q.eq('label', l.label);
     const { error } = await q;
     if (error && !missing(error.code)) return { error: 'Could not remove that. Try again.' };
   }
@@ -114,5 +120,12 @@ export async function removeMonthEdits(supabase: SupabaseClient, input: unknown)
 }
 
 /** The stored rows as the engine reads them. */
-export const monthEditsOf = (rows: readonly { month: string; cutoff: PayCutoff; source: string; label: string; amount: number | null }[]): PayslipEdit[] =>
-  rows.map((r) => ({ month: r.month.slice(0, 7) as YearMonth, cutoff: r.cutoff, source: r.source, label: r.label, amount: r.amount === null ? null : money(r.amount) }));
+export const monthEditsOf = (rows: readonly { month: string; cutoff: PayCutoff; source: string; label: string; amount: number | null; kind?: string | null; taxable?: boolean | null }[]): PayslipEdit[] =>
+  rows.map((r) => ({
+    month: r.month.slice(0, 7) as YearMonth,
+    cutoff: r.cutoff,
+    source: r.source,
+    label: r.label,
+    amount: r.amount === null ? null : money(r.amount),
+    ...(r.source === 'extra' ? { kind: r.kind === 'deduction' ? ('deduction' as const) : ('earning' as const), taxable: r.taxable === true } : {}),
+  }));

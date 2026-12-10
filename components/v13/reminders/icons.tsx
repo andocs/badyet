@@ -9,6 +9,7 @@ const PATHS = {
   later: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2",
   no: "M6 6l12 12M18 6L6 18",
   edit: "M4 20h4L19 9l-4-4L4 16v4z",
+  slip: "M6 3h9l4 4v14H6zM9 11h7M9 15h7",
   up: "M12 19V5M6 11l6-6 6 6",
   down: "M12 5v14M6 13l6 6 6-6",
 } as const;

@@ -56,7 +56,21 @@ export function RemindersBell({ items, ctx }: { items: ReminderItem[]; ctx: Answ
   // A card payment is asked about before anything else.
   const ranked = useMemo(() => [...items].sort((a, b) => Number(b.ask.type === "card-due") - Number(a.ask.type === "card-due")), [items]);
 
+  const [firstStep, setFirstStep] = useState<"ask" | "acct">("ask");
   useEffect(() => {
+    // Back from the payslip builder: straight to choosing the account.
+    if (new URLSearchParams(window.location.search).get("pay") === "acct") {
+      const payday = ranked.find((r) => r.ask.type === "payday");
+      if (payday) {
+        // After this paint, so the sheet opens on a rendered page.
+        const timer = window.setTimeout(() => {
+          window.history.replaceState(null, "", window.location.pathname);
+          setFirstStep("acct");
+          setAnswering(payday);
+        });
+        return () => window.clearTimeout(timer);
+      }
+    }
     const now = parseReminderState(read());
     if (!popupDue(ranked, now, today)) return;
     write({ ...now, popped: today });
@@ -96,6 +110,7 @@ export function RemindersBell({ items, ctx }: { items: ReminderItem[]; ctx: Answ
   const open = (item: ReminderItem) => {
     drop.current?.hidePopover();
     closePopup();
+    setFirstStep("ask");
     setAnswering(item);
   };
 
@@ -160,6 +175,7 @@ export function RemindersBell({ items, ctx }: { items: ReminderItem[]; ctx: Answ
             key={reminderId(answering)}
             item={answering}
             ctx={ctx}
+            first={answering.ask.type === "payday" ? firstStep : "ask"}
             onClose={closeSheet}
             onBusy={onBusy}
             onSnooze={(until) => { write(snooze(answering, parseReminderState(read()), today, until)); closeSheet(); }}

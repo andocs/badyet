@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { SalaryEvent, Allowance } from '@/lib/engine/types';
 import { loadSalary } from '@/lib/salary/load';
@@ -45,6 +46,14 @@ export default function Salary() {
   });
   const [open, setOpen] = useState<Open | null>(null);
   const [tab, setTab] = useState<'timeline' | 'payslip'>('timeline');
+  // Opened from the "Pay arrived?" sheet: on that month and cutoff of the payslip builder.
+  const link = useLocalSearchParams<{ tab?: string; month?: string; cut?: string; from?: string }>();
+  const linkKey = `${link.tab ?? ''}|${link.month ?? ''}|${link.cut ?? ''}`;
+  const [seenLink, setSeenLink] = useState('');
+  if (link.tab === 'payslip' && seenLink !== linkKey) {
+    setSeenLink(linkKey);
+    setTab('payslip');
+  }
   const [yearIdx, setYearIdx] = useState(0);
 
   const input = data?.input;
@@ -80,7 +89,7 @@ export default function Salary() {
       ) : null}
 
       {data && input && hasStart && tab === 'payslip' ? (
-        <PayslipBuilder input={input} thisMonth={data.thisMonth as YearMonth} paydays={data.paydays} funds={data.funds} groups={data.groups} onSaved={saved} />
+        <PayslipBuilder key={linkKey} startMonth={link.month as YearMonth | undefined} startCut={link.cut === 'second' ? 'second' : 'first'} onBackToPay={link.from === 'pay' ? () => router.push({ pathname: '/reminders', params: { pay: 'acct' } }) : undefined} input={input} thisMonth={data.thisMonth as YearMonth} paydays={data.paydays} funds={data.funds} groups={data.groups} onSaved={saved} />
       ) : null}
 
       {data && input && hasStart && tab === 'timeline' ? (

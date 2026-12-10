@@ -4,7 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 import type { YearMonth } from '@/lib/domain/dates';
 import { money, parsePesos } from '@/lib/domain/money';
 import { planBonuses } from '@/lib/engine/bonus';
-import { buildMonthPay, savingsPlanPerCutoff, taxBreakdown } from '@/lib/engine/payslip';
+import { applyYearTax, buildMonthPay, savingsPlanPerCutoff, taxBreakdown } from '@/lib/engine/payslip';
+import { backdatedStart, yearTax } from '@/lib/engine/projection';
+import { isoDate } from '@/lib/domain/dates';
+import { isActual } from '@/lib/pay/status';
+import { todayManila } from '@/lib/plans/validate';
+import { YearTaxCard } from '~/components/YearTaxCard';
 import type { Allowance, PayCutoff } from '@/lib/engine/types';
 import { MAX_OTHER_DEDUCTIONS, otherDeductionDrafts, type OtherDeductionDraft } from '@/lib/pay/other-deduction';
 import { TAX_ROWS } from '@/lib/pay/tax-table';
@@ -82,17 +87,25 @@ function Line({ name, note, sign, amount, onPress }: { name: string; note: strin
 }
 
 /** The payslip builder: pick a month, see both cutoffs' payslips built from your layout, and change lines, settings, the savings plan and other deductions through sheets. */
-export function PayslipBuilder({ input, thisMonth, paydays, funds, groups, onSaved }: { input: SalaryInput; thisMonth: YearMonth; paydays: { first: number; second: number }; funds: { id: string; name: string }[]; groups: { id: string; name: string }[]; onSaved: (message: string) => void }) {
+export function PayslipBuilder({ input: given, thisMonth, paydays, funds, groups, onSaved, startMonth, startCut = 'first', onBackToPay }: { startMonth?: YearMonth; startCut?: PayCutoff; onBackToPay?: () => void; input: SalaryInput; thisMonth: YearMonth; paydays: { first: number; second: number }; funds: { id: string; name: string }[]; groups: { id: string; name: string }[]; onSaved: (message: string) => void }) {
   const c = useTheme();
   const { hide } = useHide();
-  const [month, setMonth] = useState<YearMonth>(thisMonth);
-  const [cut, setCut] = useState<PayCutoff>('first');
+  const [month, setMonth] = useState<YearMonth>(startMonth || thisMonth);
+  const [cut, setCut] = useState<PayCutoff>(startCut);
+  const year = Number(month.slice(0, 4));
+  const input = useMemo(() => ({ ...given, events: backdatedStart(given.events, year) }), [given, year]);
+  const today = isoDate(todayManila());
+  const actual = isActual(month, cut, today, paydays);
+  const tax = useMemo(() => yearTax(input, year), [input, year]);
   const [open, setOpen] = useState<Open | null>(null);
   const [taxOpen, setTaxOpen] = useState(false);
 
   const salary = useMemo(() => salaryAt(input, month), [input, month]);
   const bonuses = useMemo(() => planBonuses(input.bonusRules, input.bonusInstances, (m) => salaryAt(input, m), input.settings, input.assumptions, [month], input.templates), [input, month]);
-  const pay = useMemo(() => buildMonthPay(salary, input.settings, bonuses, input.templates), [salary, input.settings, bonuses, input.templates]);
+  const pay = useMemo(() => {
+    const worked = buildMonthPay(salary, input.settings, bonuses, input.templates);
+    return month.endsWith('-12') ? applyYearTax(worked, tax.difference) : worked;
+  }, [salary, input.settings, bonuses, input.templates, month, tax]);
   const specs = useMemo(() => layoutAt(input, month), [input, month]);
   const working = useMemo(
     () => (['first', 'second'] as const).map((k) => {
@@ -124,6 +137,8 @@ export function PayslipBuilder({ input, thisMonth, paydays, funds, groups, onSav
     if (line.source === 'de_minimis') return 'tax-free · from Bonuses';
     if (line.source === 'bonus') return 'from Bonuses · its tax is in Income tax';
     if (line.source === 'savings_plan') return 'payroll savings plan';
+    if (line.source === 'extra') return 'added for this month';
+    if (line.source === 'year_tax') return "from the year's payslips";
     return 'your payroll setting';
   };
   const renderRow = (r: Row) => {
@@ -131,6 +146,8 @@ export function PayslipBuilder({ input, thisMonth, paydays, funds, groups, onSav
     let target: LineTarget | null = null;
     if (r.allowance) target = { kind: 'allowance', cutoff: cut, allowance: r.allowance, shown: r.line.amount };
     else if (r.spec && r.spec.source !== 'base_share') target = { kind: 'spec', cutoff: cut, index: r.i, shown: r.line.amount };
+    // Every other line can still take a different amount for this month.
+    else if (r.line.source !== 'year_tax') target = { kind: 'month', cutoff: r.line.editedFrom ?? cut, source: r.line.source, label: r.line.label, shown: r.line.amount, edited: !!r.line.edited };
     const t = target;
     return <Line key={`${cut}-${r.i}`} name={r.line.label} note={noteOf(r)} sign={sign} amount={Number(r.line.amount)} onPress={t ? () => setOpen({ k: 'line', target: t }) : undefined} />;
   };
@@ -155,6 +172,11 @@ export function PayslipBuilder({ input, thisMonth, paydays, funds, groups, onSav
 
   return (
     <>
+      {onBackToPay ? (
+        <Pressable onPress={onBackToPay} accessibilityRole="button" style={[s.add, { backgroundColor: c.accent }]}>
+          <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 14 }}>Back to confirm pay</Text>
+        </Pressable>
+      ) : null}
       <Card>
         <View style={s.monthRow}>
           <View style={{ flex: 1 }}>
@@ -188,7 +210,7 @@ export function PayslipBuilder({ input, thisMonth, paydays, funds, groups, onSav
             <Pill text={CUT[cut]} />
             <View>
               <Text style={{ color: c.ink, fontFamily: fonts.display, fontSize: 17 }}>{CUT[cut]} cutoff</Text>
-              <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 11 }}>Paid on day {paydays[cut]}</Text>
+              <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 11 }}>Paid on day {paydays[cut]} · {actual ? 'Actual' : 'Planned'}</Text>
             </View>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
@@ -206,6 +228,8 @@ export function PayslipBuilder({ input, thisMonth, paydays, funds, groups, onSav
           <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 14 }}>+ Add a line</Text>
         </Pressable>
       </Card>
+
+      <YearTaxCard tax={tax} today={today} paydays={paydays} onMonth={setMonth} />
 
       <Card>
         <Text style={h2}>Summary</Text>
@@ -315,7 +339,7 @@ export function PayslipBuilder({ input, thisMonth, paydays, funds, groups, onSav
         ))}
       </Card>
 
-      {open?.k === 'line' ? <LineSheet input={input} month={month} bonuses={bonuses} target={open.target} onClose={() => setOpen(null)} onSaved={saved} /> : null}
+      {open?.k === 'line' ? <LineSheet actual={actual} input={input} month={month} bonuses={bonuses} target={open.target} onClose={() => setOpen(null)} onSaved={saved} /> : null}
       {open?.k === 'settings' ? <MonthSettingsSheet input={input} month={month} onClose={() => setOpen(null)} onSaved={saved} /> : null}
       {open?.k === 'plan' ? <SavingsPlanSheet plan={plan} funds={funds} base={Number(salary.base)} onClose={() => setOpen(null)} onSaved={saved} /> : null}
       {open?.k === 'ded' ? <DeductionSheet items={deds} index={open.index} groups={groups} onClose={() => setOpen(null)} onSaved={saved} /> : null}
