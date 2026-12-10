@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { validateRule } from '@/lib/bonuses/input';
+import { writeRule } from '@/lib/bonuses/save';
 
 export type Result = { ok: true } | { error: string };
 
@@ -24,8 +25,7 @@ export async function saveRule(supabase: SupabaseClient, input: unknown): Promis
     fixed_amount: r.formula === 'fixed' ? r.fixedAmount : null,
     de_minimis: r.deMinimis,
   };
-  const { error } = r.id ? await supabase.from('bonus_rules').update(values).eq('id', r.id) : await supabase.from('bonus_rules').insert(values);
-  return error ? { error: 'Could not save the bonus. Try again.' } : { ok: true };
+  return writeRule(supabase, r.id, values, r.taxable);
 }
 
 /** Removes a bonus from every future plan. Years it was received keep their history, so it is archived, not deleted. */

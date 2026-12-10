@@ -162,6 +162,8 @@ export interface BonusRuleRow {
   component_num: number | null;
   fixed_amount: number | null;
   de_minimis: number;
+  /** Asked for on its own, so it is missing on a database without that update. */
+  taxable?: boolean | null;
 }
 export interface BonusSplitRow {
   rule_id: string;
@@ -209,6 +211,7 @@ export function bonusRulesOf(rules: readonly BonusRuleRow[], splits: readonly Bo
       componentNum: r.component_num,
       fixedAmount: m(r.fixed_amount),
       deMinimis: money(r.de_minimis),
+      taxable: r.taxable !== false,
       splits: splits
         .filter((s) => s.rule_id === r.id)
         .map((s) => ({ targetKind: s.target_kind, targetId: s.target_id, label: s.label, mode: s.mode, amount: m(s.amount), pctBp: s.pct_bp })),

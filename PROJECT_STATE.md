@@ -9,10 +9,10 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-95
+- **Active slice / milestone:** rev-96 Bonus form
 - **Gate:** waiting
-- **Next action:** Owner decides: push, merge and phone update for rev-95; then rev-96 mockups (bonus form).
-- **User to-do now:** Check the 2027 holiday list against the Official Gazette; add Eid dates in Settings when proclaimed.
+- **Next action:** Owner approves docs/mockups/rev-96/all.html (phone Kind: 3 pills, none for one-offs); then build rev-96.
+- **User to-do now:** Force-close and reopen the phone app (up to twice) and try the rev-95 changes. Check the 2027 holiday list; add Eid dates when proclaimed.
 
 ## 3. Execution log
 
@@ -57,6 +57,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 10:35 | rev-94 | Committed 41fabc0, OTA published (group bafad8f8-d576-4ce0-ada5-824a88912668), merged to main as PR #13 (78e6a5a); main deploy status checked; all rev/* branches deleted locally and on origin. | -
 - 2026-12-10 13:35 | rev-95 | Built payment dropdown, billing picker move, phone statement month picker, bonus in pay total. Checks pass. Not committed; reconcile icon pending. | -
 - 2026-12-10 13:42 | rev-95 | Committed locally on rev/95-accounts-polish; not pushed, no OTA. | 488b4e6
+- 2026-12-10 13:51 | rev-95 | Merged to main as PR #14 (37e431a), main deploy success; OTA published (group 0fe99abe-ee50-4604-a028-87ee3e5a75d2, runtime 1.1.0). Branch rev/95-accounts-polish not deleted. | 37e431a
 
 ## 4. Open questions
 
@@ -214,8 +215,8 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | # | Slice | Depends on | Run | Status | Branch |
 |---|---|---|---|---|---|
 | rev-91 | Phone follows the web, screen by screen | rev-90 | phone emulator, made-up data | pushed, OTA published | rev/91-phone-web-parity |
-| rev-95 | Accounts and billing polish | - | sequential | awaiting gate | rev/95-accounts-polish |
-| rev-96 | Bonus form and bonus cards | - | sequential | planned | rev/96-bonus-form |
+| rev-95 | Accounts and billing polish | - | sequential | approved | rev/95-accounts-polish |
+| rev-96 | Bonus form and bonus cards | - | sequential | awaiting gate | rev/96-bonus-form |
 | rev-97 | Pay arrival, saved payslips, year-end tax | rev-96 | sequential | planned | rev/97-payslips-tax |
 
 
@@ -261,9 +262,9 @@ Risks: phone changes not yet tried on a device.
 
 ### rev-96: Bonus form and bonus cards
 Goal: Taxable or non-taxable bonuses and a simpler bonus sheet.
-Acceptance: Taxable/Non-taxable input (web and mobile); de minimis shown only when taxable (never for 13th month); non-taxable is outside the 90k cap; formula cards removed (13th and CIP follow Kind, Other chooses months of base pay or fixed); mobile add destination has one amount input left and round peso/percent pill right; mobile button reads Mark as received, full card width.
-Pages: web Bonuses, mobile Bonuses, bonus sheets.
-Risks: migration on bonus_rules; existing rules whose formula does not match their kind.
+Acceptance: Taxable/Non-taxable input (web and mobile); de minimis shown only when taxable (never for 13th month); non-taxable is outside the 90k cap; formula cards removed (13th and CIP follow Kind, Custom and one-offs choose months of base pay or fixed); phone Kind has three pills and none for one-offs; phone add destination has one amount input left and round peso/percent pill right; phone button reads Mark as received, full card width.
+Pages: Bonuses (web), Bonus sheet (web), Bonuses (phone), Bonus sheet (phone), Add destination (phone)
+Risks: migration supabase/migrations/20261231000700_bonus_taxable.sql must be applied before a non-taxable bonus can be saved.
 
 
 ### rev-97: Pay arrival, saved payslips, year-end tax
@@ -815,6 +816,12 @@ _None yet._
   Decisions: compare icon chosen over the rev-91 circle-check.
   Deviations: web snapshots are not pixel-exact (small spacing offsets); phone changes not tried on a device or emulator.
   Follow-ups: the next-pay preview on Now still leaves bonuses out (rev-97).
+- rev-96 (2026-12-10): Bonuses can be taxable or non-taxable; the calculation follows the kind; phone destination input and Mark as received button -> docs/changelog/rev-96.md
+  Delivered: Taxable/Non-taxable switch (web, phone); non-taxable bonus is tax-free and outside the 90k cap on cards, payslip and totals; 13th and CIP f…
+  Pages: Bonuses (web, phone), Bonus sheet (web, phone), Add destination (phone)
+  Decisions: no Taxable switch on the 13th month; existing bonuses start as Taxable; a non-taxable bonus shows on the payslip as a tax-free line.
+  Deviations: phone changes not tried on a device or emulator.
+  Follow-ups: owner applies the migration.
 
 ## UI inventory
 
@@ -829,6 +836,11 @@ _None yet._
 | Account sheet (phone) | - | rev-95 | mobile/src/components/AccountDetailSheet.tsx | - | docs/mockups/rev-95/mobile.html | - | approximate (from source) |
 | Pay arrived (web) | - | rev-95 | components/v13/reminders/answer-sheet.tsx | - | - | - | not captured |
 | Pay arrived (phone) | - | rev-95 | mobile/src/components/Payday.tsx | - | - | - | not captured |
+| Bonuses (web) | /bonuses | rev-96 | components/v13/bonuses/card.tsx | docs/ui/snapshots/bonuses.html | docs/mockups/rev-96/web-card-nontaxable.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark 2026-12-10 |
+| Bonus sheet (web) | /bonuses + click main button:has-text('+ Yearly') | rev-96 | components/v13/bonuses/rules.tsx | docs/ui/snapshots/bonuses-new.html | docs/mockups/rev-96/web-other-taxable.html | - | MISMATCH: pixel-exact at none; differs at 1280x800 dark (state: main button:has-text('+ Yearly')) 2026-12-10 |
+| Bonuses (phone) | - | rev-96 | mobile/src/app/(tabs)/plan/bonuses.tsx | - | docs/mockups/rev-96/all.html | - | approximate (from source) |
+| Bonus sheet (phone) | - | rev-96 | mobile/src/components/BonusSheets.tsx | - | docs/mockups/rev-96/all.html | - | approximate (from source) |
+| Add destination (phone) | - | rev-96 | mobile/src/components/BonusEditSheets.tsx | - | docs/mockups/rev-96/all.html | - | approximate (from source) |
 
 ## Resolved questions
 

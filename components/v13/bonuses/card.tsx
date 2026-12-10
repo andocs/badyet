@@ -95,10 +95,16 @@ export function BonusCardView({ card, funds, colors, baseMultiplier, lent }: { c
   const waterfall = (
     <div className="v-wf">
       <div className="v-r"><span>Gross<span className="v-why">{card.kind === "cip" ? "Eligible earnings × your component × the multiplier" : card.kind === "thirteenth" ? "1 month of base" : "As planned"}</span></span><b className="v-num"><Money value={card.gross} /></b></div>
-      <div className="v-r"><span>De minimis<span className="v-why">{card.kind === "thirteenth" ? "None for the 13th month" : "Tax-free slice for this bonus"}</span></span><b className="v-num">− <Money value={card.deMinimis} /></b></div>
-      <div className="v-r"><span>Counts toward the cap<span className="v-why">Room before this one: <Money value={card.roomBefore} /> of <Money value={money(EXEMPTION_CAP)} /></span>
-        <div className="v-bar" style={{ margin: "6px 0 0", width: "min(240px,100%)" }} role="img" aria-label="Cap use"><i style={{ width: `${Math.min(100, (usedBefore / EXEMPTION_CAP) * 100)}%`, background: card.over > 0 ? "var(--gold)" : "var(--accent)" }} /></div></span><b className="v-num"><Money value={card.exempt} /></b></div>
-      <div className="v-r"><span>Over the cap, taxed<span className="v-why">{card.over > 0 ? <><Money value={card.over} /> goes past the cap</> : "Nothing goes past the cap"}</span></span><b className={`v-num ${card.tax ? "v-warnt" : ""}`}>− <Money value={card.tax} /></b></div>
+      {card.taxFree ? (
+        <div className="v-r"><span>Tax<span className="v-why">Non-taxable: the ₱90,000 cap is not used</span></span><b className="v-num"><Money value={card.tax} /></b></div>
+      ) : (
+        <>
+          <div className="v-r"><span>De minimis<span className="v-why">{card.kind === "thirteenth" ? "None for the 13th month" : "Tax-free slice for this bonus"}</span></span><b className="v-num">− <Money value={card.deMinimis} /></b></div>
+          <div className="v-r"><span>Counts toward the cap<span className="v-why">Room before this one: <Money value={card.roomBefore} /> of <Money value={money(EXEMPTION_CAP)} /></span>
+            <div className="v-bar" style={{ margin: "6px 0 0", width: "min(240px,100%)" }} role="img" aria-label="Cap use"><i style={{ width: `${Math.min(100, (usedBefore / EXEMPTION_CAP) * 100)}%`, background: card.over > 0 ? "var(--gold)" : "var(--accent)" }} /></div></span><b className="v-num"><Money value={card.exempt} /></b></div>
+          <div className="v-r"><span>Over the cap, taxed<span className="v-why">{card.over > 0 ? <><Money value={card.over} /> goes past the cap</> : "Nothing goes past the cap"}</span></span><b className={`v-num ${card.tax ? "v-warnt" : ""}`}>− <Money value={card.tax} /></b></div>
+        </>
+      )}
       <div className="v-r v-res"><span>Net to you</span><b className="v-num v-pos"><Money value={card.net} /></b></div>
     </div>
   );
@@ -245,7 +251,7 @@ export function BonusCardView({ card, funds, colors, baseMultiplier, lent }: { c
             </Band>
             <div className="v-two">
               <label className="v-field"><span className="v-flab">Gross (₱)</span><input value={rec.gross} inputMode="decimal" onChange={(e) => setRec({ ...rec, gross: e.target.value })} /></label>
-              <label className="v-field"><span className="v-flab">De minimis (₱)</span><input value={rec.dm} inputMode="decimal" onChange={(e) => setRec({ ...rec, dm: e.target.value })} /></label>
+              {card.taxFree ? null : <label className="v-field"><span className="v-flab">De minimis (₱)</span><input value={rec.dm} inputMode="decimal" onChange={(e) => setRec({ ...rec, dm: e.target.value })} /></label>}
             </div>
             <div className="v-calc">
               <div className="v-r"><span className="v-muted">Planned net</span><span className="num"><Money value={card.net} /></span></div>

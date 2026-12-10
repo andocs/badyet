@@ -119,6 +119,8 @@ export interface BonusRule {
   componentNum?: number | null;
   fixedAmount?: Money | null;
   deMinimis: Money;
+  /** False = tax-free in full and outside the yearly cap. Left out means taxable; the 13th month ignores it. */
+  taxable?: boolean;
   /** Defaults for the forecast; an instance can override. */
   splits: BonusSplit[];
 }

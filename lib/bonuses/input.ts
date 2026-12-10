@@ -13,6 +13,14 @@ export interface RuleInput {
   componentNum: number | null;
   fixedAmount: number | null;
   deMinimis: number;
+  taxable: boolean;
+}
+
+/** The calculation a kind of bonus uses: the 13th month and CIP are fixed by their kind, the others choose. */
+export function formulaFor(kind: RuleInput["kind"], current: RuleInput["formula"]): RuleInput["formula"] {
+  if (kind === "thirteenth") return "base_multiple";
+  if (kind === "cip") return "eligible_x_component_x_multiplier";
+  return current === "eligible_x_component_x_multiplier" ? "fixed" : current;
 }
 
 export interface SplitInput {
@@ -76,7 +84,8 @@ export function validateRule(input: unknown): Checked<RuleInput> {
     eligibleAmount = p.eligibleAmount;
     componentNum = p.componentNum;
   }
-  const deMinimis = p.deMinimis == null ? 0 : p.deMinimis;
+  const taxable = p.kind === "thirteenth" || p.taxable !== false;
+  const deMinimis = !taxable || p.deMinimis == null ? 0 : p.deMinimis;
   if (!int(deMinimis, 0, MAX)) return { ok: false, error: "Enter the de minimis amount, or 0." };
   if (p.kind === "thirteenth" && deMinimis !== 0) return { ok: false, error: "The 13th month has no de minimis." };
   return {
@@ -95,6 +104,7 @@ export function validateRule(input: unknown): Checked<RuleInput> {
       componentNum,
       fixedAmount,
       deMinimis,
+      taxable,
     },
   };
 }

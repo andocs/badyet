@@ -215,7 +215,7 @@ export function buildMonthPay(
 
   // A bonus's taxable part (after its de minimis and the yearly tax-free cap) joins the taxable pay of the cutoff it lands in.
   const bonusTaxableIn = (cutoff: PayCutoff): Money =>
-    sum(bonuses.filter((b) => b.cutoff === cutoff).map((b) => money(Math.max(0, b.gross - b.deMinimis - b.exempt))));
+    sum(bonuses.filter((b) => b.cutoff === cutoff).map((b) => money(b.taxFree ? 0 : Math.max(0, b.gross - b.deMinimis - b.exempt))));
   const regularFirst = taxableIn("first");
   const regularSecond = taxableIn("second");
   const regularTaxable = (regularFirst + regularSecond) as Money;
@@ -274,7 +274,7 @@ export function buildMonthPay(
     for (const b of bonuses) {
       if (b.cutoff !== cutoff) continue;
       // Its tax is inside this cutoff's income tax line. De minimis gets its own line, since it is never taxed.
-      lines.push({ kind: "earning", label: b.name, source: "bonus", amount: sub(b.gross, b.deMinimis) });
+      lines.push({ kind: "earning", label: b.name, source: b.taxFree ? "de_minimis" : "bonus", amount: sub(b.gross, b.deMinimis) });
       if (b.deMinimis > 0) lines.push({ kind: "earning", label: `${b.name} de minimis`, source: "de_minimis", amount: b.deMinimis });
     }
     return slip(cutoff, lines);
