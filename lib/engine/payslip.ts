@@ -253,8 +253,13 @@ export function buildMonthPay(
     ...salary.oneOffs.filter((o) => o.taxable).map((o) => o.amount),
   ]);
   const taxFirst = cutoffIncomeTax(rows, taxableFirst);
+  // The second cutoff is cumulative: the month's taxable pay (both cutoffs) is put on the annual table, divided by 12, and the first
+  // cutoff's tax taken off. So overtime on either cutoff is taxed at the rate the month's pay reaches, not at the 24x rate of one cutoff.
+  const monthTaxable = money(taxableFirst + taxableSecond);
+  const monthTax = monthTaxable <= 0 ? ZERO : divRound(taxBreakdown(rows, money(monthTaxable * 12)).annualTax, 12);
+  const cumulativeSecond = monthTax > taxFirst ? sub(monthTax, taxFirst) : ZERO;
   // The one-time tax lands in the second cutoff, with the one-offs.
-  const taxSecond = (cutoffIncomeTax(rows, taxableSecond) + oneTimeIncomeTax(rows, regularTaxable, oneTime)) as Money;
+  const taxSecond = (cumulativeSecond + oneTimeIncomeTax(rows, regularTaxable, oneTime)) as Money;
   const tax = (taxFirst + taxSecond) as Money;
 
   const build = (cutoff: PayCutoff): Payslip => {

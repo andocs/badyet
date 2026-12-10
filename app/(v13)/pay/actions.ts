@@ -100,9 +100,13 @@ export async function saveAllowance(id: string, input: unknown): Promise<FormSta
 export async function deleteAllowance(id: string): Promise<FormState> {
   const supabase = await requireAuthed();
   if (!UUID.test(id)) return { error: "That allowance was not found." };
+  // Its timeline entries go first: the database will not keep an allowance event without its allowance.
+  const events = await supabase.from("salary_events").delete().eq("allowance_id", id);
+  if (events.error) return { error: "Could not remove that. Try again." };
   const { error } = await supabase.from("allowances").delete().eq("id", id);
   if (error) return { error: "Could not remove that. Try again." };
   refresh();
+  revalidatePath("/budget");
   return { ok: true };
 }
 

@@ -868,6 +868,11 @@ _None yet._
   Pages: Salary timeline, Raise wizard, Allowance sheet
   Decisions: none beyond the mockups.
   Follow-ups: two raises dated the same month, both with budget top-ups, would each count the month's whole extra (lib/engine/projection.ts raiseExtras).
+  Update 2026-12-10: Second-cutoff tax now cumulative (Gemini's method); removing an allowance no longer fails when it is on payslips
+    Delivered: the second cutoff's income tax is the month's taxable pay (both cutoffs) on the annual table, divided by 12, less the first cutoff's tax; o…
+    Decisions: PhilHealth stays rounded, not truncated: the owner's real slip shows ₱1,434.13. The BIR semi-monthly table Gemini cited is not in the repo …
+    Deviations: effect on even splits is one centavo; uneven months (overtime) change materially. Not verified against the live database for the delete.
+    Follow-ups: confirm the yearly allowance tax (currently taxed on the 2nd cutoff even when paid on the 1st); confirm the semi-monthly table source with …
 
 ## UI inventory
 

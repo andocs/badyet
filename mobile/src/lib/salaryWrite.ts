@@ -45,6 +45,9 @@ export async function setAllowance(supabase: SupabaseClient, id: string, change:
 
 export async function deleteAllowance(supabase: SupabaseClient, id: string): Promise<Result> {
   if (!UUID.test(id)) return { error: 'That allowance was not found.' };
+  // Its timeline entries go first: the database will not keep an allowance event without its allowance.
+  const events = await supabase.from('salary_events').delete().eq('allowance_id', id);
+  if (events.error) return { error: 'Could not remove that. Try again.' };
   const { error } = await supabase.from('allowances').delete().eq('id', id);
   return error ? { error: 'Could not remove that. Try again.' } : { ok: true };
 }
