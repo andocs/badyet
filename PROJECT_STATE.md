@@ -9,9 +9,9 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 ## 2. Current phase & active slice
 
 - **Phase:** 3 Revisions
-- **Active slice / milestone:** rev-98 Payslip save controls
-- **Gate:** waiting
-- **Next action:** Owner confirms shipping rev-98 (needs migration 20261231000900).
+- **Active slice / milestone:** none: rev-98 merged to main
+- **Gate:** none
+- **Next action:** Nothing pending. Owner reports any further revisions.
 - **User to-do now:** Run 20261231000900_payslip_taxable_lines.sql in Supabase (after 000800 and 000700 if not yet run). Check the year tax card against a real payslip. Check the 2027 holiday list; add Eid dates when proclaimed.
 
 ## 3. Execution log
@@ -68,6 +68,7 @@ Project badyet-web: hosted personal budgeting web app converted from a private G
 - 2026-12-10 18:03 | rev-98 | Owner changes: Add line beside Save payslip; sheet layout; bonus subtitles (non-taxable vs de minimis); phone month dropdown stays, fewer switches, month settings removed. Mockups redone. | -
 - 2026-12-10 18:17 | rev-98 | Owner changes: (de minimis) titles; phone Tax pill, no repeat tick, month navigation and monthly total hero, Save payslip dropdown on phone cards. Phone screenshots recaptured; found take-home overflow from rev-97. | -
 - 2026-12-10 18:29 | rev-98 | Committed on rev/98-payslip-save; not pushed. | f9a8199
+- 2026-12-10 18:33 | rev-98 | Merged to main as PR #16 (6259724), main deploy success; OTA published. Branch not deleted. | 6259724
 
 ## 4. Open questions
 
@@ -228,7 +229,8 @@ in = fresh input + cache writes, cached = cache reads, out = output.
 | rev-95 | Accounts and billing polish | - | sequential | approved | rev/95-accounts-polish |
 | rev-96 | Bonus form and bonus cards | - | sequential | approved | rev/96-bonus-form |
 | rev-97 | Pay arrival, saved payslips, year-end tax | rev-96 | sequential | approved | rev/97-payslips-tax |
-| rev-98 | Payslip builder save controls | - | sequential | awaiting gate | rev/98-payslip-save |
+| rev-98 | Payslip builder save controls | - | sequential | approved | rev/98-payslip-save |
+| rev-99 | Wizard past months | - | sequential | awaiting gate | rev/99-wizard-past-months |
 
 
 Approved scope 2026-12-08 (web + phone; reminders in-app only, no phone notifications)
@@ -290,6 +292,13 @@ Goal: Simpler payslip builder: save per payslip, add line in a sheet, month navi
 Acceptance: + Add line and Save payslip on each payslip (dropdown only when planned); no Revert/Standard layout, no This month only tickbox, no phone month settings; web month arrows; phone month arrows and monthly total hero; bonus lines show non-taxable, (de minimis) and taxable or under-cap amounts, no empty line; recurring added earnings can be taxable; one-month bonus change respects the cap; phone take-home no longer overflows; phone add line has Type at top with pill headings.
 Pages: Payslip builder (web), Payslip builder (phone)
 Risks: migration on payslip_lines and payslip_month_edits; phone saving changes from per-sheet to Save payslip.
+
+
+### rev-99: Wizard past months
+Goal: Record changes that already happened.
+Acceptance: with "It has happened" the effective month can be up to three years back (web and phone); "I'm expecting it" stays future-only.
+Pages: Raise wizard (web), Raise wizard (phone)
+Risks: a past change recalculates paid payslips from that month.
 
 ## Decisions & architecture
 
@@ -851,6 +860,11 @@ _None yet._
   Pages: Payslip builder (web, phone)
   Decisions: phone changes wait for Save payslip; paid payslips cannot have layout lines moved or removed; basic pay and tax split between cutoffs can n…
   Follow-ups: owner applies 20261231000900.
+- rev-99 (2026-12-10): Raise wizard accepts past months when it has happened -> docs/changelog/rev-99.md
+  Delivered: "It has happened" allows the effective month up to three years back; "I'm expecting it" stays future-only.
+  Pages: Raise wizard (web, phone)
+  Decisions: bug fix, no mockups (no layout change).
+  Deviations: phone not tried on a device or emulator.
 
 ## UI inventory
 
@@ -870,6 +884,8 @@ _None yet._
 | Bonuses (phone) | - | rev-96 | mobile/src/app/(tabs)/plan/bonuses.tsx | - | docs/mockups/rev-96/all.html | - | approximate (from source) |
 | Bonus sheet (phone) | - | rev-96 | mobile/src/components/BonusSheets.tsx | - | docs/mockups/rev-96/all.html | - | approximate (from source) |
 | Add destination (phone) | - | rev-96 | mobile/src/components/BonusEditSheets.tsx | - | docs/mockups/rev-96/all.html | - | approximate (from source) |
+| Raise wizard (web) | - | rev-99 | components/v13/salary/raise-wizard.tsx | - | - | - | not captured |
+| Raise wizard (phone) | - | rev-99 | mobile/src/components/RaiseWizard.tsx | - | - | - | not captured |
 
 ## Resolved questions
 
