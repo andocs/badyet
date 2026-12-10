@@ -20,6 +20,8 @@ export interface BonusPayment {
   deMinimis: Money;
   /** Tax-free under the shared yearly cap. */
   exempt: Money;
+  /** The whole bonus is marked non-taxable: no tax, and none of the cap used. */
+  taxFree?: boolean;
   /** What reaches you (gross minus the tax it adds). */
   net: Money;
   tax: Money;
@@ -113,7 +115,9 @@ export function planBonuses(
     landings.forEach((l, i) => {
       const received = l.instance?.status === "received" && l.instance.grossActual != null;
       const gross = received ? (l.instance!.grossActual as Money) : grossFor(l.rule, year, l.instance, salaryOf, assumptions, l.month);
-      const deMinimis = l.rule.kind === "thirteenth" ? ZERO : received ? (l.instance!.deMinimisActual ?? l.rule.deMinimis) : l.rule.deMinimis;
+      // A non-taxable bonus is handed to the tax rules as all de minimis, which is never taxed and sits outside the cap.
+      const taxFree = l.rule.kind !== "thirteenth" && l.rule.taxable === false;
+      const deMinimis = l.rule.kind === "thirteenth" ? ZERO : taxFree ? gross : received ? (l.instance!.deMinimisActual ?? l.rule.deMinimis) : l.rule.deMinimis;
       events.push({
         id: `${String(i).padStart(3, "0")}:${l.rule.id}`,
         kind: l.rule.kind === "thirteenth" ? "thirteenth" : "bonus",
@@ -142,8 +146,9 @@ export function planBonuses(
         month: l.month,
         cutoff: l.rule.payslipCutoff,
         gross: result.gross,
-        deMinimis: result.deMinimis,
+        deMinimis: taxFree ? ZERO : result.deMinimis,
         exempt: result.exempt,
+        taxFree,
         net,
         tax: sub(result.gross, net),
         received: l.instance?.status === "received",

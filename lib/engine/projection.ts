@@ -1,12 +1,13 @@
 import type { YearMonth } from "@/lib/domain/dates";
 import { addMonths } from "@/lib/domain/dates";
-import { sub, type Money } from "@/lib/domain/money";
+import { money, sub, type Money } from "@/lib/domain/money";
 import { evaluateBudget, type BudgetMonth } from "./budget";
 import type { PlanSpan } from "./plans";
 import { savingsCredits, planBonuses, type BonusPayment } from "./bonus";
 import { allocateFunds, type FundMonth } from "./funds";
 import { monthRange } from "./months";
-import { buildMonthPay, type MonthPay, type PayslipTemplate } from "./payslip";
+import { applyYearTax, buildMonthPay, taxBreakdown, type MonthPay, type PayslipTemplate } from "./payslip";
+import { TAX_ROWS } from "@/lib/pay/tax-table";
 import { resolveSalaryTimeline, type MonthSalary } from "./salary";
 import type {
   Allowance,
@@ -47,6 +48,8 @@ export interface ProjectionInput {
   plans?: readonly PlanSpan[];
   /** Budget page: show one budget (a plan id, or null for the normal one) whatever the dates say. */
   forcePlan?: string | null;
+  /** Add the year's tax true-up to each December's second payslip. Needs the bonuses to be passed in. */
+  yearTax?: boolean;
 }
 
 export interface ProjectionMonth {
@@ -75,6 +78,44 @@ export function fundLinks(lines: ProjectionInput["lines"], funds: ProjectionInpu
   return { linked, lineOnly: new Set([...linked.values()].filter((id) => !topsUp.has(id))) };
 }
 
+/** The starting salary taken as in force from January of the year it started, so that year's earlier cutoffs have pay. */
+export function backdatedStart(events: ProjectionInput["events"], year: number): ProjectionInput["events"] {
+  const january = `${year}-01` as YearMonth;
+  return events.map((e) => (e.kind === "start" && e.effectiveMonth > january && e.effectiveMonth.startsWith(String(year)) ? { ...e, effectiveMonth: january } : e));
+}
+
+/** What the year-end tax needs: pay and bonuses, but no budget or funds. */
+export type PayInput = Pick<ProjectionInput, "events" | "allowances" | "assumptions" | "settings" | "templates" | "bonusRules" | "bonusInstances">;
+
+export interface YearTax {
+  year: number;
+  taxable: Money;
+  withheld: Money;
+  due: Money;
+  /** Withheld minus due: positive comes back to you. */
+  difference: Money;
+}
+
+/**
+ * The year's tax from its twenty-four payslips (paid ones carry your corrections), against what the annual table says is due.
+ * Cutoffs before the app knew your salary are taken at the starting salary.
+ */
+export function yearTax(input: PayInput, year: number, opts: { includeExpected: boolean } = { includeExpected: false }): YearTax {
+  const january = `${year}-01` as YearMonth;
+  const events = backdatedStart(input.events, year);
+  const months = runProjection({ ...input, events, start: january, months: 12, lines: [], funds: [], fundStart: {}, yearTax: false }, opts);
+  let taxable = 0;
+  let withheld = 0;
+  for (const { pay } of months) {
+    taxable += pay.taxableFirst + pay.taxableSecond + pay.oneTimeTaxable;
+    for (const l of [...pay.first.lines, ...pay.second.lines]) if (l.source === "income_tax") withheld += l.amount;
+  }
+  const due = taxBreakdown(TAX_ROWS, money(taxable)).annualTax;
+  // Under a peso is only the rounding of each cutoff.
+  const difference = Math.abs(withheld - due) < 100 ? 0 : withheld - due;
+  return { year, taxable: money(taxable), withheld: money(withheld), due, difference: difference as Money };
+}
+
 export function runProjection(input: ProjectionInput, opts: { includeExpected: boolean }): ProjectionMonth[] {
   const months = monthRange(input.start, input.months);
   const cache = new Map<YearMonth, MonthSalary>();
@@ -101,8 +142,13 @@ export function runProjection(input: ProjectionInput, opts: { includeExpected: b
     raiseExtras[e.id] = { first: sub(after.first.takeHome, before.first.takeHome), second: sub(after.second.takeHome, before.second.takeHome) };
   }
 
+  // December carries the year's tax true-up.
+  const trueUp = new Map<YearMonth, Money>(
+    input.yearTax ? months.filter((m) => m.endsWith("-12")).map((m) => [m, yearTax(input, Number(m.slice(0, 4)), opts).difference]) : [],
+  );
+
   const budgets = months.map((m) => {
-    const pay = regularPay(m);
+    const pay = applyYearTax(regularPay(m), trueUp.get(m) ?? (0 as Money));
     return evaluateBudget({
       month: m,
       takeHome: { first: pay.first.takeHome, second: pay.second.takeHome },
@@ -158,7 +204,7 @@ export function runProjection(input: ProjectionInput, opts: { includeExpected: b
     return {
       month: m,
       salary,
-      pay: buildMonthPay(salary, input.settings, bonuses.filter((b) => b.month === m), templates),
+      pay: applyYearTax(buildMonthPay(salary, input.settings, bonuses.filter((b) => b.month === m), templates), trueUp.get(m) ?? (0 as Money)),
       bonuses: bonuses.filter((b) => b.month === m),
       budget: budgets[i]!,
       funds: fundMonths[i]!,

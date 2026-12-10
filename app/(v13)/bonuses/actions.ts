@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAuthed } from "@/lib/auth/require";
 import { validateInstance, validateRule } from "@/lib/bonuses/input";
+import { writeRule } from "@/lib/bonuses/save";
 import type { FormState } from "@/lib/form-state";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,8 +33,8 @@ export async function saveRule(input: unknown): Promise<FormState> {
     fixed_amount: r.formula === "fixed" ? r.fixedAmount : null,
     de_minimis: r.deMinimis,
   };
-  const { error } = r.id ? await supabase.from("bonus_rules").update(values).eq("id", r.id) : await supabase.from("bonus_rules").insert(values);
-  if (error) return { error: "Could not save the bonus. Try again." };
+  const saved = await writeRule(supabase, r.id, values, r.taxable);
+  if ("error" in saved) return saved;
   refresh();
   return { ok: true };
 }

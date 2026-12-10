@@ -21,7 +21,7 @@ export interface OfficeToSettle {
 }
 
 export type Ask =
-  | { type: "payday"; amount: Money; bonuses: string[]; accountId: string | null }
+  | { type: "payday"; amount: Money; month: string; bonuses: string[]; accountId: string | null }
   | { type: "payback"; loan: Loan }
   | { type: "card-due"; cardId: string; remaining: Money }
   | { type: "card"; cardId: string }
@@ -51,7 +51,7 @@ export interface ReminderItem {
 export interface ReminderSources {
   today: IsoDate;
   periodStart: IsoDate;
-  payday: { amount: Money; cutoff: "first" | "second"; bonuses: string[]; accountId: string | null } | null;
+  payday: { amount: Money; month: string; cutoff: "first" | "second"; bonuses: string[]; accountId: string | null } | null;
   loans: readonly Loan[];
   office: OfficeToSettle;
   cards: readonly Card[];
@@ -82,7 +82,7 @@ export function reminderItems(src: ReminderSources): ReminderItem[] {
   const { today, payday, office } = src;
   const out: ReminderItem[] = [];
   if (payday) {
-    out.push({ key: "payday", stamp: src.periodStart, tone: "warn", kind: "in", icon: "pay", date: src.periodStart, late: src.periodStart < today, title: "Pay arrived?", sub: `${ordinalCutoff(payday.cutoff)} cutoff${payday.bonuses.length > 0 ? ` · with ${payday.bonuses.join(", ")}` : ""}`, amount: payday.amount, pill: "", word: "coming in", ask: { type: "payday", amount: payday.amount, bonuses: payday.bonuses, accountId: payday.accountId } });
+    out.push({ key: "payday", stamp: src.periodStart, tone: "warn", kind: "in", icon: "pay", date: src.periodStart, late: src.periodStart < today, title: "Pay arrived?", sub: `${ordinalCutoff(payday.cutoff)} cutoff${payday.bonuses.length > 0 ? ` · with ${payday.bonuses.join(", ")}` : ""}`, amount: payday.amount, pill: "", word: "coming in", ask: { type: "payday", amount: payday.amount, month: payday.month, bonuses: payday.bonuses, accountId: payday.accountId } });
   }
   for (const loan of src.loans) {
     out.push({ key: `loan-${loan.id}`, stamp: loan.dueOn, tone: "warn", kind: "in", icon: "back", date: loan.dueOn, late: loan.dueOn < today, title: `${loan.borrower}’s payback`, sub: dueBadge(loan, today).text, amount: outstandingOf(loan), pill: "", word: "to receive", ask: { type: "payback", loan } });

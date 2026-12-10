@@ -6,7 +6,7 @@ import { philhealthMonthly } from "@/lib/pay/philhealth";
 import { TAX_ROWS } from "@/lib/pay/tax-table";
 import type { BonusPayment } from "./bonus";
 import type { MonthSalary } from "./salary";
-import type { PayCutoff, PaySettings } from "./types";
+import { NAMED_SOURCES, type PayCutoff, type PaySettings } from "./types";
 
 export interface PayslipLineSpec {
   kind: "earning" | "deduction";
@@ -28,7 +28,7 @@ export interface PayslipTemplate {
 export interface PayslipLine {
   kind: "earning" | "deduction";
   label: string;
-  source: PayslipLineSpec["source"] | "allowance" | "savings_plan" | "other_deduction" | "bonus" | "de_minimis" | "one_off";
+  source: PayslipLineSpec["source"] | "allowance" | "savings_plan" | "other_deduction" | "bonus" | "de_minimis" | "one_off" | "extra" | "year_tax";
   amount: Money;
   /** An other deduction set to show under a budget category: that category group's id. */
   ref?: string;
@@ -152,8 +152,7 @@ export function findEdit<E extends { cutoff: PayCutoff; source: string; label: s
   line: { source: string; label: string },
   linesOn: (cutoff: PayCutoff) => readonly { source: string; label: string }[],
 ): E | undefined {
-  if (line.source === "base_share") return undefined;
-  const same = (a: { source: string; label: string }) => a.source === line.source && (line.source !== "custom" || a.label === line.label);
+  const same = (a: { source: string; label: string }) => a.source === line.source && (!NAMED_SOURCES.has(line.source) || a.label === line.label);
   const own = edits.find((e) => e.cutoff === cutoff && same(e));
   if (own) return own;
   const other: PayCutoff = cutoff === "first" ? "second" : "first";
@@ -213,11 +212,34 @@ export function buildMonthPay(
       mandatoryIn(cutoff),
     );
 
+  // A one-month amount on a line that is not on the layout (basic pay's share is, but its amount is worked out).
+  const changed = (cutoff: PayCutoff, source: string, label: string) =>
+    edits.find((e) => e.cutoff === cutoff && e.source === source && (!NAMED_SOURCES.has(source) || e.label === label));
+  // How far this month's changes to earnings move the cutoff's taxable pay.
+  const taxableShift = (cutoff: PayCutoff): number => {
+    const moved = (e: { amount: Money | null } | undefined, from: number) => (e && e.amount !== null ? e.amount - from : 0);
+    const spec = templateFor(templates, cutoff, salary.month).lines.find((l) => l.source === "base_share");
+    let shift = spec ? moved(editFor(cutoff, spec), baseIn(cutoff)) : 0;
+    for (const a of salary.allowances) {
+      if (a.allowance.taxable && a.allowance.payslipCutoff === cutoff) shift += moved(changed(cutoff, "allowance", a.allowance.name), a.amount);
+    }
+    for (const e of edits) if (e.cutoff === cutoff && e.source === "extra" && e.kind !== "deduction" && e.taxable) shift += e.amount ?? 0;
+    return shift;
+  };
   // A bonus's taxable part (after its de minimis and the yearly tax-free cap) joins the taxable pay of the cutoff it lands in.
   const bonusTaxableIn = (cutoff: PayCutoff): Money =>
-    sum(bonuses.filter((b) => b.cutoff === cutoff).map((b) => money(Math.max(0, b.gross - b.deMinimis - b.exempt))));
-  const regularFirst = taxableIn("first");
-  const regularSecond = taxableIn("second");
+    sum(
+      bonuses
+        .filter((b) => b.cutoff === cutoff)
+        .map((b) => {
+          if (b.taxFree) return ZERO;
+          const e = changed(cutoff, "bonus", b.name);
+          const shift = e && e.amount !== null ? e.amount - (b.gross - b.deMinimis) : 0;
+          return money(Math.max(0, b.gross - b.deMinimis - b.exempt + shift));
+        }),
+    );
+  const regularFirst = money(Math.max(0, taxableIn("first") + taxableShift("first")));
+  const regularSecond = money(Math.max(0, taxableIn("second") + taxableShift("second")));
   const regularTaxable = (regularFirst + regularSecond) as Money;
   const taxableFirst = (regularFirst + bonusTaxableIn("first")) as Money;
   const taxableSecond = (regularSecond + bonusTaxableIn("second")) as Money;
@@ -252,7 +274,7 @@ export function buildMonthPay(
     template.lines.forEach((spec, i) => {
       const e = editFor(cutoff, spec);
       if (!e) return;
-      const calculated = spec.source === "income_tax" ? (override ?? (cutoff === "first" ? taxFirst : taxSecond)) : spec.source === "custom" ? (spec.amountOverride ?? ZERO) : sourceAmount[spec.source]!;
+      const calculated = spec.source === "income_tax" ? (override ?? (cutoff === "first" ? taxFirst : taxSecond)) : spec.source === "custom" ? (spec.amountOverride ?? ZERO) : spec.source === "base_share" ? mulBp(base, spec.shareBp ?? 5000) : sourceAmount[spec.source]!;
       lines[i] = { ...lines[i]!, amount: e.amount ?? calculated, edited: true, editedFrom: e.cutoff };
     });
 
@@ -274,8 +296,16 @@ export function buildMonthPay(
     for (const b of bonuses) {
       if (b.cutoff !== cutoff) continue;
       // Its tax is inside this cutoff's income tax line. De minimis gets its own line, since it is never taxed.
-      lines.push({ kind: "earning", label: b.name, source: "bonus", amount: sub(b.gross, b.deMinimis) });
+      lines.push({ kind: "earning", label: b.name, source: b.taxFree ? "de_minimis" : "bonus", amount: sub(b.gross, b.deMinimis) });
       if (b.deMinimis > 0) lines.push({ kind: "earning", label: `${b.name} de minimis`, source: "de_minimis", amount: b.deMinimis });
+    }
+    // This month's amounts on the other lines, then the lines added for this month only.
+    for (let i = template.lines.length; i < lines.length; i++) {
+      const e = changed(cutoff, lines[i]!.source, lines[i]!.label);
+      if (e && e.amount !== null) lines[i] = { ...lines[i]!, amount: e.amount, edited: true, editedFrom: cutoff };
+    }
+    for (const e of edits) {
+      if (e.cutoff === cutoff && e.source === "extra") lines.push({ kind: e.kind ?? "earning", label: e.label, source: "extra", amount: e.amount ?? ZERO, edited: true, editedFrom: cutoff });
     }
     return slip(cutoff, lines);
   };
@@ -283,6 +313,14 @@ export function buildMonthPay(
   const first = build("first");
   const second = build("second");
   return { month: salary.month, sss, philhealth, pagibig, tax, taxFirst, taxSecond, taxableFirst, taxableSecond, regularTaxable, oneTimeTaxable: oneTime, first, second, takeHome: (first.takeHome + second.takeHome) as Money };
+}
+
+/** The year's tax true-up on December's second payslip: positive is money back, negative is more tax. */
+export function applyYearTax(pay: MonthPay, difference: Money): MonthPay {
+  if (difference === 0) return pay;
+  const line: PayslipLine = { kind: difference > 0 ? "earning" : "deduction", label: difference > 0 ? "Year-end tax refund" : "Year-end tax", source: "year_tax", amount: money(Math.abs(difference)) };
+  const second = slip("second", [...pay.second.lines, line]);
+  return { ...pay, second, takeHome: (pay.first.takeHome + second.takeHome) as Money };
 }
 
 export interface BracketStep {

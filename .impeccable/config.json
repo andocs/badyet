@@ -178,6 +178,33 @@
         ],
         "createdAt": "2026-12-10T05:29:00.211Z",
         "reason": "Claude: this is the app's Ionicons icon font used in a mockup, not a text typeface"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/mockups/rev-97/all.html"
+        ],
+        "createdAt": "2026-12-10T06:39:40.991Z",
+        "reason": "Claude: static dark-theme mockup of made-up data; scanner assumes light/black backgrounds, render checked by screenshot. Not shipped UI."
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/mockups/rev-96/all.html"
+        ],
+        "createdAt": "2026-12-10T06:39:41.080Z",
+        "reason": "Claude: static dark-theme mockup of made-up data; scanner assumes light/black backgrounds, render checked by screenshot. Not shipped UI."
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/mockups/rev-96/mobile.html"
+        ],
+        "createdAt": "2026-12-10T06:39:41.180Z",
+        "reason": "Claude: static dark-theme mockup of made-up data; scanner assumes light/black backgrounds, render checked by screenshot. Not shipped UI."
       }
     ]
   }

@@ -41,6 +41,8 @@ export interface BonusCard {
   deMinimis: Money;
   /** Counts toward the shared yearly tax-free cap. */
   exempt: Money;
+  /** Marked non-taxable. */
+  taxFree: boolean;
   /** Room left in the cap before this one landed. */
   roomBefore: Money;
   /** The part past the cap, taxed. */
@@ -123,8 +125,9 @@ export function bonusCards(year: number, input: SalaryInput, saved: ReadonlyMap<
       gross: p.gross,
       deMinimis: p.deMinimis,
       exempt: p.exempt,
+      taxFree: p.taxFree === true,
       roomBefore,
-      over: money(Math.max(0, p.gross - p.deMinimis - p.exempt)),
+      over: money(p.taxFree ? 0 : Math.max(0, p.gross - p.deMinimis - p.exempt)),
       tax: p.tax,
       net: p.net,
       plannedNet: p.received && plannedPayment ? plannedPayment.net : null,

@@ -46,7 +46,7 @@ const rows = <T,>(r: { data: unknown }): T[] => (r.data ?? []) as T[];
 
 /** Everything the Salary and tax screens need, from the rehaul tables (row-level security keeps it to your own rows). */
 export async function loadSalary(supabase: SupabaseClient): Promise<SalaryData> {
-  const [events, allowances, assumptions, pay, templates, tlines, brules, bsplits, binst, binstSplits, lines, cats, groups, us, planExtra, labelExtra, listExtra, editRes] = await Promise.all([
+  const [events, allowances, assumptions, pay, templates, tlines, brules, bsplits, binst, binstSplits, lines, cats, groups, us, planExtra, labelExtra, listExtra, editRes, taxRes] = await Promise.all([
     supabase.from("salary_events").select("id, effective_month, kind, pct_bp, new_base, allowance_id, one_off_amount, one_off_taxable, status"),
     supabase.from("allowances").select("id, payslip_cutoff, name, amount, frequency, pay_month, taxable, starts_on, ends_on").order("starts_on"),
     supabase.from("plan_assumptions").select("cip_multiplier_num, assumed_raise_on, assumed_raise_bp, assumed_raise_month").maybeSingle(),
@@ -70,14 +70,17 @@ export async function loadSalary(supabase: SupabaseClient): Promise<SalaryData> 
     // The list of other deductions.
     supabase.from("pay_settings").select("other_deductions").maybeSingle(),
     // "This month only" payslip changes; a database without that update has none.
-    supabase.from("payslip_month_edits").select("month, cutoff, source, label, amount"),
+    supabase.from("payslip_month_edits").select("*"),
+    // Which bonuses are non-taxable; a database without that update has them all taxable.
+    supabase.from("bonus_rules").select("id, taxable"),
     // Your holiday changes, in force before any payday or cutoff is worked out.
     applyHolidayChanges(supabase),
   ]);
 
   const ps = us.data as { first_payday_day: number; second_payday_day: number } | null;
 
-  const ruleRows = rows<BonusRuleRow>(brules);
+  const taxable = new Map((taxRes.error ? [] : rows<{ id: string; taxable: boolean }>(taxRes)).map((r) => [r.id, r.taxable]));
+  const ruleRows = rows<BonusRuleRow>(brules).map((r) => ({ ...r, taxable: taxable.get(r.id) ?? true }));
   const instanceRows = rows<BonusInstanceRow>(binst);
   const feeds = new Map(rows<{ id: string; feeds_savings: boolean }>(groups).map((g) => [g.id, g.feeds_savings]));
   const groupOf = new Map(rows<{ id: string; group_id: string }>(cats).map((c) => [c.id, c.group_id]));

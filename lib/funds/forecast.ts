@@ -14,6 +14,7 @@ export function forecastInput(d: FundsData, start: YearMonth, months = 60): Proj
     start,
     months,
     ...d.budget.salary.input,
+    yearTax: true,
     lines: d.budget.lines,
     plans: d.budget.plans,
     extraSavings: savingsByMonth(d.budget.pools, d.budget.paydays),

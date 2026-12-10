@@ -19,7 +19,7 @@ describe("reminder items", () => {
   });
   it("puts pay, paybacks, office days and card reminders in date order with their colour kind", () => {
     const items = reminderItems(src({
-      payday: { amount: money(2_000_000), cutoff: "first", bonuses: [], accountId: null },
+      payday: { amount: money(2_000_000), month: "2026-12", cutoff: "first", bonuses: [], accountId: null },
       loans: [loan],
       office: { days: [{ date: isoDate("2026-12-07"), spent: money(0), budget: money(10_000), diff: money(10_000), skipped: true }], excess: money(0) },
       cards: [card],
@@ -39,7 +39,7 @@ describe("reminder items", () => {
     expect(items.find((i) => i.key === "c-limit")!.pill).toBe("90%");
   });
   it("notes overdue and today above their date", () => {
-    const groups = byDate(reminderItems(src({ loans: [loan], payday: { amount: money(1), cutoff: "first", bonuses: [], accountId: null }, cards: [card], cardReminders: cardReminders([card], today) })), today);
+    const groups = byDate(reminderItems(src({ loans: [loan], payday: { amount: money(1), month: "2026-12", cutoff: "first", bonuses: [], accountId: null }, cards: [card], cardReminders: cardReminders([card], today) })), today);
     expect(groups.map((g) => g.note)).toEqual(["Overdue", "Today", null, null]);
   });
 });

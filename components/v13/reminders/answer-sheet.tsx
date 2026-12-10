@@ -52,7 +52,7 @@ function Rounds({ answers }: { answers: Round[] }) {
 }
 
 /** One reminder answered in two steps: the question, then what that answer needs. */
-export function AnswerSheet({ item, ctx, onSnooze, onClose, onBusy }: { item: ReminderItem; ctx: AnswerContext; onSnooze: (until?: string) => void; onClose: () => void; onBusy: (busy: boolean) => void }) {
+export function AnswerSheet({ item, ctx, first = "ask", onSnooze, onClose, onBusy }: { /** The step to open on: "acct" when coming back from the payslip builder. */ first?: "ask" | "acct"; item: ReminderItem; ctx: AnswerContext; onSnooze: (until?: string) => void; onClose: () => void; onBusy: (busy: boolean) => void }) {
   const ask = item.ask;
   const { today } = ctx;
   const loan = ask.type === "payback" ? ask.loan : null;
@@ -60,7 +60,7 @@ export function AnswerSheet({ item, ctx, onSnooze, onClose, onBusy }: { item: Re
   const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
   const preferred = ask.type === "payday" ? ask.accountId : ctx.payAccountId;
 
-  const [step, setStep] = useState<Step>("ask");
+  const [step, setStep] = useState<Step>(first);
   const [account, setAccount] = useState(() => (ctx.own.find((a) => a.id === preferred) ?? ctx.own[0])?.id ?? "");
   const [received, setReceived] = useState("");
   const [amount, setAmount] = useState("");
@@ -99,7 +99,7 @@ export function AnswerSheet({ item, ctx, onSnooze, onClose, onBusy }: { item: Re
   if (ask.type === "payday") {
     const bonus = ask.bonuses.length > 0;
     const full = (ask.amount / 100).toFixed(2);
-    const save = (value: string) => run(() => payArrived({ accountId: account, amount: value }), "Pay added.");
+    const slip = `/pay?tab=payslip&month=${ask.month}&from=pay`;
     if (step === "ask") {
       body = (
         <>
@@ -107,7 +107,8 @@ export function AnswerSheet({ item, ctx, onSnooze, onClose, onBusy }: { item: Re
           {bonus ? <p className="v-sm v-remnote">Includes <b>{ask.bonuses.join(", ")}</b>.</p> : null}
           <Rounds answers={[
             { label: "Yes, all of it", icon: "ok", onClick: () => go("acct") },
-            { label: "Other amount", icon: "edit", onClick: () => go("part", full) },
+            // A different amount is fixed on the payslip itself, then confirmed here.
+            { label: "Edit payslip", icon: "slip", href: slip },
             { label: "Not yet", icon: "later", onClick: () => onSnooze() },
           ]} />
         </>
@@ -115,12 +116,11 @@ export function AnswerSheet({ item, ctx, onSnooze, onClose, onBusy }: { item: Re
     } else {
       body = (
         <>
-          {question(step === "part" ? "How much, and which account?" : "Where did it arrive?")}
-          {step === "part" && bonus ? <p className="v-sm v-remnote">The expected amount includes <b>{ask.bonuses.join(", ")}</b>. Change it to the actual take-home.</p> : null}
-          {step === "part" ? amountField("Take-home (₱)") : null}
+          {question("Where did it arrive?")}
+          {first === "acct" ? <p className="v-sm v-remnote">From your payslip. <Link href={slip}>Edit it again</Link></p> : null}
           {fromStack("Went into")}
           <p className="v-xs v-muted v-remnote">The account is remembered for the next payday.</p>
-          {primary("Add the pay", () => save(step === "part" ? amount : full))}
+          {primary("Add the pay", () => run(() => payArrived({ accountId: account, amount: full }), "Pay added."))}
         </>
       );
     }

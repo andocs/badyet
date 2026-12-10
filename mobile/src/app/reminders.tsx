@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { cardView } from '@/lib/accounts/v13';
@@ -13,9 +13,8 @@ import { loadLinkable } from '@/lib/lending/load';
 import type { Loan } from '@/lib/lending/model';
 import { loadNow } from '@/lib/now/load';
 import type { StackAccount } from '~/components/CardStack';
-import { PaydayCard } from '~/components/Payday';
+import { PaydaySheet } from '~/components/Payday';
 import { CardReminderSheet, LoanReminderSheet } from '~/components/ReminderSheet';
-import { Sheet } from '~/components/Sheet';
 import { loadReminderState, REMINDER_ICON, storeReminderState } from '~/components/Reminders';
 import { Card, Notice, Screen } from '~/components/ui';
 import { useHide } from '~/lib/hide';
@@ -34,6 +33,12 @@ export default function Reminders() {
   const { hide } = useHide();
   const [state, setState] = useState(loadReminderState);
   const [open, setOpen] = useState<Open>(null);
+  // Coming back from the payslip builder opens the sheet on the account step.
+  const backFromSlip = useLocalSearchParams<{ pay?: string }>().pay === 'acct';
+  const closePay = () => {
+    setOpen(null);
+    if (backFromSlip) router.setParams({ pay: '' });
+  };
   const { data, error, refreshing, reload } = useLoad(async () => {
     const now = await loadNow(supabase);
     if (now.kind !== 'ready') return { now, cards: [], paybacks: [] };
@@ -124,18 +129,21 @@ export default function Reminders() {
         }),
       )}
 
-      {open?.kind === 'pay' && now.payday ? (
-        <Sheet title="Pay arrived?" icon="cash-outline" onClose={() => setOpen(null)}>
-          <PaydayCard
-            payday={now.payday}
-            accounts={now.accounts}
-            onSaved={() => {
-              setOpen(null);
-              void reload();
-            }}
-            onNotYet={() => setOpen(null)}
-          />
-        </Sheet>
+      {(open?.kind === 'pay' || backFromSlip) && now.payday ? (
+        <PaydaySheet
+          payday={now.payday}
+          stack={stack}
+          first={backFromSlip ? 'acct' : 'ask'}
+          onEdit={() => {
+            setOpen(null);
+            router.push({ pathname: '/plan/salary', params: { tab: 'payslip', month: now.payday!.month, cut: now.payday!.cutoff, from: 'pay' } });
+          }}
+          onClose={closePay}
+          onSaved={() => {
+            closePay();
+            void reload();
+          }}
+        />
       ) : null}
       {open?.kind === 'loan' ? (
         <LoanReminderSheet

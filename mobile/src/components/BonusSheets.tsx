@@ -8,6 +8,7 @@ import { SlideSwitch } from '~/components/SlideSwitch';
 import type { BonusCard } from '@/lib/bonuses/view';
 import type { SplitInput } from '@/lib/bonuses/input';
 import { formatPesos, money, parsePesos } from '@/lib/domain/money';
+import { formulaFor } from '@/lib/bonuses/input';
 import type { BonusRule } from '@/lib/engine/types';
 import { MonthInput } from '~/components/DateInput';
 import { Chip } from '~/components/ui';
@@ -136,6 +137,11 @@ export function EditBonusSheet({
   );
 }
 
+function Note({ children }: { children: string }) {
+  const c = useTheme();
+  return <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{children}</Text>;
+}
+
 /** What actually arrived. Marks the bonus received; the plan keeps its history. */
 export function ReceivedSheet({ card, onClose, onSaved }: { card: BonusCard; onClose: () => void; onSaved: () => void }) {
   const [gross, setGross] = useState(formatPesos(card.gross, { symbol: false }));
@@ -148,9 +154,11 @@ export function ReceivedSheet({ card, onClose, onSaved }: { card: BonusCard; onC
       <Field label="Gross (₱)">
         <Input value={gross} onChangeText={setGross} keyboardType="decimal-pad" />
       </Field>
-      <Field label="De minimis (₱)">
-        <Input value={dm} onChangeText={setDm} keyboardType="decimal-pad" />
-      </Field>
+      {card.taxFree ? null : (
+        <Field label="De minimis (₱)">
+          <Input value={dm} onChangeText={setDm} keyboardType="decimal-pad" />
+        </Field>
+      )}
       <Field label="Net you got (₱)">
         <Input value={net} onChangeText={setNet} keyboardType="decimal-pad" />
       </Field>
@@ -183,7 +191,8 @@ export function RuleSheet({ rule, kind: preset, onClose, onSaved }: { rule: Bonu
   const [payMonth, setPayMonth] = useState(rule?.payMonth ?? 12);
   const [onceOn, setOnceOn] = useState(rule?.onceOn ?? '');
   const [cutoff, setCutoff] = useState<'first' | 'second'>(rule?.payslipCutoff ?? 'second');
-  const [formula, setFormula] = useState<BonusRule['formula']>(rule?.formula ?? 'fixed');
+  const [formula, setFormula] = useState<BonusRule['formula']>(rule ? formulaFor(rule.kind, rule.formula) : 'fixed');
+  const [taxable, setTaxable] = useState(rule?.taxable !== false);
   const [months, setMonths] = useState(rule?.baseMultipleBp ? String(rule.baseMultipleBp / 10_000) : '1');
   const [fixed, setFixed] = useState(rule?.fixedAmount ? formatPesos(rule.fixedAmount, { symbol: false }) : '');
   const [eligible, setEligible] = useState(rule?.eligibleAmount ? formatPesos(rule.eligibleAmount, { symbol: false }) : '');
@@ -205,8 +214,14 @@ export function RuleSheet({ rule, kind: preset, onClose, onSaved }: { rule: Bonu
     eligibleAmount: formula === 'eligible_x_component_x_multiplier' ? (parsePesos(eligible.trim()) ?? null) : null,
     componentNum: formula === 'eligible_x_component_x_multiplier' ? Math.round(Number(component) * 1_000_000) : null,
     fixedAmount: formula === 'fixed' ? (parsePesos(fixed.trim()) ?? null) : null,
-    deMinimis: dm.trim() === '' ? 0 : (parsePesos(dm.trim()) ?? -1),
+    deMinimis: kind === 'thirteenth' || !taxable || dm.trim() === '' ? 0 : (parsePesos(dm.trim()) ?? -1),
+    taxable: kind === 'thirteenth' || taxable,
   });
+
+  const pickKind = (k: BonusRule['kind']) => {
+    setKind(k);
+    setFormula((f) => formulaFor(k, f));
+  };
 
   return (
     <Sheet title={rule ? 'Edit bonus' : preset === 'one-off' ? 'One-off bonus' : preset === 'yearly' ? 'Yearly rule' : 'Add a bonus'} icon="gift-outline" subtitle="A yearly or one-off bonus on your pay" onClose={onClose}>
@@ -220,22 +235,24 @@ export function RuleSheet({ rule, kind: preset, onClose, onSaved }: { rule: Bonu
             value={recurrence}
             onChange={(v) => {
               setRecurrence(v as 'yearly' | 'once');
-              if (v === 'once' && kind === 'thirteenth') setKind('oneoff');
+              // A one-off has no Kind row, as on the web.
+              if (v === 'once') pickKind('oneoff');
+              else if (kind === 'oneoff') pickKind('custom');
             }}
             options={[{ value: 'yearly', label: 'Yearly' }, { value: 'once', label: 'One-off' }]}
           />
         </Field>
       )}
-      <Field label="Kind">
-        <SlideSwitch
-          label="Kind"
-          value={kind}
-          onChange={(v) => setKind(v as BonusRule['kind'])}
-          options={(['thirteenth', 'cip', 'custom', 'oneoff'] as const)
-            .filter((k) => !(recurrence === 'once' && k === 'thirteenth'))
-            .map((k) => ({ value: k, label: { thirteenth: '13th month', cip: 'CIP', custom: 'Custom', oneoff: 'One-off' }[k] }))}
-        />
-      </Field>
+      {recurrence === 'once' ? null : (
+        <Field label="Kind">
+          <SlideSwitch
+            label="Kind"
+            value={kind}
+            onChange={(v) => pickKind(v as BonusRule['kind'])}
+            options={[{ value: 'thirteenth', label: '13th month' }, { value: 'cip', label: 'CIP' }, { value: 'custom', label: 'Custom' }]}
+          />
+        </Field>
+      )}
       {recurrence === 'once' ? (
         <Field label="Month it lands">
           <MonthInput label="Month it lands" value={onceOn} onChange={setOnceOn} />
@@ -248,14 +265,16 @@ export function RuleSheet({ rule, kind: preset, onClose, onSaved }: { rule: Bonu
       <Field label="On the payslip of">
         <SlideSwitch label="On the payslip of" value={cutoff} onChange={(v) => setCutoff(v as 'first' | 'second')} options={[{ value: 'first', label: '1st' }, { value: 'second', label: '2nd' }]} />
       </Field>
-      <Field label="Worked out as">
-        <SlideSwitch
-          label="Worked out as"
-          value={formula}
-          onChange={(v) => setFormula(v as BonusRule['formula'])}
-          options={[{ value: 'base_multiple', label: 'Base months' }, { value: 'fixed', label: 'Fixed' }, { value: 'eligible_x_component_x_multiplier', label: 'Eligible ×' }]}
-        />
-      </Field>
+      {kind === 'thirteenth' || kind === 'cip' ? null : (
+        <Field label="Worked out as">
+          <SlideSwitch
+            label="Worked out as"
+            value={formula}
+            onChange={(v) => setFormula(v as BonusRule['formula'])}
+            options={[{ value: 'base_multiple', label: 'Base months' }, { value: 'fixed', label: 'Fixed' }]}
+          />
+        </Field>
+      )}
       {formula === 'base_multiple' ? (
         <Field label="Months of base pay">
           <Input value={months} onChangeText={setMonths} keyboardType="decimal-pad" />
@@ -276,11 +295,20 @@ export function RuleSheet({ rule, kind: preset, onClose, onSaved }: { rule: Bonu
           </Field>
         </>
       ) : null}
-      {kind !== 'thirteenth' ? (
-        <Field label="De minimis (₱, tax-free part)">
-          <Input value={dm} onChangeText={setDm} keyboardType="decimal-pad" placeholder="0" />
-        </Field>
-      ) : null}
+      {kind === 'thirteenth' ? (
+        <Note>Tax-free up to the ₱90,000 yearly cap. No de minimis.</Note>
+      ) : (
+        <>
+          <Field label="Tax">
+            <SlideSwitch label="Tax" value={taxable ? 'yes' : 'no'} onChange={(v) => setTaxable(v === 'yes')} options={[{ value: 'yes', label: 'Taxable' }, { value: 'no', label: 'Non-taxable' }]} />
+          </Field>
+          {taxable ? (
+            <Field label="De minimis (₱, tax-free part)">
+              <Input value={dm} onChangeText={setDm} keyboardType="decimal-pad" placeholder="0" />
+            </Field>
+          ) : <Note>Fully tax-free. It does not use the ₱90,000 yearly cap.</Note>}
+        </>
+      )}
       <SaveDeleteRow
         onSave={() => run(() => saveRule(supabase, payload()))}
         busy={busy}

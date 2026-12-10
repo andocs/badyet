@@ -98,12 +98,18 @@ function CardView({
       ))}
 
       <Row left="Gross" right={<Amount value={card.gross} />} />
+      {card.taxFree ? (
+        <Row left="Tax (non-taxable)" right={<Amount value={card.tax} />} />
+      ) : (
+        <>
       <Row left="De minimis" right={<Text style={{ color: c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>− {peso(card.deMinimis, hide)}</Text>} />
       <Row left="Counts toward the cap" right={<Amount value={card.exempt} />} />
       <View style={[s.track, { backgroundColor: c.soft }]}>
         <View style={{ width: `${Math.min(100, (usedBefore / EXEMPTION_CAP) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: card.over > 0 ? c.gold : c.accent }} />
       </View>
       <Row left="Over the cap, taxed" right={<Text style={{ color: card.tax ? c.gold : c.ink, fontFamily: fonts.bodyBold, fontSize: 15 }}>− {peso(card.tax, hide)}</Text>} />
+        </>
+      )}
       <View style={[s.between, { borderTopWidth: 1, borderTopColor: c.line, paddingTop: 8 }]}>
         <Body bold>Net to you</Body>
         <Amount value={card.net} style={{ color: c.accentText }} />
@@ -149,9 +155,9 @@ function CardView({
         )
       ) : null}
       {!received ? (
-        <View style={{ flexDirection: 'row' }}>
-          <GreenBtn label="Received" onPress={onReceived} />
-        </View>
+        <Pressable onPress={onReceived} accessibilityRole="button" style={[s.btn, { alignSelf: 'stretch', alignItems: 'center', backgroundColor: c.accent }]}>
+          <Text style={{ color: c.onAccent, fontFamily: fonts.bodyBold, fontSize: 15 }}>Mark as received</Text>
+        </Pressable>
       ) : null}
     </Card>
   );

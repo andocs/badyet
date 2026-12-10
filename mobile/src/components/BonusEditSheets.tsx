@@ -130,6 +130,8 @@ export function DestSheet({ card, index, onClose, onSaved }: { card: BonusCard; 
   const [amount, setAmount] = useState(d ? formatPesos(d.amount, { symbol: false }) : '');
   const [pct, setPct] = useState(d && card.net > 0 ? String(+((d.amount / card.net) * 100).toFixed(2)) : '');
   const { problem, setProblem, busy, run } = useSheetRun(onSaved);
+  const [unit, setUnit] = useState<'peso' | 'pct'>('peso');
+  const { hide } = useHide();
 
   const changeAmount = (t: string) => {
     setAmount(t);
@@ -164,17 +166,20 @@ export function DestSheet({ card, index, onClose, onSaved }: { card: BonusCard; 
       ) : (
         <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>{SAVINGS_NAME} fills your funds in priority order; each takes up to its cap.</Text>
       )}
-      <View style={s.row}>
-        <View style={{ flex: 1 }}>
-          <Field label="Amount (₱)">
-            <Input value={amount} onChangeText={changeAmount} keyboardType="decimal-pad" />
-          </Field>
+      <View style={{ gap: 4 }}>
+        <View style={[s.row, { alignItems: 'flex-end' }]}>
+          <View style={{ flex: 1 }}>
+            <Field label={unit === 'peso' ? 'Amount (₱)' : 'Percent (%)'}>
+              <Input value={unit === 'peso' ? amount : pct} onChangeText={unit === 'peso' ? changeAmount : changePct} keyboardType="decimal-pad" />
+            </Field>
+          </View>
+          <View style={{ width: 112 }}>
+            <SlideSwitch label="Pesos or percent" value={unit} options={[{ value: 'peso', label: '₱' }, { value: 'pct', label: '%' }]} onChange={(v) => setUnit(v as 'peso' | 'pct')} />
+          </View>
         </View>
-        <View style={{ flex: 1 }}>
-          <Field label="%">
-            <Input value={pct} onChangeText={changePct} keyboardType="decimal-pad" />
-          </Field>
-        </View>
+        <Text style={{ color: c.muted, fontFamily: fonts.body, fontSize: 12 }}>
+          {unit === 'peso' ? `${pct || 0}% of ${peso(card.net, hide)}` : peso(parsePesos(amount.trim()) ?? money(0), hide)}
+        </Text>
       </View>
       <SaveDeleteRow
         onSave={save}
